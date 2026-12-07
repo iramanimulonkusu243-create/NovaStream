@@ -458,10 +458,26 @@ private fun GameScreen() {
 @Composable
 private fun FoldersScreen(
     savedVideos: List<SavedVideoEntity>,
-    onRemove: (SavedVideoEntity) -> Unit
+    localVideos: List<LocalVideoEntity>,
+    onRemove: (SavedVideoEntity) -> Unit,
+    onImportLocal: (android.net.Uri, String) -> Unit,
+    onOpenLocal: (LocalVideoEntity) -> Unit,
+    onToggleFavorite: (LocalVideoEntity) -> Unit,
+    onDeleteLocal: (LocalVideoEntity) -> Unit
 ) {
     val context = LocalContext.current
     var downloadUrl by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val title = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Vidéo locale"
+            onImportLocal(uri, title)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -470,7 +486,14 @@ private fun FoldersScreen(
     ) {
         item {
             Text("Mes dossiers", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("${savedVideos.size} élément(s) enregistré(s)", color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+            Text("${savedVideos.size + localVideos.size} élément(s) dans ta bibliothèque", color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+            Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Importer une vidéo du téléphone")
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Vidéos du téléphone", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         item {
             Column(
@@ -505,6 +528,21 @@ private fun FoldersScreen(
                     Icon(Icons.Filled.Download, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Lancer le téléchargement")
+                }
+            }
+        }
+        if (localVideos.isEmpty()) {
+            item { Text("Aucune vidéo locale importée. Appuie sur « Importer une vidéo » pour commencer.", color = Muted) }
+        } else {
+            items(localVideos, key = { it.uri }) { video ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.SmartDisplay, contentDescription = null, tint = Accent, modifier = Modifier.size(32.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable { onOpenLocal(video) }) {
+                        Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (video.lastPositionMs > 0L) "Reprendre à ${video.lastPositionMs / 60000} min" else "Vidéo locale", color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { onToggleFavorite(video) }) { Text(if (video.isFavorite) "★" else "☆", color = Color(0xFFFFC857), fontSize = 21.sp) }
+                    TextButton(onClick = { onDeleteLocal(video) }) { Text("×", color = Highlight, fontSize = 20.sp) }
                 }
             }
         }
