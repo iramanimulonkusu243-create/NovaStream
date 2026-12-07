@@ -1,9 +1,12 @@
 package com.example.novastream
 
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.widget.Toast
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +84,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.novastream.data.NovaDatabase
+import com.example.novastream.data.LocalVideoDao
+import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.data.SavedVideoDao
 import com.example.novastream.data.SavedVideoEntity
 import com.example.novastream.download.AuthorizedDownload
@@ -107,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
-                NovaStreamApp(database.savedVideoDao())
+                NovaStreamApp(database.savedVideoDao(), database.localVideoDao())
             }
         }
     }
@@ -132,16 +137,18 @@ private val sampleVideos = listOf(
 )
 
 @Composable
-private fun NovaStreamApp(dao: SavedVideoDao) {
+private fun NovaStreamApp(dao: SavedVideoDao, localDao: LocalVideoDao) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var selectedLocalVideo by remember { mutableStateOf<LocalVideoEntity?>(null) }
     val savedEntities by dao.observeSavedVideos().collectAsState(initial = emptyList())
+    val localVideos by localDao.observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
-                if (selectedVideo != null) { VideoPlayerScreen(video = selectedVideo!!, onBack = { selectedVideo = null }) } else when (selectedTab) {
+                if (selectedLocalVideo != null) { LocalVideoPlayerScreen(video = selectedLocalVideo!!, dao = localDao, onBack = { selectedLocalVideo = null }) } else if (selectedVideo != null) { VideoPlayerScreen(video = selectedVideo!!, onBack = { selectedVideo = null }) } else when (selectedTab) {
                     0 -> HomeScreen(
                         onSave = { video -> scope.launch { dao.save(video.toEntity()) } },
                         onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } },
@@ -151,7 +158,12 @@ private fun NovaStreamApp(dao: SavedVideoDao) {
                     2 -> GameScreen()
                     3 -> FoldersScreen(
                         savedVideos = savedEntities,
-                        onRemove = { entity -> scope.launch { dao.deleteById(entity.videoId) } }
+                        localVideos = localVideos,
+                        onRemove = { entity -> scope.launch { dao.deleteById(entity.videoId) } },
+                        onImportLocal = { uri, title -> scope.launch { localDao.save(LocalVideoEntity(uri = uri.toString(), title = title)) } },
+                        onOpenLocal = { selectedLocalVideo = it },
+                        onToggleFavorite = { item -> scope.launch { localDao.toggleFavorite(item.uri) } },
+                        onDeleteLocal = { item -> scope.launch { localDao.delete(item.uri) } }
                     )
                     else -> ProfileScreen(savedCount = savedEntities.size)
                 }
