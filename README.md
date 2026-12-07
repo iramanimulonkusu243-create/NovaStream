@@ -40,3 +40,8 @@ Le dépôt contient le squelette Android Gradle et une première interface Jetpa
 ## Développement
 
 Le module Android se trouve dans le dossier `app/`. Ouvre le dépôt avec Android Studio ou un environnement compatible Gradle, puis synchronise le projet. Le Gradle Wrapper est configuré pour Gradle 8.13.
+
+
+## Lecteur vidéo (étape 4)
+
+Le lecteur utilise AndroidX Media3 / ExoPlayer 1.11.1. Depuis une carte vidéo, l'utilisateur ouvre le lecteur, colle une URL directe HTTP ou HTTPS autorisée, puis utilise les commandes natives de lecture, pause et progression. Les cartes de démonstration ne contiennent pas de flux vidéo réel. La lecture de pages de plateformes ou le contournement de DRM n'est pas pris en charge.
