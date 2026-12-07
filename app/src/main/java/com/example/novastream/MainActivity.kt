@@ -559,7 +559,7 @@ private fun FoldersScreen(
                 }
             }
         }
-        if (savedVideos.isEmpty()) {
+        if (savedVideos.isEmpty() && localVideos.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
