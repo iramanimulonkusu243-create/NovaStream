@@ -129,6 +129,7 @@ private fun NovaStreamApp() {
         Column(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
                 0 -> HomeScreen(
+                    modifier = Modifier.weight(1f),
                     query = query,
                     onQueryChange = { query = it },
                     selectedCategory = selectedCategory,
@@ -146,6 +147,7 @@ private fun NovaStreamApp() {
 
 @Composable
 private fun HomeScreen(
+    modifier: Modifier,
     query: String,
     onQueryChange: (String) -> Unit,
     selectedCategory: Int,
@@ -153,7 +155,7 @@ private fun HomeScreen(
 ) {
     val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "En direct", "Musique")
     LazyColumn(
-        modifier = Modifier.weight(1f),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)
     ) {
         item {
