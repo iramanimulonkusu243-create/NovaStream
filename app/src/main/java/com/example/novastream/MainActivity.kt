@@ -2,6 +2,7 @@ package com.example.novastream
 
 import android.os.Bundle
 import android.widget.Toast
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -66,6 +67,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,18 +134,20 @@ private val sampleVideos = listOf(
 @Composable
 private fun NovaStreamApp(dao: SavedVideoDao) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedVideo by remember { mutableStateOf<VideoItem?>(null) }
     val savedEntities by dao.observeSavedVideos().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
-                when (selectedTab) {
+                if (selectedVideo != null) { VideoPlayerScreen(video = selectedVideo!!, onBack = { selectedVideo = null }) } else when (selectedTab) {
                     0 -> HomeScreen(
                         onSave = { video -> scope.launch { dao.save(video.toEntity()) } },
-                        onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } }
+                        onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } },
+                        onPlay = { video -> selectedVideo = video }
                     )
-                    1 -> ShortsScreen()
+                    1 -> ShortsScreen(onPlay = { video -> selectedVideo = video })
                     2 -> GameScreen()
                     3 -> FoldersScreen(
                         savedVideos = savedEntities,
@@ -163,7 +174,8 @@ private fun VideoItem.toEntity() = SavedVideoEntity(
 @Composable
 private fun HomeScreen(
     onSave: (VideoItem) -> Unit,
-    onRemoveSaved: (VideoItem) -> Unit
+    onRemoveSaved: (VideoItem) -> Unit,
+    onPlay: (VideoItem) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
@@ -256,7 +268,7 @@ private fun HomeScreen(
             }
         } else {
             items(visibleVideos, key = { it.id }) { video ->
-                VideoCard(video = video, onSave = { onSave(video) }, onRemove = { onRemoveSaved(video) })
+                VideoCard(video = video, onSave = { onSave(video) }, onRemove = { onRemoveSaved(video) }, onPlay = { onPlay(video) })
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -306,7 +318,7 @@ private fun QuickLinks() {
 }
 
 @Composable
-private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit) {
+private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit, onPlay: () -> Unit = {}) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Box(
             modifier = Modifier.fillMaxWidth().height(208.dp)
@@ -355,7 +367,7 @@ private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit
 }
 
 @Composable
-private fun ShortsScreen() {
+private fun ShortsScreen(onPlay: (VideoItem) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -366,7 +378,7 @@ private fun ShortsScreen() {
             Text("Un espace dédié aux formats rapides.", color = Muted, modifier = Modifier.padding(top = 5.dp))
         }
         items(sampleVideos.filter { it.category == "Vidéos courtes" }) { video ->
-            VideoCard(video = video, onSave = { }, onRemove = { })
+            VideoCard(video = video, onSave = { }, onRemove = { }, onPlay = { onPlay(video) })
         }
         item {
             Text("D'autres vidéos courtes seront proposées lorsque des sources autorisées seront connectées.", color = Muted)
@@ -524,6 +536,38 @@ private fun FoldersScreen(
         }
         item {
             Text("Les vidéos enregistrées dans cette liste sont conservées localement avec Room. Les fichiers téléchargés par Android sont enregistrés dans le dossier public Téléchargements/NovaStream.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun VideoPlayerScreen(video: VideoItem, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var url by remember(video.id) { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    val player = remember { ExoPlayer.Builder(context).build() }
+    DisposableEffect(player, owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) player.pause() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+    }
+    Column(Modifier.fillMaxSize().background(AppBackground)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.Home, contentDescription = "Retour", tint = Color.White) }
+            Text("Lecteur NovaStream · ${video.title}", color = Color.White, maxLines = 1)
+        }
+        AndroidView(modifier = Modifier.fillMaxWidth().height(230.dp), factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true; layoutParams = ViewGroup.LayoutParams(-1, -1) } }, update = { it.player = player })
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+            Text("Lien direct d'une vidéo autorisée", color = Color.White, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = url, onValueChange = { url = it; error = "" }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://exemple.com/video.mp4") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            Button(onClick = {
+                val uri = runCatching { android.net.Uri.parse(url.trim()) }.getOrNull()
+                if (uri == null || (uri.scheme != "https" && uri.scheme != "http") || uri.host.isNullOrBlank()) error = "URL HTTP/HTTPS invalide."
+                else runCatching { player.setMediaItem(MediaItem.fromUri(uri)); player.prepare(); player.play(); error = "" }.onFailure { error = "Lecture impossible : vérifie le lien et le format." }
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Icon(Icons.Filled.PlayArrow, contentDescription = null); Text("Lire la vidéo") }
+            if (error.isNotBlank()) Text(error, color = Highlight)
+            Text("Commandes de lecture, pause et progression intégrées.", color = Muted, fontSize = 12.sp)
         }
     }
 }
