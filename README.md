@@ -35,8 +35,8 @@ Proposer une expérience mobile moderne permettant de découvrir des vidéos, d'
 
 ## État du projet
 
-Initialisation du dépôt. Le périmètre fonctionnel et l'interface seront développés progressivement.
+Le dépôt contient maintenant le squelette Android Gradle et une première interface d'accueil Jetpack Compose. Les miniatures et données vidéo visibles dans cette première version sont des éléments de démonstration ; aucune plateforme vidéo n'est encore connectée.
 
 ## Développement
 
-Le projet Android sera ajouté dans le dossier `app/`.
+Le module Android se trouve dans le dossier `app/`. Ouvre le dépôt avec Android Studio ou un environnement compatible Gradle, puis synchronise le projet. Le Gradle Wrapper est configuré pour Gradle 8.13.
