@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
@@ -34,6 +36,8 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +48,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,18 +72,21 @@ private val AppBackground = Color(0xFF101014)
 private val Panel = Color(0xFF202027)
 private val Muted = Color(0xFF92929D)
 private val Accent = Color(0xFF3F8CFF)
+private val Highlight = Color(0xFFFF354B)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Accent,
-                background = AppBackground,
-                surface = Panel,
-                onBackground = Color.White,
-                onSurface = Color.White
-            )) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Accent,
+                    background = AppBackground,
+                    surface = Panel,
+                    onBackground = Color.White,
+                    onSurface = Color.White
+                )
+            ) {
                 NovaStreamApp()
             }
         }
@@ -84,61 +94,43 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class VideoItem(
+    val id: Int,
     val title: String,
     val channel: String,
     val views: String,
     val duration: String,
     val tag: String,
+    val category: String,
     val colors: List<Color>
 )
 
 private val sampleVideos = listOf(
-    VideoItem(
-        "BIG BOSS | EP 54 |",
-        "CLAM VEVO · il y a 3 h",
-        "126 k vues",
-        "25:41",
-        "NOUVEL ÉPISODE",
-        listOf(Color(0xFF8D3029), Color(0xFFEF8B4D), Color(0xFF242238))
-    ),
-    VideoItem(
-        "Comprendre les marchés et investir intelligemment",
-        "Finance & Vision · il y a 5 h",
-        "36 k vues",
-        "15:57",
-        "À LA UNE",
-        listOf(Color(0xFF243B55), Color(0xFF3C78A8), Color(0xFF101A2B))
-    ),
-    VideoItem(
-        "Les meilleures idées pour apprendre chaque jour",
-        "Nova Découverte · hier",
-        "18 k vues",
-        "12:08",
-        "DÉCOUVERTE",
-        listOf(Color(0xFF285B55), Color(0xFF4B9A80), Color(0xFF182D32))
-    )
+    VideoItem(1, "BIG BOSS | EP 54 |", "CLAM VEVO · il y a 3 h", "126 k vues", "25:41", "NOUVEL ÉPISODE", "Subscriptions", listOf(Color(0xFF8D3029), Color(0xFFEF8B4D), Color(0xFF242238))),
+    VideoItem(2, "Comprendre les marchés et investir intelligemment", "Finance & Vision · il y a 5 h", "36 k vues", "15:57", "À LA UNE", "Tous", listOf(Color(0xFF243B55), Color(0xFF3C78A8), Color(0xFF101A2B))),
+    VideoItem(3, "Les meilleures idées pour apprendre chaque jour", "Nova Découverte · hier", "18 k vues", "12:08", "DÉCOUVERTE", "Musique", listOf(Color(0xFF285B55), Color(0xFF4B9A80), Color(0xFF182D32))),
+    VideoItem(4, "Les moments les plus drôles de la semaine", "Shorts Studio · il y a 1 h", "8,2 k vues", "00:48", "FORMAT COURT", "Vidéos courtes", listOf(Color(0xFF542D76), Color(0xFFB34F8C), Color(0xFF251A3C)))
 )
 
 @Composable
 private fun NovaStreamApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    var selectedCategory by remember { mutableIntStateOf(1) }
-    var query by remember { mutableStateOf("") }
+    val savedVideos = remember { mutableStateListOf<VideoItem>() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
-            when (selectedTab) {
-                0 -> HomeScreen(
-                    modifier = Modifier.weight(1f),
-                    query = query,
-                    onQueryChange = { query = it },
-                    selectedCategory = selectedCategory,
-                    onCategoryChange = { selectedCategory = it }
-                )
-                1 -> PlaceholderScreen("Vidéos courtes", "Retrouve ici les formats courts.")
-                2 -> PlaceholderScreen("Jeu", "Un espace de mini-jeux arrivera bientôt.")
-                3 -> PlaceholderScreen("Mes dossiers", "Tes vidéos autorisées et fichiers enregistrés.")
-                else -> PlaceholderScreen("Moi", "Ton profil et tes préférences NovaStream.")
+            Box(modifier = Modifier.weight(1f)) {
+                when (selectedTab) {
+                    0 -> HomeScreen(
+                        onSave = { video ->
+                            if (savedVideos.none { it.id == video.id }) savedVideos.add(video)
+                        },
+                        onRemoveSaved = { video -> savedVideos.removeAll { it.id == video.id } }
+                    )
+                    1 -> ShortsScreen()
+                    2 -> GameScreen()
+                    3 -> FoldersScreen(savedVideos = savedVideos, onRemove = { video -> savedVideos.removeAll { it.id == video.id } })
+                    else -> ProfileScreen(savedCount = savedVideos.size)
+                }
             }
             BottomNavigation(selectedTab = selectedTab, onSelect = { selectedTab = it })
         }
@@ -147,16 +139,24 @@ private fun NovaStreamApp() {
 
 @Composable
 private fun HomeScreen(
-    modifier: Modifier,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    selectedCategory: Int,
-    onCategoryChange: (Int) -> Unit
+    onSave: (VideoItem) -> Unit,
+    onRemoveSaved: (VideoItem) -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Tous") }
     val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "En direct", "Musique")
+    val visibleVideos = sampleVideos.filter { video ->
+        val matchesQuery = video.title.contains(query, ignoreCase = true) ||
+            video.channel.contains(query, ignoreCase = true)
+        val matchesCategory = selectedCategory == "Tous" ||
+            video.category == selectedCategory ||
+            (selectedCategory == "En direct" && video.tag == "EN DIRECT")
+        matchesQuery && matchesCategory
+    }
+
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 18.dp)
     ) {
         item {
             Column(modifier = Modifier.padding(top = 12.dp)) {
@@ -166,10 +166,10 @@ private fun HomeScreen(
                 ) {
                     OutlinedTextField(
                         value = query,
-                        onValueChange = onQueryChange,
+                        onValueChange = { query = it },
                         modifier = Modifier.weight(1f).height(56.dp),
                         singleLine = true,
-                        placeholder = { Text("Recherchez ou entrez une adresse…", color = Muted, maxLines = 1) },
+                        placeholder = { Text("Rechercher une vidéo…", color = Muted, maxLines = 1) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color.White) },
                         shape = RoundedCornerShape(30.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -180,7 +180,7 @@ private fun HomeScreen(
                             cursorColor = Accent
                         )
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(9.dp))
                     Box(
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
                             .background(Brush.linearGradient(listOf(Color(0xFF16C7A1), Color(0xFF477BFF)))),
@@ -188,21 +188,18 @@ private fun HomeScreen(
                     ) {
                         Text("N", fontWeight = FontWeight.Black, fontSize = 23.sp, color = Color.White)
                     }
-                    IconButton(onClick = { }) {
-                        Icon(Icons.Filled.Download, contentDescription = "Téléchargements", tint = Color.White)
-                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    categories.forEachIndexed { index, label ->
-                        val selected = selectedCategory == index
+                    categories.forEach { label ->
+                        val selected = selectedCategory == label
                         Surface(
                             color = if (selected) Color.White else Panel,
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable { onCategoryChange(index) }
+                            modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable { selectedCategory = label }
                         ) {
                             Text(
                                 label,
@@ -213,7 +210,7 @@ private fun HomeScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
                 QuickLinks()
                 Spacer(Modifier.height(22.dp))
                 Text(
@@ -226,9 +223,19 @@ private fun HomeScreen(
                 Spacer(Modifier.height(12.dp))
             }
         }
-        items(sampleVideos) { video ->
-            VideoCard(video)
-            Spacer(Modifier.height(18.dp))
+        if (visibleVideos.isEmpty()) {
+            item {
+                Text(
+                    "Aucun résultat. Essaie un autre mot-clé ou une autre catégorie.",
+                    color = Muted,
+                    modifier = Modifier.padding(22.dp)
+                )
+            }
+        } else {
+            items(visibleVideos, key = { it.id }) { video ->
+                VideoCard(video = video, onSave = { onSave(video) }, onRemove = { onRemoveSaved(video) })
+                Spacer(Modifier.height(18.dp))
+            }
         }
     }
 }
@@ -276,7 +283,7 @@ private fun QuickLinks() {
 }
 
 @Composable
-private fun VideoCard(video: VideoItem) {
+private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Box(
             modifier = Modifier.fillMaxWidth().height(208.dp)
@@ -284,7 +291,7 @@ private fun VideoCard(video: VideoItem) {
                 .background(Brush.linearGradient(video.colors)),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 28.dp)) {
                 Text(video.tag, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(7.dp))
                 Text(video.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -293,10 +300,10 @@ private fun VideoCard(video: VideoItem) {
                 modifier = Modifier.size(54.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Lire", tint = Color.White, modifier = Modifier.size(38.dp))
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Lire (aperçu)", tint = Color.White, modifier = Modifier.size(38.dp))
             }
-            IconButton(onClick = { }, modifier = Modifier.align(Alignment.TopStart)) {
-                Icon(Icons.Filled.Add, contentDescription = "Ajouter", tint = Color.White)
+            IconButton(onClick = onSave, modifier = Modifier.align(Alignment.TopStart)) {
+                Icon(Icons.Filled.Add, contentDescription = "Ajouter au dossier", tint = Color.White)
             }
             Text(video.views, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, fontSize = 12.sp)
             Text(video.duration, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp), color = Color.White, fontSize = 12.sp)
@@ -314,8 +321,8 @@ private fun VideoCard(video: VideoItem) {
                 Spacer(Modifier.height(3.dp))
                 Text(video.channel, color = Muted, fontSize = 12.sp)
             }
-            IconButton(onClick = { }) {
-                Icon(Icons.Filled.Download, contentDescription = "Enregistrer", tint = Color.White)
+            IconButton(onClick = onSave) {
+                Icon(Icons.Filled.Download, contentDescription = "Enregistrer dans Mes dossiers", tint = Color.White)
             }
             IconButton(onClick = { }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "Plus d'options", tint = Muted)
@@ -325,28 +332,172 @@ private fun VideoCard(video: VideoItem) {
 }
 
 @Composable
-private fun PlaceholderScreen(title: String, subtitle: String) {
+private fun ShortsScreen() {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("Vidéos courtes", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Un espace dédié aux formats rapides.", color = Muted, modifier = Modifier.padding(top = 5.dp))
+        }
+        items(sampleVideos.filter { it.category == "Vidéos courtes" }) { video ->
+            VideoCard(video = video, onSave = { }, onRemove = { })
+        }
+        item {
+            Text("D'autres vidéos courtes seront proposées lorsque des sources autorisées seront connectées.", color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun GameScreen() {
+    var guess by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Devine le nombre secret entre 1 et 5.") }
+    var attempts by remember { mutableIntStateOf(0) }
+    val secret = 3
+
     Column(
-        modifier = Modifier.fillMaxSize().background(AppBackground).padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(24.dp)).background(Panel),
+            modifier = Modifier.size(78.dp).clip(RoundedCornerShape(24.dp)).background(Panel),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.SmartDisplay, contentDescription = null, tint = Accent, modifier = Modifier.size(38.dp))
+            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = Accent, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(18.dp))
-        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Mini-jeu : le nombre secret", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text(subtitle, color = Muted, fontSize = 14.sp)
+        Text(message, color = Muted)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = guess,
+            onValueChange = { guess = it.filter(Char::isDigit).take(1) },
+            label = { Text("Ton nombre (1 à 5)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val value = guess.toIntOrNull()
+                attempts++
+                message = when {
+                    value == null || value !in 1..5 -> "Entre un chiffre de 1 à 5."
+                    value == secret -> "Bravo ! Tu as trouvé en $attempts essai(s)."
+                    value < secret -> "Le nombre secret est plus grand. Réessaie !"
+                    else -> "Le nombre secret est plus petit. Réessaie !"
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Accent)
+        ) {
+            Text("Vérifier")
+        }
+        TextButton(onClick = {
+            guess = ""
+            attempts = 0
+            message = "Nouvelle partie : devine le nombre entre 1 et 5."
+        }) {
+            Text("Recommencer", color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun FoldersScreen(savedVideos: List<VideoItem>, onRemove: (VideoItem) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Mes dossiers", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("${savedVideos.size} élément(s) enregistré(s)", color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+        }
+        if (savedVideos.isEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 65.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Outlined.Folder, contentDescription = null, tint = Accent, modifier = Modifier.size(54.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Ton dossier est vide", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Utilise le bouton + sur une vidéo pour l'enregistrer ici.", color = Muted)
+                }
+            }
+        } else {
+            items(savedVideos, key = { it.id }) { video ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(video.colors)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(video.channel, color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { onRemove(video) }) {
+                        Text("Retirer", color = Highlight)
+                    }
+                }
+            }
+        }
+        item {
+            Text("Note : cette première version conserve les éléments en mémoire pendant l'utilisation. Le stockage permanent sera ajouté dans une prochaine étape.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(savedCount: Int) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Box(
+            modifier = Modifier.size(82.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Accent, Color(0xFF18BFA5)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Bienvenue sur NovaStream", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Ton espace personnel", color = Muted)
+        Spacer(Modifier.height(28.dp))
+        ProfileRow("Éléments enregistrés", savedCount.toString())
+        ProfileRow("Version de l'application", "0.1.0")
+        ProfileRow("Plateformes connectées", "Aucune pour le moment")
+        Spacer(Modifier.height(18.dp))
+        Text("NovaStream est en développement. Les paramètres avancés et la synchronisation viendront ensuite.", color = Muted)
+    }
+}
+
+@Composable
+private fun ProfileRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color.White)
+        Text(value, color = Muted)
     }
 }
 
 @Composable
 private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
-    val items = listOf(
+    val navItems = listOf(
         Triple("ACCUEIL", Icons.Filled.Home, 0),
         Triple("VIDÉOS COURTES", Icons.Filled.VideoLibrary, 1),
         Triple("JEU", Icons.Filled.SportsEsports, 2),
@@ -354,15 +505,15 @@ private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
         Triple("MOI", Icons.Filled.Person, 4)
     )
     NavigationBar(containerColor = Color(0xFF202025), tonalElevation = 0.dp) {
-        items.forEach { (label, icon, index) ->
+        navItems.forEach { (label, icon, index) ->
             NavigationBarItem(
                 selected = selectedTab == index,
                 onClick = { onSelect(index) },
                 icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
                 label = { Text(label, fontSize = 9.sp, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFFFF3348),
-                    selectedTextColor = Color(0xFFFF3348),
+                    selectedIconColor = Highlight,
+                    selectedTextColor = Highlight,
                     indicatorColor = Color.Transparent,
                     unselectedIconColor = Color.White,
                     unselectedTextColor = Color.White
