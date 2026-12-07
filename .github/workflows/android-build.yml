@@ -29,6 +29,17 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Create debug keystore for CI
+        run: |
+          mkdir -p "$HOME/.config/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.config/.android/debug.keystore" \
+            -storepass android \
+            -alias AndroidDebugKey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
       - name: Show Android signing fingerprints
         run: gradle --no-daemon signingReport
 
