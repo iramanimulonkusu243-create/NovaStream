@@ -1,6 +1,7 @@
 package com.example.novastream
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -51,22 +52,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.novastream.data.NovaDatabase
+import com.example.novastream.data.SavedVideoDao
+import com.example.novastream.data.SavedVideoEntity
+import com.example.novastream.download.AuthorizedDownload
+import kotlinx.coroutines.launch
 
 private val AppBackground = Color(0xFF101014)
 private val Panel = Color(0xFF202027)
@@ -75,6 +84,8 @@ private val Accent = Color(0xFF3F8CFF)
 private val Highlight = Color(0xFFFF354B)
 
 class MainActivity : ComponentActivity() {
+    private val database by lazy { NovaDatabase.getInstance(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -87,7 +98,7 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
-                NovaStreamApp()
+                NovaStreamApp(database.savedVideoDao())
             }
         }
     }
@@ -112,30 +123,42 @@ private val sampleVideos = listOf(
 )
 
 @Composable
-private fun NovaStreamApp() {
+private fun NovaStreamApp(dao: SavedVideoDao) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val savedVideos = remember { mutableStateListOf<VideoItem>() }
+    val savedEntities by dao.observeSavedVideos().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
                     0 -> HomeScreen(
-                        onSave = { video ->
-                            if (savedVideos.none { it.id == video.id }) savedVideos.add(video)
-                        },
-                        onRemoveSaved = { video -> savedVideos.removeAll { it.id == video.id } }
+                        onSave = { video -> scope.launch { dao.save(video.toEntity()) } },
+                        onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } }
                     )
                     1 -> ShortsScreen()
                     2 -> GameScreen()
-                    3 -> FoldersScreen(savedVideos = savedVideos, onRemove = { video -> savedVideos.removeAll { it.id == video.id } })
-                    else -> ProfileScreen(savedCount = savedVideos.size)
+                    3 -> FoldersScreen(
+                        savedVideos = savedEntities,
+                        onRemove = { entity -> scope.launch { dao.deleteById(entity.videoId) } }
+                    )
+                    else -> ProfileScreen(savedCount = savedEntities.size)
                 }
             }
             BottomNavigation(selectedTab = selectedTab, onSelect = { selectedTab = it })
         }
     }
 }
+
+private fun VideoItem.toEntity() = SavedVideoEntity(
+    videoId = id,
+    title = title,
+    channel = channel,
+    views = views,
+    duration = duration,
+    tag = tag,
+    category = category
+)
 
 @Composable
 private fun HomeScreen(
@@ -408,7 +431,13 @@ private fun GameScreen() {
 }
 
 @Composable
-private fun FoldersScreen(savedVideos: List<VideoItem>, onRemove: (VideoItem) -> Unit) {
+private fun FoldersScreen(
+    savedVideos: List<SavedVideoEntity>,
+    onRemove: (SavedVideoEntity) -> Unit
+) {
+    val context = LocalContext.current
+    var downloadUrl by remember { mutableStateOf("") }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -418,10 +447,46 @@ private fun FoldersScreen(savedVideos: List<VideoItem>, onRemove: (VideoItem) ->
             Text("Mes dossiers", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text("${savedVideos.size} élément(s) enregistré(s)", color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
         }
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)
+            ) {
+                Text("Télécharger un fichier autorisé", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text("Colle un lien direct HTTP ou HTTPS vers un fichier que tu as le droit de télécharger.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = downloadUrl,
+                    onValueChange = { downloadUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("https://exemple.com/video.mp4") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        val downloadId = AuthorizedDownload.enqueue(context, downloadUrl)
+                        if (downloadId != null) {
+                            Toast.makeText(context, "Téléchargement ajouté à la file.", Toast.LENGTH_LONG).show()
+                            downloadUrl = ""
+                        } else {
+                            Toast.makeText(context, "Lien invalide. Utilise une URL directe HTTP ou HTTPS autorisée.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Lancer le téléchargement")
+                }
+            }
+        }
         if (savedVideos.isEmpty()) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 65.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(Icons.Outlined.Folder, contentDescription = null, tint = Accent, modifier = Modifier.size(54.dp))
@@ -431,13 +496,18 @@ private fun FoldersScreen(savedVideos: List<VideoItem>, onRemove: (VideoItem) ->
                 }
             }
         } else {
-            items(savedVideos, key = { it.id }) { video ->
+            items(savedVideos, key = { it.videoId }) { video ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        modifier = Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(video.colors)),
+                        modifier = Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).background(
+                            Brush.linearGradient(
+                                sampleVideos.firstOrNull { it.id == video.videoId }?.colors
+                                    ?: listOf(Color(0xFF243B55), Accent)
+                            )
+                        ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
@@ -453,7 +523,7 @@ private fun FoldersScreen(savedVideos: List<VideoItem>, onRemove: (VideoItem) ->
             }
         }
         item {
-            Text("Note : cette première version conserve les éléments en mémoire pendant l'utilisation. Le stockage permanent sera ajouté dans une prochaine étape.", color = Muted, fontSize = 12.sp)
+            Text("Les vidéos enregistrées dans cette liste sont conservées localement avec Room. Les fichiers téléchargés par Android sont enregistrés dans le dossier public Téléchargements/NovaStream.", color = Muted, fontSize = 12.sp)
         }
     }
 }
