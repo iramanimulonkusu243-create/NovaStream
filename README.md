@@ -35,7 +35,7 @@ Proposer une expérience mobile moderne permettant de découvrir des vidéos, d'
 
 ## État du projet
 
-Le dépôt contient le squelette Android Gradle et une première interface Jetpack Compose avec cinq onglets. La recherche filtre les vidéos de démonstration, le mini-jeu du nombre secret fonctionne et les vidéos peuvent être ajoutées à Mes dossiers pendant la session. Les données enregistrées ne sont pas encore persistantes. Aucune plateforme vidéo n'est encore connectée.
+Le dépôt contient le squelette Android Gradle et une première interface Jetpack Compose avec cinq onglets. La recherche filtre les vidéos de démonstration, le mini-jeu du nombre secret fonctionne et les vidéos peuvent être ajoutées à Mes dossiers pendant la session. Les éléments ajoutés à Mes dossiers sont maintenant conservés localement avec Room, même après fermeture de l'application. Le gestionnaire Android DownloadManager accepte les liens directs HTTP/HTTPS fournis par l'utilisateur, pour les fichiers qu'il est autorisé à télécharger. Aucune plateforme vidéo n'est encore connectée et les protections DRM ne sont pas contournées.
 
 ## Développement
 
