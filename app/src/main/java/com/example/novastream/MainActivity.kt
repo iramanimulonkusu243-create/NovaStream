@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +91,14 @@ import com.example.novastream.data.SavedVideoDao
 import com.example.novastream.data.SavedVideoEntity
 import com.example.novastream.download.AuthorizedDownload
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 private val AppBackground = Color(0xFF101014)
 private val Panel = Color(0xFF202027)
@@ -675,28 +684,262 @@ private fun LocalVideoPlayerScreen(
     }
 }
 
+private data class YouTubeAccount(
+    val title: String,
+    val channelId: String,
+    val email: String,
+    val avatarUrl: String
+)
+
+private suspend fun loadYouTubeAccount(accessToken: String): YouTubeAccount? = withContext(Dispatchers.IO) {
+    fun requestJson(url: String): JSONObject? {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            if (connection.responseCode !in 200..299) null
+            else JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    runCatching {
+        val channelRoot = requestJson("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true")
+            ?: return@runCatching null
+        val channel = channelRoot.optJSONArray("items")?.optJSONObject(0) ?: return@runCatching null
+        val snippet = channel.optJSONObject("snippet") ?: JSONObject()
+        val thumbnails = snippet.optJSONObject("thumbnails")
+        val avatar = thumbnails?.optJSONObject("default")?.optString("url").orEmpty()
+        val user = requestJson("https://www.googleapis.com/oauth2/v2/userinfo")
+        YouTubeAccount(
+            title = snippet.optString("title", "Chaîne YouTube"),
+            channelId = channel.optString("id"),
+            email = user?.optString("email").orEmpty(),
+            avatarUrl = avatar
+        )
+    }.getOrNull()
+}
+
 @Composable
 private fun ProfileScreen(savedCount: Int) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(48.dp))
-        Box(
-            modifier = Modifier.size(82.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Accent, Color(0xFF18BFA5)))),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showConnectIntro by remember { mutableStateOf(false) }
+    var account by remember { mutableStateOf<YouTubeAccount?>(null) }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val authorizationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            runCatching {
+                Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data)
+            }.onSuccess { authorizationResult ->
+                val token = authorizationResult.accessToken
+                if (token.isNullOrBlank()) {
+                    message = "Google n'a pas retourné de jeton d'accès. Réessaie."
+                } else {
+                    busy = true
+                    scope.launch {
+                        val profile = loadYouTubeAccount(token)
+                        account = profile
+                        message = if (profile != null) "Chaîne YouTube connectée." else
+                            "Autorisation reçue, mais les informations de la chaîne n'ont pas pu être chargées."
+                        busy = false
+                        if (profile != null) {
+                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+                                .edit()
+                                .putString("channel_id", profile.channelId)
+                                .putString("channel_title", profile.title)
+                                .putString("email", profile.email)
+                                .putString("avatar_url", profile.avatarUrl)
+                                .apply()
+                        }
+                    }
+                }
+            }.onFailure {
+                message = "La connexion Google a été annulée ou a échoué."
+            }
+        } else {
+            message = "Connexion annulée."
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Bienvenue sur NovaStream", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Ton espace personnel", color = Muted)
-        Spacer(Modifier.height(28.dp))
-        ProfileRow("Éléments enregistrés", savedCount.toString())
-        ProfileRow("Version de l'application", "0.1.0")
-        ProfileRow("Plateformes connectées", "Aucune pour le moment")
-        Spacer(Modifier.height(18.dp))
-        Text("NovaStream est en développement. Les paramètres avancés et la synchronisation viendront ensuite.", color = Muted)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+        val channelId = prefs.getString("channel_id", null)
+        if (!channelId.isNullOrBlank()) {
+            account = YouTubeAccount(
+                title = prefs.getString("channel_title", "Chaîne YouTube") ?: "Chaîne YouTube",
+                channelId = channelId,
+                email = prefs.getString("email", "").orEmpty(),
+                avatarUrl = prefs.getString("avatar_url", "").orEmpty()
+            )
+        }
+    }
+
+    if (showConnectIntro) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(Color.White).padding(horizontal = 26.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("‹", color = Color(0xFF202124), fontSize = 34.sp, modifier = Modifier.clickable { showConnectIntro = false }.padding(end = 18.dp))
+                Text("Se connecter avec YouTube", color = Color(0xFF202124), fontSize = 20.sp)
+            }
+            Spacer(Modifier.height(54.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text("N", color = Color.White, fontWeight = FontWeight.Black, fontSize = 38.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Accent).padding(horizontal = 18.dp, vertical = 12.dp))
+                Text("  ↔  ", color = Color.LightGray, fontSize = 34.sp)
+                Text("▶", color = Color.White, fontWeight = FontWeight.Black, fontSize = 38.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFFF0000)).padding(horizontal = 18.dp, vertical = 12.dp))
+            }
+            Spacer(Modifier.height(48.dp))
+            Text("Se connecter avec YouTube", color = Color(0xFF202124), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text("pour profiter des fonctionnalités suivantes", color = Color.Gray, fontSize = 18.sp)
+            Spacer(Modifier.height(30.dp))
+            listOf(
+                "Abonnements",
+                "Regarder après",
+                "Historique disponible via les accès autorisés",
+                "Aimer et ne plus aimer les vidéos",
+                "Recommandations personnalisées selon les données accessibles"
+            ).forEachIndexed { index, label ->
+                Text(listOf("▣", "◷", "◴", "👍", "●")[index] + "  " + label, color = Color(0xFF303030), fontSize = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = {
+                    busy = true
+                    message = ""
+                    val request = AuthorizationRequest.builder()
+                        .setRequestedScopes(
+                            listOf(
+                                Scope("https://www.googleapis.com/auth/youtube.readonly"),
+                                Scope("openid"),
+                                Scope("email"),
+                                Scope("profile")
+                            )
+                        )
+                        .build()
+                    Identity.getAuthorizationClient(context).authorize(request)
+                        .addOnSuccessListener { authorizationResult ->
+                            if (authorizationResult.hasResolution()) {
+                                val pendingIntent = authorizationResult.pendingIntent
+                                if (pendingIntent != null) {
+                                    authorizationLauncher.launch(
+                                        IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                                    )
+                                } else {
+                                    busy = false
+                                    message = "Google n'a pas fourni l'écran d'autorisation."
+                                }
+                            } else {
+                                val token = authorizationResult.accessToken
+                                if (!token.isNullOrBlank()) {
+                                    scope.launch {
+                                        val profile = loadYouTubeAccount(token)
+                                        account = profile
+                                        message = if (profile != null) "Chaîne YouTube connectée." else "Impossible de récupérer la chaîne."
+                                        busy = false
+                                        if (profile != null) {
+                                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+                                                .edit().putString("channel_id", profile.channelId)
+                                                .putString("channel_title", profile.title)
+                                                .putString("email", profile.email)
+                                                .putString("avatar_url", profile.avatarUrl).apply()
+                                        }
+                                    }
+                                } else {
+                                    busy = false
+                                    message = "Aucun jeton d'accès reçu."
+                                }
+                            }
+                        }
+                        .addOnFailureListener {
+                            busy = false
+                            message = "Connexion Google impossible. Vérifie la configuration OAuth de NovaStream."
+                        }
+                },
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE94343)),
+                enabled = !busy
+            ) { Text(if (busy) "Connexion en cours…" else "Se connecter", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            if (message.isNotBlank()) Text(message, color = Color(0xFF444444), modifier = Modifier.padding(top = 12.dp))
+            Spacer(Modifier.height(22.dp))
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().background(AppBackground),
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Panel).padding(18.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (account == null) {
+                            Button(onClick = { showConnectIntro = true }, colors = ButtonDefaults.buttonColors(containerColor = Color.White)) {
+                                Icon(Icons.Filled.Person, contentDescription = null, tint = Color.Black)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Se connecter", color = Color.Black, fontSize = 17.sp)
+                            }
+                        } else {
+                            Column(Modifier.weight(1f)) {
+                                Text(account!!.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text(account!!.email, color = Muted, fontSize = 12.sp)
+                            }
+                            TextButton(onClick = {
+                                context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                account = null
+                                message = "Compte déconnecté de NovaStream."
+                            }) { Text("Déconnecter", color = Highlight) }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ProfileShortcut("Mes Fichiers", "⇩")
+                        ProfileShortcut("Historique", "◷")
+                        ProfileShortcut("Abonnements", "▣")
+                        ProfileShortcut("Playlist", "☷")
+                    }
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Panel).padding(18.dp)) {
+                    val actions = listOf("Partager", "Nous aimer", "Mettre à jour", "Avis", "Aide", "Paramètres", "Nettoyage", "Booster")
+                    actions.chunked(4).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            group.forEach { action ->
+                                Column(Modifier.weight(1f).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(when (action) { "Partager" -> "↗"; "Nous aimer" -> "f"; "Mettre à jour" -> "↑"; "Avis" -> "☏"; "Aide" -> "?"; "Paramètres" -> "⚙"; "Nettoyage" -> "▱"; else -> "♧" },
+                                        color = Color.White, fontSize = 25.sp)
+                                    Text(action, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (message.isNotBlank()) Text(message, color = Muted)
+                Text("Vidéos populaires", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Éléments enregistrés : $savedCount", color = Muted)
+                if (account == null) Text("Connecte ton compte YouTube pour afficher les informations de ta chaîne.", color = Muted)
+                else Text("Chaîne connectée : ${account!!.title}", color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileShortcut(label: String, symbol: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
+        Text(symbol, color = Highlight, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1)
     }
 }
 
