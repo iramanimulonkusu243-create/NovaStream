@@ -467,6 +467,12 @@ private fun FoldersScreen(
 ) {
     val context = LocalContext.current
     var downloadUrl by remember { mutableStateOf("") }
+    var libraryFilter by remember { mutableStateOf("TOUT") }
+    val visibleLocalVideos = when (libraryFilter) {
+        "FAVORIS" -> localVideos.filter { it.isFavorite }
+        "HISTORIQUE" -> localVideos.filter { it.lastPlayedAt > 0L }.sortedByDescending { it.lastPlayedAt }
+        else -> localVideos
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -493,7 +499,14 @@ private fun FoldersScreen(
                 Text("Importer une vidéo du téléphone")
             }
             Spacer(Modifier.height(8.dp))
-            Text("Vidéos du téléphone", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque locale", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("TOUT" to "Tout", "FAVORIS" to "Favoris", "HISTORIQUE" to "Historique").forEach { (key, label) ->
+                    TextButton(onClick = { libraryFilter = key }) {
+                        Text(label, color = if (libraryFilter == key) Accent else Color.White)
+                    }
+                }
+            }
         }
         item {
             Column(
@@ -531,10 +544,10 @@ private fun FoldersScreen(
                 }
             }
         }
-        if (localVideos.isEmpty()) {
+        if (visibleLocalVideos.isEmpty()) {
             item { Text("Aucune vidéo locale importée. Appuie sur « Importer une vidéo » pour commencer.", color = Muted) }
         } else {
-            items(localVideos, key = { it.uri }) { video ->
+            items(visibleLocalVideos, key = { it.uri }) { video ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.SmartDisplay, contentDescription = null, tint = Accent, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable { onOpenLocal(video) }) {
