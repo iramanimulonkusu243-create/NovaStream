@@ -323,7 +323,8 @@ private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit
         Box(
             modifier = Modifier.fillMaxWidth().height(208.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(video.colors)),
+                .background(Brush.linearGradient(video.colors))
+                .clickable { onPlay() },
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 28.dp)) {
