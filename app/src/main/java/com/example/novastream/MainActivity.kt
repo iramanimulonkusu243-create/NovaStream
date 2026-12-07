@@ -624,6 +624,45 @@ private fun VideoPlayerScreen(video: VideoItem, onBack: () -> Unit) {
 }
 
 @Composable
+private fun LocalVideoPlayerScreen(
+    video: LocalVideoEntity,
+    dao: LocalVideoDao,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(video.uri) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(android.net.Uri.parse(video.uri)))
+            prepare()
+            if (video.lastPositionMs > 0L) seekTo(video.lastPositionMs)
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player, video.uri) {
+        onDispose {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            player.pause()
+            player.release()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                dao.updatePlayback(video.uri, position, System.currentTimeMillis())
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(AppBackground)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.Home, contentDescription = "Retour", tint = Color.White) }
+            Text(video.title, color = Color.White, maxLines = 1)
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(230.dp),
+            factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true; layoutParams = ViewGroup.LayoutParams(-1, -1) } },
+            update = { it.player = player }
+        )
+        Text("Lecture locale · la progression est mémorisée à la fermeture du lecteur.", color = Muted, modifier = Modifier.padding(18.dp))
+    }
+}
+
+@Composable
 private fun ProfileScreen(savedCount: Int) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
