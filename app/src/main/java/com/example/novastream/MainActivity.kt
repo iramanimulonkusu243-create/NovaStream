@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import org.json.JSONObject
@@ -105,6 +106,12 @@ private val Panel = Color(0xFF202027)
 private val Muted = Color(0xFF92929D)
 private val Accent = Color(0xFF3F8CFF)
 private val Highlight = Color(0xFFFF354B)
+
+// Scopes minimaux : lecture des informations de chaîne et adresse e-mail.
+private val YouTubeScopes = listOf(
+    Scope("https://www.googleapis.com/auth/youtube.readonly"),
+    Scope("https://www.googleapis.com/auth/userinfo.email")
+)
 
 class MainActivity : ComponentActivity() {
     private val database by lazy { NovaDatabase.getInstance(applicationContext) }
@@ -764,9 +771,11 @@ private fun ProfileScreen(savedCount: Int) {
                     }
                 }
             }.onFailure {
+                busy = false
                 message = "La connexion Google a été annulée ou a échoué."
             }
         } else {
+            busy = false
             message = "Connexion annulée."
         }
     }
@@ -807,13 +816,12 @@ private fun ProfileScreen(savedCount: Int) {
             Text("pour profiter des fonctionnalités suivantes", color = Color.Gray, fontSize = 18.sp)
             Spacer(Modifier.height(30.dp))
             listOf(
-                "Abonnements",
-                "Regarder après",
-                "Historique disponible via les accès autorisés",
-                "Aimer et ne plus aimer les vidéos",
-                "Recommandations personnalisées selon les données accessibles"
+                "Nom et photo de la chaîne",
+                "Identifiant de la chaîne YouTube",
+                "Adresse e-mail si l'accès est autorisé",
+                "Informations de chaîne en lecture seule"
             ).forEachIndexed { index, label ->
-                Text(listOf("▣", "◷", "◴", "👍", "●")[index] + "  " + label, color = Color(0xFF303030), fontSize = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
+                Text(listOf("▣", "◷", "◴", "●")[index] + "  " + label, color = Color(0xFF303030), fontSize = 17.sp, modifier = Modifier.padding(vertical = 9.dp))
             }
             Spacer(Modifier.weight(1f))
             Button(
@@ -821,14 +829,7 @@ private fun ProfileScreen(savedCount: Int) {
                     busy = true
                     message = ""
                     val request = AuthorizationRequest.builder()
-                        .setRequestedScopes(
-                            listOf(
-                                Scope("https://www.googleapis.com/auth/youtube.readonly"),
-                                Scope("openid"),
-                                Scope("email"),
-                                Scope("profile")
-                            )
-                        )
+                        .setRequestedScopes(YouTubeScopes)
                         .build()
                     Identity.getAuthorizationClient(context).authorize(request)
                         .addOnSuccessListener { authorizationResult ->
@@ -896,11 +897,31 @@ private fun ProfileScreen(savedCount: Int) {
                                 Text(account!!.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                 Text(account!!.email, color = Muted, fontSize = 12.sp)
                             }
-                            TextButton(onClick = {
-                                context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE).edit().clear().apply()
-                                account = null
-                                message = "Compte déconnecté de NovaStream."
-                            }) { Text("Déconnecter", color = Highlight) }
+                            TextButton(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    val revokeRequest = RevokeAccessRequest.builder()
+                                        .setScopes(YouTubeScopes)
+                                        .build()
+                                    Identity.getAuthorizationClient(context).revokeAccess(revokeRequest)
+                                        .addOnSuccessListener {
+                                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+                                                .edit().clear().apply()
+                                            account = null
+                                            busy = false
+                                            message = "Compte déconnecté et autorisation Google révoquée."
+                                        }
+                                        .addOnFailureListener {
+                                            // Efface toujours les données locales, même si Google ne confirme pas la révocation.
+                                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+                                                .edit().clear().apply()
+                                            account = null
+                                            busy = false
+                                            message = "Compte retiré de NovaStream, mais Google n'a pas confirmé la révocation. Vérifie les accès de ton compte Google."
+                                        }
+                                }
+                            ) { Text(if (busy) "Déconnexion…" else "Déconnecter", color = Highlight) }
                         }
                     }
                     Spacer(Modifier.height(20.dp))
@@ -929,7 +950,7 @@ private fun ProfileScreen(savedCount: Int) {
                 Text("Vidéos populaires", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Éléments enregistrés : $savedCount", color = Muted)
                 if (account == null) Text("Connecte ton compte YouTube pour afficher les informations de ta chaîne.", color = Muted)
-                else Text("Chaîne connectée : ${account!!.title}", color = Color.White)
+                else Text("Profil mémorisé sur cet appareil : ${account!!.title}. L'accès aux données Google peut nécessiter une nouvelle autorisation après expiration du jeton.", color = Muted)
             }
         }
     }
