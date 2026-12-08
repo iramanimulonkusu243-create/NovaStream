@@ -45,6 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
+fun isWebAddressInput(input: String): Boolean {
+    val value = input.trim()
+    if (value.isBlank() || value.any(Char::isWhitespace)) return false
+    val candidate = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(value)) value else "https://$value"
+    val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
+    return uri?.host?.contains(".") == true
+}
+
 fun resolveWebAddress(input: String): String {
     val value = input.trim()
     if (value.isBlank()) return "https://www.google.com/"
