@@ -48,7 +48,7 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                 CircularProgressIndicator(color = Color(0xFF3F8CFF))
             }
             result.error != null -> {
-                Text(result.error, color = Color(0xFFB7B7C2), fontSize = 13.sp)
+                Text(result.error.orEmpty(), color = Color(0xFFB7B7C2), fontSize = 13.sp)
                 TextButton(onClick = { refreshKey++ }) { Text("Réessayer", color = Color(0xFF3F8CFF)) }
             }
             result.videos.isEmpty() -> Text("Aucune vidéo YouTube trouvée pour cette sélection.", color = Color(0xFFB7B7C2))
