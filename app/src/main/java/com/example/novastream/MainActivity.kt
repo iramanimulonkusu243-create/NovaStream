@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
@@ -81,6 +82,7 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +92,9 @@ import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.data.SavedVideoDao
 import com.example.novastream.data.SavedVideoEntity
 import com.example.novastream.download.AuthorizedDownload
+import com.example.novastream.browser.EmbeddedBrowserScreen
+import com.example.novastream.browser.resolveWebAddress
+import com.example.novastream.sites.SitesCatalogScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -175,6 +180,9 @@ private fun NovaStreamApp(
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedVideo by remember { mutableStateOf<VideoItem?>(null) }
     var selectedLocalVideo by remember { mutableStateOf<LocalVideoEntity?>(null) }
+    var browserUrl by remember { mutableStateOf<String?>(null) }
+    var showSitesCatalog by remember { mutableStateOf(false) }
+    var showGame by remember { mutableStateOf(false) }
     val savedEntities by dao.observeSavedVideos().collectAsState(initial = emptyList())
     val localVideos by localDao.observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -182,15 +190,26 @@ private fun NovaStreamApp(
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
-                if (selectedLocalVideo != null) { LocalVideoPlayerScreen(video = selectedLocalVideo!!, dao = localDao, onBack = { selectedLocalVideo = null }) } else if (selectedVideo != null) { VideoPlayerScreen(video = selectedVideo!!, onBack = { selectedVideo = null }) } else when (selectedTab) {
-                    0 -> HomeScreen(
+                when {
+                    browserUrl != null -> EmbeddedBrowserScreen(initialUrl = browserUrl!!, onClose = { browserUrl = null })
+                    showSitesCatalog -> SitesCatalogScreen(
+                        onBack = { showSitesCatalog = false },
+                        onOpenSite = { browserUrl = it; showSitesCatalog = false }
+                    )
+                    selectedLocalVideo != null -> LocalVideoPlayerScreen(video = selectedLocalVideo!!, dao = localDao, onBack = { selectedLocalVideo = null })
+                    selectedVideo != null -> VideoPlayerScreen(video = selectedVideo!!, onBack = { selectedVideo = null })
+                    showGame -> GameScreen(onBack = { showGame = false })
+                    selectedTab == 0 -> HomeScreen(
                         onSave = { video -> scope.launch { dao.save(video.toEntity()) } },
                         onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } },
-                        onPlay = { video -> selectedVideo = video }
+                        onPlay = { video -> selectedVideo = video },
+                        onSearch = { text -> browserUrl = resolveWebAddress(text) },
+                        onOpenSite = { browserUrl = it },
+                        onOpenSites = { showSitesCatalog = true },
+                        onOpenShorts = { selectedTab = 1 }
                     )
-                    1 -> ShortsScreen(onPlay = { video -> selectedVideo = video })
-                    2 -> GameScreen()
-                    3 -> FoldersScreen(
+                    selectedTab == 1 -> ShortsScreen(onPlay = { video -> selectedVideo = video }, onOpenShortsWeb = { browserUrl = "https://www.youtube.com/shorts/" })
+                    selectedTab == 2 -> FoldersScreen(
                         savedVideos = savedEntities,
                         localVideos = localVideos,
                         onRemove = { entity -> scope.launch { dao.deleteById(entity.videoId) } },
@@ -201,7 +220,8 @@ private fun NovaStreamApp(
                     )
                     else -> ProfileScreen(
                         savedCount = savedEntities.size,
-                        oauthCallbackUri = oauthCallbackUri
+                        oauthCallbackUri = oauthCallbackUri,
+                        onOpenGame = { showGame = true }
                     )
                 }
             }
@@ -224,19 +244,16 @@ private fun VideoItem.toEntity() = SavedVideoEntity(
 private fun HomeScreen(
     onSave: (VideoItem) -> Unit,
     onRemoveSaved: (VideoItem) -> Unit,
-    onPlay: (VideoItem) -> Unit
+    onPlay: (VideoItem) -> Unit,
+    onSearch: (String) -> Unit,
+    onOpenSite: (String) -> Unit,
+    onOpenSites: () -> Unit,
+    onOpenShorts: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
-    val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "En direct", "Musique")
-    val visibleVideos = sampleVideos.filter { video ->
-        val matchesQuery = video.title.contains(query, ignoreCase = true) ||
-            video.channel.contains(query, ignoreCase = true)
-        val matchesCategory = selectedCategory == "Tous" ||
-            video.category == selectedCategory ||
-            (selectedCategory == "En direct" && video.tag == "EN DIRECT")
-        matchesQuery && matchesCategory
-    }
+    val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "Musique", "Actualités", "Divertissement", "Sport", "Technologie", "Films", "Éducation")
+    val visibleVideos = emptyList<VideoItem>()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -256,6 +273,8 @@ private fun HomeScreen(
                         placeholder = { Text("Rechercher une vidéo…", color = Muted, maxLines = 1) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color.White) },
                         shape = RoundedCornerShape(30.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Panel,
                             unfocusedContainerColor = Panel,
@@ -267,10 +286,11 @@ private fun HomeScreen(
                     Spacer(Modifier.width(9.dp))
                     Box(
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF16C7A1), Color(0xFF477BFF)))),
+                            .background(Brush.linearGradient(listOf(Color(0xFF16C7A1), Color(0xFF477BFF))))
+                            .clickable { onSearch(query) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("N", fontWeight = FontWeight.Black, fontSize = 23.sp, color = Color.White)
+                        Text("→", fontWeight = FontWeight.Black, fontSize = 25.sp, color = Color.White)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -295,10 +315,10 @@ private fun HomeScreen(
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                QuickLinks()
+                QuickLinks(onOpenSite = onOpenSite, onOpenSites = onOpenSites)
                 Spacer(Modifier.height(22.dp))
                 Text(
-                    "Recommandé pour toi",
+                    "Vidéos YouTube",
                     modifier = Modifier.padding(horizontal = 18.dp),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
@@ -309,11 +329,23 @@ private fun HomeScreen(
         }
         if (visibleVideos.isEmpty()) {
             item {
-                Text(
-                    "Aucun résultat. Essaie un autre mot-clé ou une autre catégorie.",
-                    color = Muted,
-                    modifier = Modifier.padding(22.dp)
-                )
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp)) {
+                    Text(
+                        "Le flux YouTube réel sera affiché ici.",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Les anciennes cartes de démonstration ont été retirées pour ne pas présenter de fausses vidéos. Tu peux déjà rechercher un sujet ou ouvrir YouTube.",
+                        color = Muted
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = { onSearch(query.ifBlank { "vidéos populaires" }) }) {
+                        Text("Rechercher sur YouTube", color = Accent)
+                    }
+                }
             }
         } else {
             items(visibleVideos, key = { it.id }) { video ->
@@ -325,43 +357,51 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun QuickLinks() {
+private fun QuickLinks(
+    onOpenSite: (String) -> Unit,
+    onOpenSites: () -> Unit
+) {
     val links = listOf(
-        "YouTube" to Color(0xFFE53945),
-        "WhatsApp" to Color(0xFF20C765),
-        "Facebook" to Color(0xFF3978D8),
-        "TikTok" to Color(0xFF24242C),
-        "Sites" to Color(0xFF5C65D8)
+        Triple("YouTube", "▶", "https://www.youtube.com/"),
+        Triple("WhatsApp", "W", "https://www.whatsapp.com/"),
+        Triple("Facebook", "f", "https://www.facebook.com/"),
+        Triple("TikTok", "♪", "https://www.tiktok.com/")
     )
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        links.forEach { (name, color) ->
+        links.forEach { (name, symbol, url) ->
             Column(
-                modifier = Modifier.width(66.dp).clickable { },
+                modifier = Modifier.width(66.dp).clickable { onOpenSite(url) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(color),
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(
+                        when (name) {
+                            "YouTube" -> Color(0xFFE53945)
+                            "WhatsApp" -> Color(0xFF20C765)
+                            "Facebook" -> Color(0xFF3978D8)
+                            else -> Color(0xFF24242C)
+                        }
+                    ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = when (name) {
-                            "YouTube" -> "▶"
-                            "WhatsApp" -> "◔"
-                            "Facebook" -> "f"
-                            "TikTok" -> "♪"
-                            else -> "•••"
-                        },
-                        color = Color.White,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(symbol, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(7.dp))
                 Text(name, color = Muted, fontSize = 12.sp, maxLines = 1)
             }
+        }
+        Column(
+            modifier = Modifier.width(66.dp).clickable { onOpenSites() },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF5C65D8)), contentAlignment = Alignment.Center) {
+                Text("•••", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(7.dp))
+            Text("Sites", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -417,27 +457,30 @@ private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit
 }
 
 @Composable
-private fun ShortsScreen(onPlay: (VideoItem) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+private fun ShortsScreen(
+    onPlay: (VideoItem) -> Unit,
+    onOpenShortsWeb: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        item {
-            Text("Vidéos courtes", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Un espace dédié aux formats rapides.", color = Muted, modifier = Modifier.padding(top = 5.dp))
-        }
-        items(sampleVideos.filter { it.category == "Vidéos courtes" }) { video ->
-            VideoCard(video = video, onSave = { }, onRemove = { }, onPlay = { onPlay(video) })
-        }
-        item {
-            Text("D'autres vidéos courtes seront proposées lorsque des sources autorisées seront connectées.", color = Muted)
+        Text("YouTube Shorts", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Pour afficher de véritables Shorts, ouvre le lecteur officiel YouTube. L'API publique ne fournit pas de flux Shorts dédié que NovaStream pourrait reproduire librement.",
+            color = Color.LightGray
+        )
+        Spacer(Modifier.height(22.dp))
+        Button(onClick = onOpenShortsWeb, colors = ButtonDefaults.buttonColors(containerColor = Highlight)) {
+            Text("Ouvrir YouTube Shorts")
         }
     }
 }
 
 @Composable
-private fun GameScreen() {
+private fun GameScreen(onBack: () -> Unit = {}) {
     var guess by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("Devine le nombre secret entre 1 et 5.") }
     var attempts by remember { mutableIntStateOf(0) }
@@ -448,6 +491,7 @@ private fun GameScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        TextButton(onClick = onBack) { Text("Retour au profil", color = Accent) }
         Box(
             modifier = Modifier.size(78.dp).clip(RoundedCornerShape(24.dp)).background(Panel),
             contentAlignment = Alignment.Center
@@ -772,7 +816,7 @@ private suspend fun loadOAuthStatus(state: String): JSONObject? = withContext(Di
 }
 
 @Composable
-private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
+private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?, onOpenGame: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showConnectIntro by remember { mutableStateOf(false) }
@@ -996,6 +1040,7 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
                 if (message.isNotBlank()) Text(message, color = Muted)
                 Text("Vidéos populaires", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Éléments enregistrés : $savedCount", color = Muted)
+                TextButton(onClick = onOpenGame) { Text("Ouvrir le mini-jeu", color = Accent) }
                 if (account == null) Text("Connecte ton compte YouTube pour afficher les informations de ta chaîne.", color = Muted)
                 else Text("Profil mémorisé sur cet appareil : ${account!!.title}. L'accès aux données Google peut nécessiter une nouvelle autorisation après expiration du jeton.", color = Muted)
             }
@@ -1028,9 +1073,8 @@ private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
     val navItems = listOf(
         Triple("ACCUEIL", Icons.Filled.Home, 0),
         Triple("VIDÉOS COURTES", Icons.Filled.VideoLibrary, 1),
-        Triple("JEU", Icons.Filled.SportsEsports, 2),
-        Triple("MES DOSSIERS", Icons.Outlined.Folder, 3),
-        Triple("MOI", Icons.Filled.Person, 4)
+        Triple("MES DOSSIERS", Icons.Outlined.Folder, 2),
+        Triple("MOI", Icons.Filled.Person, 3)
     )
     NavigationBar(containerColor = Color(0xFF202025), tonalElevation = 0.dp) {
         navItems.forEach { (label, icon, index) ->
