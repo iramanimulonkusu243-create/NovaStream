@@ -107,6 +107,8 @@ private val Muted = Color(0xFF92929D)
 private val Accent = Color(0xFF3F8CFF)
 private val Highlight = Color(0xFFFF354B)
 
+private const val NOVASTREAM_OAUTH_WORKER = "https://novastream-oauth.ir-amanimulonkusu243.workers.dev"
+
 // Scopes minimaux : lecture des informations de chaîne et adresse e-mail.
 private val YouTubeScopes = listOf(
     Scope("https://www.googleapis.com/auth/youtube.readonly"),
@@ -751,6 +753,24 @@ private suspend fun loadYouTubeAccount(accessToken: String): YouTubeAccount? = w
     }.getOrNull()
 }
 
+private suspend fun loadOAuthStatus(state: String): JSONObject? = withContext(Dispatchers.IO) {
+    runCatching {
+        val connection = (URL("$NOVASTREAM_OAUTH_WORKER/oauth/status?state=$state").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            if (connection.responseCode !in 200..299) null
+            else JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
+}
+
 @Composable
 private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
     val context = LocalContext.current
@@ -759,45 +779,6 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
     var account by remember { mutableStateOf<YouTubeAccount?>(null) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-
-    val authorizationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            runCatching {
-                Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data)
-            }.onSuccess { authorizationResult ->
-                val token = authorizationResult.accessToken
-                if (token.isNullOrBlank()) {
-                    message = "Google n'a pas retourné de jeton d'accès. Réessaie."
-                } else {
-                    busy = true
-                    scope.launch {
-                        val profile = loadYouTubeAccount(token)
-                        account = profile
-                        message = if (profile != null) "Chaîne YouTube connectée." else
-                            "Autorisation reçue, mais les informations de la chaîne n'ont pas pu être chargées."
-                        busy = false
-                        if (profile != null) {
-                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
-                                .edit()
-                                .putString("channel_id", profile.channelId)
-                                .putString("channel_title", profile.title)
-                                .putString("email", profile.email)
-                                .putString("avatar_url", profile.avatarUrl)
-                                .apply()
-                        }
-                    }
-                }
-            }.onFailure {
-                busy = false
-                message = "La connexion Google a été annulée ou a échoué."
-            }
-        } else {
-            busy = false
-            message = "Connexion annulée."
-        }
-    }
 
     androidx.compose.runtime.LaunchedEffect(oauthCallbackUri) {
         val rawUri = oauthCallbackUri ?: return@LaunchedEffect
@@ -811,7 +792,7 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
         }
 
         val returnedState = callback.getQueryParameter("state")
-        val status = callback.getQueryParameter("status")
+        val callbackStatus = callback.getQueryParameter("status")
         val prefs = context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
         val expectedState = prefs.getString("pending_oauth_state", null)
 
@@ -822,13 +803,48 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
             )
         ) {
             message = "Retour Google reçu, mais la vérification de sécurité a échoué. Recommence la connexion."
+        } else if (callbackStatus == "success") {
+            busy = true
+            message = "Autorisation Google reçue. Vérification du compte…"
+            scope.launch {
+                var statusResult: JSONObject? = null
+                repeat(4) {
+                    statusResult = loadOAuthStatus(returnedState)
+                    if (statusResult?.optString("status") != "pending") return@repeat
+                    kotlinx.coroutines.delay(600)
+                }
+
+                if (statusResult?.optString("status") == "success") {
+                    val profile = YouTubeAccount(
+                        title = statusResult?.optString("channel_title").orEmpty().ifBlank { "Compte Google connecté" },
+                        channelId = statusResult?.optString("channel_id").orEmpty(),
+                        email = statusResult?.optString("email").orEmpty(),
+                        avatarUrl = statusResult?.optString("avatar_url").orEmpty()
+                    )
+                    account = profile
+                    prefs.edit()
+                        .putString("channel_id", profile.channelId)
+                        .putString("channel_title", profile.title)
+                        .putString("email", profile.email)
+                        .putString("avatar_url", profile.avatarUrl)
+                        .remove("pending_oauth_state")
+                        .apply()
+                    message = if (profile.channelId.isNotBlank()) {
+                        "Chaîne YouTube connectée avec succès."
+                    } else {
+                        "Compte Google connecté. Aucune chaîne YouTube n'a été trouvée sur ce compte."
+                    }
+                } else {
+                    prefs.edit().remove("pending_oauth_state").apply()
+                    message = statusResult?.optString("error_message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "La connexion serveur n'a pas abouti. Réessaie."
+                }
+                busy = false
+            }
         } else {
             prefs.edit().remove("pending_oauth_state").apply()
-            message = when (status) {
-                "success" -> "Retour Google vérifié. La finalisation de la connexion serveur reste à activer."
-                "error" -> "Google n'a pas terminé la connexion. Réessaie."
-                else -> "Réponse OAuth inconnue. Réessaie."
-            }
+            message = "Google n'a pas terminé la connexion. Réessaie."
         }
     }
 
@@ -880,47 +896,26 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
                 onClick = {
                     busy = true
                     message = ""
-                    val request = AuthorizationRequest.builder()
-                        .setRequestedScopes(YouTubeScopes)
-                        .build()
-                    Identity.getAuthorizationClient(context).authorize(request)
-                        .addOnSuccessListener { authorizationResult ->
-                            if (authorizationResult.hasResolution()) {
-                                val pendingIntent = authorizationResult.pendingIntent
-                                if (pendingIntent != null) {
-                                    authorizationLauncher.launch(
-                                        IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                                    )
-                                } else {
-                                    busy = false
-                                    message = "Google n'a pas fourni l'écran d'autorisation."
-                                }
-                            } else {
-                                val token = authorizationResult.accessToken
-                                if (!token.isNullOrBlank()) {
-                                    scope.launch {
-                                        val profile = loadYouTubeAccount(token)
-                                        account = profile
-                                        message = if (profile != null) "Chaîne YouTube connectée." else "Impossible de récupérer la chaîne."
-                                        busy = false
-                                        if (profile != null) {
-                                            context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
-                                                .edit().putString("channel_id", profile.channelId)
-                                                .putString("channel_title", profile.title)
-                                                .putString("email", profile.email)
-                                                .putString("avatar_url", profile.avatarUrl).apply()
-                                        }
-                                    }
-                                } else {
-                                    busy = false
-                                    message = "Aucun jeton d'accès reçu."
-                                }
-                            }
-                        }
-                        .addOnFailureListener {
-                            busy = false
-                            message = "Connexion Google impossible. Vérifie la configuration OAuth de NovaStream."
-                        }
+                    runCatching {
+                        val randomState = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                        val state = android.util.Base64.encodeToString(
+                            randomState,
+                            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+                        )
+                        context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putString("pending_oauth_state", state)
+                            .apply()
+
+                        val startUri = android.net.Uri.parse("$NOVASTREAM_OAUTH_WORKER/oauth/start")
+                            .buildUpon()
+                            .appendQueryParameter("state", state)
+                            .build()
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, startUri))
+                    }.onFailure {
+                        busy = false
+                        message = "Impossible d'ouvrir la page de connexion Google. Vérifie ton navigateur."
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE94343)),
