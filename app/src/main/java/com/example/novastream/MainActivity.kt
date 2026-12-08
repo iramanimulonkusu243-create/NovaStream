@@ -808,9 +808,9 @@ private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
             message = "Autorisation Google reçue. Vérification du compte…"
             scope.launch {
                 var statusResult: JSONObject? = null
-                repeat(4) {
+                for (attempt in 0 until 4) {
                     statusResult = loadOAuthStatus(returnedState)
-                    if (statusResult?.optString("status") != "pending") return@repeat
+                    if (statusResult?.optString("status") != "pending") break
                     kotlinx.coroutines.delay(600)
                 }
 
