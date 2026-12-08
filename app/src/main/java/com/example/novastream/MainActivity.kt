@@ -253,20 +253,30 @@ private fun HomeScreen(
     var query by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
+
     val submitSearch = {
         val value = query.trim()
         if (value.isNotBlank()) {
-            if (isWebAddressInput(value)) onOpenSite(resolveWebAddress(value))
-            else submittedQuery = value
+            if (isWebAddressInput(value)) {
+                onOpenSite(resolveWebAddress(value))
+            } else {
+                submittedQuery = value
+            }
         }
     }
-    val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "Musique", "Actualités", "Divertissement", "Sport", "Technologie", "Films", "Éducation")
+
+    val categories = listOf(
+        "Vidéos courtes", "Tous", "Subscriptions", "Musique",
+        "Actualités", "Divertissement", "Sport", "Technologie",
+        "Films", "Éducation"
+    )
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF4F4F6)),
         contentPadding = PaddingValues(bottom = 18.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 12.dp)) {
+            Column(modifier = Modifier.padding(top = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -274,40 +284,42 @@ private fun HomeScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(58.dp),
                         singleLine = true,
-                        placeholder = { Text("Rechercher une vidéo…", color = Muted, maxLines = 1) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color.White) },
+                        placeholder = {
+                            Text("Recherchez ou entrez une URL", color = Color(0xFF92929A), maxLines = 1)
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color(0xFF24242A))
+                        },
                         shape = RoundedCornerShape(30.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Panel,
-                            unfocusedContainerColor = Panel,
-                            focusedBorderColor = Accent,
-                            unfocusedBorderColor = Panel,
+                            focusedTextColor = Color(0xFF202027),
+                            unfocusedTextColor = Color(0xFF202027),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
                             cursorColor = Accent
                         )
                     )
-                    Spacer(Modifier.width(9.dp))
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF16C7A1), Color(0xFF477BFF))))
-                            .clickable { submitSearch() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("→", fontWeight = FontWeight.Black, fontSize = 25.sp, color = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = { submitSearch() }) {
+                        Icon(Icons.Filled.Search, contentDescription = "Ouvrir", tint = Color(0xFF202027), modifier = Modifier.size(28.dp))
                     }
                 }
+
                 Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     categories.forEach { label ->
                         val selected = selectedCategory == label
                         Surface(
-                            color = if (selected) Color.White else Panel,
+                            color = if (selected) Color(0xFF303035) else Color.White,
                             shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable {
                                 if (label == "Vidéos courtes") onOpenShorts()
@@ -316,31 +328,34 @@ private fun HomeScreen(
                         ) {
                             Text(
                                 label,
-                                color = if (selected) Color(0xFF17171B) else Color.White,
+                                color = if (selected) Color.White else Color(0xFF303035),
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                                modifier = Modifier.padding(horizontal = 17.dp, vertical = 10.dp)
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+
+                Spacer(Modifier.height(20.dp))
                 QuickLinks(onOpenSite = onOpenSite, onOpenSites = onOpenSites)
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(20.dp))
                 Text(
-                    "Vidéos YouTube",
+                    if (submittedQuery.isBlank()) "Vidéos recommandées" else "Résultats pour « $submittedQuery »",
                     modifier = Modifier.padding(horizontal = 18.dp),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color(0xFF202027)
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
         }
         item {
             YouTubeFeedSection(
                 query = submittedQuery,
                 category = selectedCategory,
-                onOpenVideo = { videoId -> onOpenSite("https://www.youtube.com/watch?v=$videoId") }
+                onOpenVideo = { videoId ->
+                    onOpenSite("https://www.youtube.com/watch?v=$videoId")
+                }
             )
         }
     }
@@ -352,46 +367,42 @@ private fun QuickLinks(
     onOpenSites: () -> Unit
 ) {
     val links = listOf(
-        Triple("YouTube", "▶", "https://www.youtube.com/"),
-        Triple("WhatsApp", "W", "https://www.whatsapp.com/"),
-        Triple("Facebook", "f", "https://www.facebook.com/"),
-        Triple("TikTok", "♪", "https://www.tiktok.com/")
+        Triple("YouTube", "youtube.com", "https://www.youtube.com/"),
+        Triple("WhatsApp", "whatsapp.com", "https://www.whatsapp.com/"),
+        Triple("Facebook", "facebook.com", "https://www.facebook.com/"),
+        Triple("TikTok", "tiktok.com", "https://www.tiktok.com/")
     )
+
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        links.forEach { (name, symbol, url) ->
+        links.forEach { (name, domain, url) ->
             Column(
                 modifier = Modifier.width(66.dp).clickable { onOpenSite(url) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(
-                        when (name) {
-                            "YouTube" -> Color(0xFFE53945)
-                            "WhatsApp" -> Color(0xFF20C765)
-                            "Facebook" -> Color(0xFF3978D8)
-                            else -> Color(0xFF24242C)
-                        }
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(symbol, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
+                coil.compose.AsyncImage(
+                    model = "https://www.google.com/s2/favicons?domain=$domain&sz=128",
+                    contentDescription = "$name logo",
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                )
                 Spacer(Modifier.height(7.dp))
-                Text(name, color = Muted, fontSize = 12.sp, maxLines = 1)
+                Text(name, color = Color(0xFF64646D), fontSize = 12.sp, maxLines = 1)
             }
         }
         Column(
             modifier = Modifier.width(66.dp).clickable { onOpenSites() },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF5C65D8)), contentAlignment = Alignment.Center) {
-                Text("•••", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE5E7EF)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("•••", color = Color(0xFF30364A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(7.dp))
-            Text("Sites", color = Muted, fontSize = 12.sp)
+            Text("Sites", color = Color(0xFF64646D), fontSize = 12.sp)
         }
     }
 }
@@ -651,8 +662,7 @@ private fun FoldersScreen(
                     Box(
                         modifier = Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).background(
                             Brush.linearGradient(
-                                sampleVideos.firstOrNull { it.id == video.videoId }?.colors
-                                    ?: listOf(Color(0xFF243B55), Accent)
+                                listOf(Color(0xFF3A465A), Color(0xFF69758A))
                             )
                         ),
                         contentAlignment = Alignment.Center
@@ -1066,7 +1076,7 @@ private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
         Triple("MES DOSSIERS", Icons.Outlined.Folder, 2),
         Triple("MOI", Icons.Filled.Person, 3)
     )
-    NavigationBar(containerColor = Color(0xFF202025), tonalElevation = 0.dp) {
+    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
         navItems.forEach { (label, icon, index) ->
             NavigationBarItem(
                 selected = selectedTab == index,
@@ -1074,11 +1084,11 @@ private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
                 icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
                 label = { Text(label, fontSize = 9.sp, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Highlight,
-                    selectedTextColor = Highlight,
+                    selectedIconColor = Color(0xFFE53945),
+                    selectedTextColor = Color(0xFFE53945),
                     indicatorColor = Color.Transparent,
-                    unselectedIconColor = Color.White,
-                    unselectedTextColor = Color.White
+                    unselectedIconColor = Color(0xFF25252B),
+                    unselectedTextColor = Color(0xFF25252B)
                 )
             )
         }
