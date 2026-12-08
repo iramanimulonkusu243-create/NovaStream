@@ -115,9 +115,11 @@ private val YouTubeScopes = listOf(
 
 class MainActivity : ComponentActivity() {
     private val database by lazy { NovaDatabase.getInstance(applicationContext) }
+    private var oauthCallbackUri by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        oauthCallbackUri = intent?.dataString
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -128,9 +130,19 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
-                NovaStreamApp(database.savedVideoDao(), database.localVideoDao())
+                NovaStreamApp(
+                    database.savedVideoDao(),
+                    database.localVideoDao(),
+                    oauthCallbackUri = oauthCallbackUri
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        oauthCallbackUri = intent.dataString
     }
 }
 
@@ -153,7 +165,11 @@ private val sampleVideos = listOf(
 )
 
 @Composable
-private fun NovaStreamApp(dao: SavedVideoDao, localDao: LocalVideoDao) {
+private fun NovaStreamApp(
+    dao: SavedVideoDao,
+    localDao: LocalVideoDao,
+    oauthCallbackUri: String?
+) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedVideo by remember { mutableStateOf<VideoItem?>(null) }
     var selectedLocalVideo by remember { mutableStateOf<LocalVideoEntity?>(null) }
@@ -181,7 +197,10 @@ private fun NovaStreamApp(dao: SavedVideoDao, localDao: LocalVideoDao) {
                         onToggleFavorite = { item -> scope.launch { localDao.toggleFavorite(item.uri) } },
                         onDeleteLocal = { item -> scope.launch { localDao.delete(item.uri) } }
                     )
-                    else -> ProfileScreen(savedCount = savedEntities.size)
+                    else -> ProfileScreen(
+                        savedCount = savedEntities.size,
+                        oauthCallbackUri = oauthCallbackUri
+                    )
                 }
             }
             BottomNavigation(selectedTab = selectedTab, onSelect = { selectedTab = it })
@@ -733,7 +752,7 @@ private suspend fun loadYouTubeAccount(accessToken: String): YouTubeAccount? = w
 }
 
 @Composable
-private fun ProfileScreen(savedCount: Int) {
+private fun ProfileScreen(savedCount: Int, oauthCallbackUri: String?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showConnectIntro by remember { mutableStateOf(false) }
@@ -777,6 +796,39 @@ private fun ProfileScreen(savedCount: Int) {
         } else {
             busy = false
             message = "Connexion annulée."
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(oauthCallbackUri) {
+        val rawUri = oauthCallbackUri ?: return@LaunchedEffect
+        val callback = runCatching { android.net.Uri.parse(rawUri) }.getOrNull()
+        if (callback?.scheme != "novastream" ||
+            callback.host != "oauth" ||
+            callback.path != "/callback"
+        ) {
+            message = "Lien de retour OAuth non reconnu."
+            return@LaunchedEffect
+        }
+
+        val returnedState = callback.getQueryParameter("state")
+        val status = callback.getQueryParameter("status")
+        val prefs = context.getSharedPreferences("youtube_connection", android.content.Context.MODE_PRIVATE)
+        val expectedState = prefs.getString("pending_oauth_state", null)
+
+        if (returnedState.isNullOrBlank() || expectedState.isNullOrBlank() ||
+            !java.security.MessageDigest.isEqual(
+                returnedState.toByteArray(Charsets.UTF_8),
+                expectedState.toByteArray(Charsets.UTF_8)
+            )
+        ) {
+            message = "Retour Google reçu, mais la vérification de sécurité a échoué. Recommence la connexion."
+        } else {
+            prefs.edit().remove("pending_oauth_state").apply()
+            message = when (status) {
+                "success" -> "Retour Google vérifié. La finalisation de la connexion serveur reste à activer."
+                "error" -> "Google n'a pas terminé la connexion. Réessaie."
+                else -> "Réponse OAuth inconnue. Réessaie."
+            }
         }
     }
 
