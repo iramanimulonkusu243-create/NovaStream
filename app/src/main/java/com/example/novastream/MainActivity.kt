@@ -94,6 +94,8 @@ import com.example.novastream.data.SavedVideoEntity
 import com.example.novastream.download.AuthorizedDownload
 import com.example.novastream.browser.EmbeddedBrowserScreen
 import com.example.novastream.browser.resolveWebAddress
+import com.example.novastream.browser.isWebAddressInput
+import com.example.novastream.youtube.YouTubeFeedSection
 import com.example.novastream.sites.SitesCatalogScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -203,7 +205,6 @@ private fun NovaStreamApp(
                         onSave = { video -> scope.launch { dao.save(video.toEntity()) } },
                         onRemoveSaved = { video -> scope.launch { dao.deleteById(video.id) } },
                         onPlay = { video -> selectedVideo = video },
-                        onSearch = { text -> browserUrl = resolveWebAddress(text) },
                         onOpenSite = { browserUrl = it },
                         onOpenSites = { showSitesCatalog = true },
                         onOpenShorts = { selectedTab = 1 }
@@ -245,16 +246,21 @@ private fun HomeScreen(
     onSave: (VideoItem) -> Unit,
     onRemoveSaved: (VideoItem) -> Unit,
     onPlay: (VideoItem) -> Unit,
-    onSearch: (String) -> Unit,
     onOpenSite: (String) -> Unit,
     onOpenSites: () -> Unit,
     onOpenShorts: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
+    val submitSearch = {
+        val value = query.trim()
+        if (value.isNotBlank()) {
+            if (isWebAddressInput(value)) onOpenSite(resolveWebAddress(value))
+            else submittedQuery = value
+        }
+    }
     val categories = listOf("Vidéos courtes", "Tous", "Subscriptions", "Musique", "Actualités", "Divertissement", "Sport", "Technologie", "Films", "Éducation")
-    val visibleVideos = emptyList<VideoItem>()
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 18.dp)
@@ -274,7 +280,7 @@ private fun HomeScreen(
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color.White) },
                         shape = RoundedCornerShape(30.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                        keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Panel,
                             unfocusedContainerColor = Panel,
@@ -287,7 +293,7 @@ private fun HomeScreen(
                     Box(
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
                             .background(Brush.linearGradient(listOf(Color(0xFF16C7A1), Color(0xFF477BFF))))
-                            .clickable { onSearch(query) },
+                            .clickable { submitSearch() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text("→", fontWeight = FontWeight.Black, fontSize = 25.sp, color = Color.White)
@@ -303,7 +309,10 @@ private fun HomeScreen(
                         Surface(
                             color = if (selected) Color.White else Panel,
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable { selectedCategory = label }
+                            modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable {
+                                if (label == "Vidéos courtes") onOpenShorts()
+                                else selectedCategory = label
+                            }
                         ) {
                             Text(
                                 label,
@@ -327,31 +336,12 @@ private fun HomeScreen(
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (visibleVideos.isEmpty()) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp)) {
-                    Text(
-                        "Le flux YouTube réel sera affiché ici.",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Les anciennes cartes de démonstration ont été retirées pour ne pas présenter de fausses vidéos. Tu peux déjà rechercher un sujet ou ouvrir YouTube.",
-                        color = Muted
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = { onSearch(query.ifBlank { "vidéos populaires" }) }) {
-                        Text("Rechercher sur YouTube", color = Accent)
-                    }
-                }
-            }
-        } else {
-            items(visibleVideos, key = { it.id }) { video ->
-                VideoCard(video = video, onSave = { onSave(video) }, onRemove = { onRemoveSaved(video) }, onPlay = { onPlay(video) })
-                Spacer(Modifier.height(18.dp))
-            }
+        item {
+            YouTubeFeedSection(
+                query = submittedQuery,
+                category = selectedCategory,
+                onOpenVideo = { videoId -> onOpenSite("https://www.youtube.com/watch?v=$videoId") }
+            )
         }
     }
 }
