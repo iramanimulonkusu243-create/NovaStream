@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,15 +30,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 @Composable
 fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) -> Unit) {
     var result by remember { mutableStateOf(YouTubeFeedResult(emptyList(), null)) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var moreError by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(query, category, refreshKey) {
         loading = true
+        moreError = null
         result = YouTubeRepository.load(query, category)
         loading = false
     }
@@ -60,49 +66,87 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                 "Aucune vidéo YouTube trouvée pour cette sélection.",
                 color = Color(0xFF66666F)
             )
-            else -> result.videos.forEach { video ->
-                Column {
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF24242B))
-                            .clickable { onOpenVideo(video.id) }
-                    ) {
-                        if (video.thumbnailUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = video.thumbnailUrl,
-                                contentDescription = "Miniature de ${video.title}",
-                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                                contentScale = ContentScale.Crop
+            else -> {
+                result.videos.forEach { video ->
+                    Column {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF24242B))
+                                .clickable { onOpenVideo(video.id) }
+                        ) {
+                            if (video.thumbnailUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = video.thumbnailUrl,
+                                    contentDescription = "Miniature de ${video.title}",
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                            Text(
+                                formatDuration(video.durationSeconds),
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
+                                    .padding(9.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(Color.Black.copy(alpha = 0.78f))
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            formatDuration(video.durationSeconds),
-                            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
-                                .padding(9.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Color.Black.copy(alpha = 0.78f))
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            video.title,
+                            color = Color(0xFF202027),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            buildString {
+                                append(video.channelTitle.ifBlank { "Chaîne YouTube" })
+                                if (video.viewCount > 0) append(" · ${formatViews(video.viewCount)} vues")
+                            },
+                            color = Color(0xFF777780),
+                            fontSize = 12.sp
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        video.title,
-                        color = Color(0xFF202027),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        buildString {
-                            append(video.channelTitle.ifBlank { "Chaîne YouTube" })
-                            if (video.viewCount > 0) append(" · ${formatViews(video.viewCount)} vues")
+                }
+                if (result.nextPageToken != null) {
+                    TextButton(
+                        enabled = !loadingMore,
+                        onClick = {
+                            val token = result.nextPageToken
+                            if (token != null && !loadingMore) {
+                                scope.launch {
+                                    loadingMore = true
+                                    moreError = null
+                                    val next = YouTubeRepository.load(query, category, token)
+                                    if (next.error == null) {
+                                        result = result.copy(
+                                            videos = result.videos + next.videos,
+                                            nextPageToken = next.nextPageToken
+                                        )
+                                    } else {
+                                        moreError = next.error
+                                    }
+                                    loadingMore = false
+                                }
+                            }
                         },
-                        color = Color(0xFF777780),
-                        fontSize = 12.sp
-                    )
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (loadingMore) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(end = 8.dp),
+                                color = Color(0xFF3F8CFF)
+                            )
+                        }
+                        Text(if (loadingMore) "Chargement…" else "Charger plus de vidéos")
+                    }
+                }
+                moreError?.let { error ->
+                    Text(error, color = Color(0xFFB3261E), fontSize = 12.sp)
                 }
             }
         }
