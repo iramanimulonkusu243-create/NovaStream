@@ -29,6 +29,16 @@ object YouTubeRepository {
 
     suspend fun load(query: String, category: String, pageToken: String? = null): YouTubeFeedResult =
         withContext(Dispatchers.IO) {
+            // Do not present the public popular feed as if it were the user's subscriptions.
+            // A dedicated authenticated subscriptions endpoint is not implemented yet.
+            if (category == "Subscriptions") {
+                return@withContext YouTubeFeedResult(
+                    emptyList(),
+                    null,
+                    "Les abonnements nécessitent une connexion YouTube et une route dédiée. Cette fonction n'est pas encore disponible."
+                )
+            }
+
             runCatching {
                 val endpoint = if (query.isBlank()) "/api/youtube/feed" else "/api/youtube/search"
                 val params = mutableListOf<String>()
@@ -50,8 +60,12 @@ object YouTubeRepository {
                     val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                     if (code !in 200..299) {
                         val message = runCatching { JSONObject(body).optString("error") }.getOrNull()
-                        return@withContext YouTubeFeedResult(emptyList(), null,
-                            message?.takeIf { it.isNotBlank() } ?: "Le service YouTube est indisponible (HTTP $code).")
+                        return@withContext YouTubeFeedResult(
+                            emptyList(),
+                            null,
+                            message?.takeIf { it.isNotBlank() }
+                                ?: "Le service YouTube est indisponible (HTTP $code)."
+                        )
                     }
                     val root = JSONObject(body)
                     val array = root.optJSONArray("items")
@@ -60,24 +74,33 @@ object YouTubeRepository {
                             val item = array.optJSONObject(index) ?: continue
                             val id = item.optString("id")
                             if (id.isBlank()) continue
-                            add(YouTubeVideo(
-                                id = id,
-                                title = item.optString("title", "Vidéo YouTube"),
-                                channelTitle = item.optString("channelTitle"),
-                                channelId = item.optString("channelId"),
-                                thumbnailUrl = item.optString("thumbnailUrl"),
-                                viewCount = item.optString("viewCount").toLongOrNull() ?: 0L,
-                                durationSeconds = item.optString("durationSeconds").toLongOrNull() ?: 0L,
-                                publishedAt = item.optString("publishedAt")
-                            ))
+                            add(
+                                YouTubeVideo(
+                                    id = id,
+                                    title = item.optString("title", "Vidéo YouTube"),
+                                    channelTitle = item.optString("channelTitle"),
+                                    channelId = item.optString("channelId"),
+                                    thumbnailUrl = item.optString("thumbnailUrl"),
+                                    viewCount = item.optString("viewCount").toLongOrNull() ?: 0L,
+                                    durationSeconds = item.optString("durationSeconds").toLongOrNull() ?: 0L,
+                                    publishedAt = item.optString("publishedAt")
+                                )
+                            )
                         }
                     }
-                    YouTubeFeedResult(videos, root.optString("nextPageToken").takeIf { it.isNotBlank() })
+                    YouTubeFeedResult(
+                        videos,
+                        root.optString("nextPageToken").takeIf { it.isNotBlank() }
+                    )
                 } finally {
                     connection.disconnect()
                 }
             }.getOrElse {
-                YouTubeFeedResult(emptyList(), null, "Connexion impossible. Vérifie Internet et réessaie.")
+                YouTubeFeedResult(
+                    emptyList(),
+                    null,
+                    "Connexion impossible. Vérifie Internet et réessaie."
+                )
             }
         }
 
