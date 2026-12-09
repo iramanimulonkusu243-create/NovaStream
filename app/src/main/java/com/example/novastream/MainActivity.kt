@@ -166,13 +166,6 @@ private data class VideoItem(
     val colors: List<Color>
 )
 
-private val sampleVideos = listOf(
-    VideoItem(1, "BIG BOSS | EP 54 |", "CLAM VEVO · il y a 3 h", "126 k vues", "25:41", "NOUVEL ÉPISODE", "Subscriptions", listOf(Color(0xFF8D3029), Color(0xFFEF8B4D), Color(0xFF242238))),
-    VideoItem(2, "Comprendre les marchés et investir intelligemment", "Finance & Vision · il y a 5 h", "36 k vues", "15:57", "À LA UNE", "Tous", listOf(Color(0xFF243B55), Color(0xFF3C78A8), Color(0xFF101A2B))),
-    VideoItem(3, "Les meilleures idées pour apprendre chaque jour", "Nova Découverte · hier", "18 k vues", "12:08", "DÉCOUVERTE", "Musique", listOf(Color(0xFF285B55), Color(0xFF4B9A80), Color(0xFF182D32))),
-    VideoItem(4, "Les moments les plus drôles de la semaine", "Shorts Studio · il y a 1 h", "8,2 k vues", "00:48", "FORMAT COURT", "Vidéos courtes", listOf(Color(0xFF542D76), Color(0xFFB34F8C), Color(0xFF251A3C)))
-)
-
 @Composable
 private fun NovaStreamApp(
     dao: SavedVideoDao,
@@ -403,56 +396,6 @@ private fun QuickLinks(
             }
             Spacer(Modifier.height(7.dp))
             Text("Sites", color = Color(0xFF64646D), fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit, onPlay: () -> Unit = {}) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(208.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(video.colors))
-                .clickable { onPlay() },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 28.dp)) {
-                Text(video.tag, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Spacer(Modifier.height(7.dp))
-                Text(video.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Box(
-                modifier = Modifier.size(54.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Lire (aperçu)", tint = Color.White, modifier = Modifier.size(38.dp))
-            }
-            IconButton(onClick = onSave, modifier = Modifier.align(Alignment.TopStart)) {
-                Icon(Icons.Filled.Add, contentDescription = "Ajouter au dossier", tint = Color.White)
-            }
-            Text(video.views, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, fontSize = 12.sp)
-            Text(video.duration, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp), color = Color.White, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF34343D)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(video.channel.take(1), color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(3.dp))
-                Text(video.channel, color = Muted, fontSize = 12.sp)
-            }
-            IconButton(onClick = onSave) {
-                Icon(Icons.Filled.Download, contentDescription = "Enregistrer dans Mes dossiers", tint = Color.White)
-            }
-            IconButton(onClick = { }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Plus d'options", tint = Muted)
-            }
         }
     }
 }
