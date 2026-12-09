@@ -42,18 +42,24 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
         loading = false
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         when {
             loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator(color = Color(0xFF3F8CFF))
             }
-            result.error?.let { errorMessage ->
-                Column {
-                    Text(errorMessage, color = Color(0xFF6D6D75), fontSize = 13.sp)
-                    TextButton(onClick = { refreshKey++ }) { Text("Réessayer", color = Color(0xFF3F8CFF)) }
+            result.error != null -> Column {
+                Text(result.error.orEmpty(), color = Color(0xFF6D6D75), fontSize = 13.sp)
+                TextButton(onClick = { refreshKey++ }) {
+                    Text("Réessayer", color = Color(0xFF3F8CFF))
                 }
             }
-            result.videos.isEmpty() -> Text("Aucune vidéo YouTube trouvée pour cette sélection.", color = Color(0xFF66666F))
+            result.videos.isEmpty() -> Text(
+                "Aucune vidéo YouTube trouvée pour cette sélection.",
+                color = Color(0xFF66666F)
+            )
             else -> result.videos.forEach { video ->
                 Column {
                     androidx.compose.foundation.layout.Box(
@@ -62,28 +68,40 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                             .background(Color(0xFF24242B))
                             .clickable { onOpenVideo(video.id) }
                     ) {
-                        if (video.thumbnailUrl.isNotBlank()) AsyncImage(
-                            model = video.thumbnailUrl,
-                            contentDescription = "Miniature de ${video.title}",
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                            contentScale = ContentScale.Crop
-                        )
+                        if (video.thumbnailUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = video.thumbnailUrl,
+                                contentDescription = "Miniature de ${video.title}",
+                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
                         Text(
                             formatDuration(video.durationSeconds),
                             modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
                                 .padding(9.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Color.Black.copy(alpha = 0.78f)).padding(horizontal = 6.dp, vertical = 3.dp),
-                            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                .background(Color.Black.copy(alpha = 0.78f))
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(video.title, color = Color(0xFF202027), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        video.title,
+                        color = Color(0xFF202027),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         buildString {
                             append(video.channelTitle.ifBlank { "Chaîne YouTube" })
                             if (video.viewCount > 0) append(" · ${formatViews(video.viewCount)} vues")
                         },
-                        color = Color(0xFF777780), fontSize = 12.sp
+                        color = Color(0xFF777780),
+                        fontSize = 12.sp
                     )
                 }
             }
