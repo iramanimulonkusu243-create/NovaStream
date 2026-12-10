@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,6 +56,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -235,6 +238,7 @@ private fun VideoItem.toEntity() = SavedVideoEntity(
     category = category
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
     onSave: (VideoItem) -> Unit,
@@ -247,6 +251,8 @@ private fun HomeScreen(
     var query by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
+    var refreshSignal by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     val submitSearch = {
         val value = query.trim()
@@ -265,6 +271,7 @@ private fun HomeScreen(
         "Films", "Éducation"
     )
 
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { isRefreshing = true; refreshSignal++ }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F4F6)),
         contentPadding = PaddingValues(bottom = 18.dp)
@@ -347,11 +354,14 @@ private fun HomeScreen(
             YouTubeFeedSection(
                 query = submittedQuery,
                 category = selectedCategory,
+                refreshSignal = refreshSignal,
+                onRefreshFinished = { isRefreshing = false },
                 onOpenVideo = { videoId ->
                     onOpenSite("https://www.youtube.com/watch?v=$videoId")
                 }
             )
         }
+    }
     }
 }
 
@@ -387,13 +397,15 @@ private fun QuickLinks(onOpenSite: (String) -> Unit, onOpenSites: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShortsScreen(
     onPlay: (VideoItem) -> Unit,
     onOpenShortsWeb: () -> Unit
 ) {
+    PullToRefreshBox(isRefreshing = false, onRefresh = onOpenShortsWeb, modifier = Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -407,6 +419,7 @@ private fun ShortsScreen(
         Button(onClick = onOpenShortsWeb, colors = ButtonDefaults.buttonColors(containerColor = Highlight)) {
             Text("Ouvrir YouTube Shorts")
         }
+    }
     }
 }
 
