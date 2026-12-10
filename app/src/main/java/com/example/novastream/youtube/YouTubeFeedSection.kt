@@ -97,7 +97,7 @@ private fun writeFeedCache(context: Context, query: String, category: String, re
 }
 
 @Composable
-fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) -> Unit) {
+fun YouTubeFeedSection(query: String, category: String, refreshSignal: Int = 0, onRefreshFinished: () -> Unit = {}, onOpenVideo: (String) -> Unit) {
     val context = LocalContext.current
     val screenHeightPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val initialCache = remember(query, category) { readFeedCache(context, query, category) }
@@ -112,14 +112,18 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
     var visibleCount by remember(query, category) { mutableStateOf(6) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(query, category, refreshKey) {
+    LaunchedEffect(query, category, refreshKey, refreshSignal) {
         loading = result.videos.isEmpty()
         val fresh = YouTubeRepository.load(query, category)
         if (fresh.error == null && fresh.videos.isNotEmpty()) {
             result = fresh
+            visibleCount = 6
+            endVisible = false
+            moreError = null
             writeFeedCache(context, query, category, fresh)
         }
         loading = false
+        onRefreshFinished()
     }
 
     LaunchedEffect(endVisible, result.nextPageToken, query, category, visibleCount) {
