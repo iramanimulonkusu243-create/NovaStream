@@ -109,6 +109,7 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
     var moreError by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var endVisible by remember { mutableStateOf(false) }
+    var visibleCount by remember(query, category) { mutableStateOf(6) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(query, category, refreshKey) {
@@ -121,22 +122,27 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
         loading = false
     }
 
-    LaunchedEffect(endVisible, result.nextPageToken, query, category) {
+    LaunchedEffect(endVisible, result.nextPageToken, query, category, visibleCount) {
         val token = result.nextPageToken
-        if (endVisible && token != null && !loadingMore) {
-            loadingMore = true
-            moreError = null
-            val next = YouTubeRepository.load(query, category, token)
-            if (next.error == null && next.videos.isNotEmpty()) {
-                result = result.copy(
-                    videos = result.videos + next.videos,
-                    nextPageToken = next.nextPageToken
-                )
-                writeFeedCache(context, query, category, result)
-            } else if (next.error != null) {
-                moreError = next.error
+        if (endVisible && !loadingMore) {
+            if (token != null) {
+                loadingMore = true
+                moreError = null
+                val next = YouTubeRepository.load(query, category, token)
+                if (next.error == null && next.videos.isNotEmpty()) {
+                    result = result.copy(
+                        videos = result.videos + next.videos,
+                        nextPageToken = next.nextPageToken
+                    )
+                    visibleCount += 6
+                    writeFeedCache(context, query, category, result)
+                } else if (next.error != null) {
+                    moreError = next.error
+                }
+                loadingMore = false
+            } else if (visibleCount < result.videos.size) {
+                visibleCount = (visibleCount + 6).coerceAtMost(result.videos.size)
             }
-            loadingMore = false
         }
     }
 
@@ -155,7 +161,7 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                 TextButton(onClick = { refreshKey++ }) { Text("Réessayer", color = Color(0xFF3F8CFF)) }
             }
         }
-        result.videos.forEachIndexed { index, video ->
+        result.videos.take(visibleCount).forEachIndexed { index, video ->
             Column {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -197,7 +203,7 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                     },
                     color = Color(0xFF777780), fontSize = 12.sp
                 )
-                if (index == result.videos.lastIndex) {
+                if (index == result.videos.take(visibleCount).lastIndex) {
                     Spacer(
                         Modifier.height(1.dp).onGloballyPositioned { coordinates ->
                             endVisible = coordinates.boundsInWindow().bottom <= screenHeightPx
