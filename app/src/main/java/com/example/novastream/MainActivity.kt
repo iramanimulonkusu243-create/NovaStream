@@ -269,7 +269,7 @@ private fun HomeScreen(
         contentPadding = PaddingValues(bottom = 18.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 10.dp)) {
+            Column(modifier = Modifier.padding(top = 22.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -277,13 +277,13 @@ private fun HomeScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.weight(1f).height(58.dp),
+                        modifier = Modifier.weight(1f).height(42.dp),
                         singleLine = true,
                         placeholder = {
-                            Text("Recherchez ou entrez une URL", color = Color(0xFF92929A), maxLines = 1)
+                            Text("Recherchez ou entrez une URL", color = Color(0xFF92929A), maxLines = 1, fontSize = 13.sp)
                         },
                         leadingIcon = {
-                            Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color(0xFF24242A))
+                            Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color(0xFF24242A), modifier = Modifier.size(19.dp))
                         },
                         shape = RoundedCornerShape(30.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -355,47 +355,33 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun QuickLinks(
-    onOpenSite: (String) -> Unit,
-    onOpenSites: () -> Unit
-) {
+private fun QuickLinks(onOpenSite: (String) -> Unit, onOpenSites: () -> Unit) {
+    // Favicons récupérés directement depuis les sites officiels.
     val links = listOf(
-        Triple("YouTube", "youtube.com", "https://www.youtube.com/"),
-        Triple("WhatsApp", "whatsapp.com", "https://www.whatsapp.com/"),
-        Triple("Facebook", "facebook.com", "https://www.facebook.com/"),
-        Triple("TikTok", "tiktok.com", "https://www.tiktok.com/")
+        Triple("YouTube", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/"),
+        Triple("Facebook", "https://www.facebook.com/favicon.ico", "https://www.facebook.com/"),
+        Triple("TikTok", "https://www.tiktok.com/favicon.ico", "https://www.tiktok.com/"),
+        Triple("1XBET", "https://1xbet.com/favicon.ico", "https://1xbet.com/"),
+        Triple("WeScore", "https://wescore.com/favicon.ico", "https://wescore.com/")
     )
-
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        links.forEach { (name, domain, url) ->
-            Column(
-                modifier = Modifier.width(66.dp).clickable { onOpenSite(url) },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        links.forEach { (name, iconUrl, url) ->
+            Column(Modifier.weight(1f).clickable { onOpenSite(url) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 coil.compose.AsyncImage(
-                    model = "https://www.google.com/s2/favicons?domain=$domain&sz=128",
-                    contentDescription = "$name logo",
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    model = iconUrl,
+                    contentDescription = "$name logo officiel",
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                 )
-                Spacer(Modifier.height(7.dp))
-                Text(name, color = Color(0xFF64646D), fontSize = 12.sp, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(name, color = Color(0xFF64646D), fontSize = 9.sp, maxLines = 1)
             }
         }
-        Column(
-            modifier = Modifier.width(66.dp).clickable { onOpenSites() },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE5E7EF)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("•••", color = Color(0xFF30364A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).clickable { onOpenSites() }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE5E7EF)), contentAlignment = Alignment.Center) {
+                Text("•••", color = Color(0xFF30364A), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(7.dp))
-            Text("Sites", color = Color(0xFF64646D), fontSize = 12.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("Autres", color = Color(0xFF64646D), fontSize = 9.sp)
         }
     }
 }
@@ -1015,25 +1001,30 @@ private fun ProfileRow(label: String, value: String) {
 private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
     val navItems = listOf(
         Triple("ACCUEIL", Icons.Filled.Home, 0),
-        Triple("VIDÉOS COURTES", Icons.Filled.VideoLibrary, 1),
-        Triple("MES DOSSIERS", Icons.Outlined.Folder, 2),
+        Triple("VIDÉOS COURTES", Icons.Filled.SlowMotionVideo, 1),
+        Triple("MES DOSSIERS", Icons.Filled.Download, 2),
         Triple("MOI", Icons.Filled.Person, 3)
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-        navItems.forEach { (label, icon, index) ->
-            NavigationBarItem(
-                selected = selectedTab == index,
-                onClick = { onSelect(index) },
-                icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
-                label = { Text(label, fontSize = 9.sp, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFFE53945),
-                    selectedTextColor = Color(0xFFE53945),
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = Color(0xFF25252B),
-                    unselectedTextColor = Color(0xFF25252B)
-                )
-            )
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).height(52.dp),
+        color = Color.White,
+        shape = RoundedCornerShape(30.dp),
+        shadowElevation = 5.dp
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            navItems.forEach { (label, icon, index) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onSelect(index) }.padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp),
+                        tint = if (selectedTab == index) Color(0xFFE53945) else Color(0xFF25252B))
+                    Text(label, fontSize = 7.sp, maxLines = 1,
+                        color = if (selectedTab == index) Color(0xFFE53945) else Color(0xFF25252B))
+                }
+            }
         }
     }
 }
+
