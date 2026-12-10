@@ -371,7 +371,7 @@ private fun QuickLinks(onOpenSite: (String) -> Unit, onOpenSites: () -> Unit) {
     val links = listOf(
         Triple("YouTube", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/"),
         Triple("Facebook", "https://www.facebook.com/favicon.ico", "https://www.facebook.com/"),
-        Triple("TikTok", "https://www.tiktok.com/favicon.ico", "https://www.tiktok.com/"),
+        Triple("Snapchat", "https://www.snapchat.com/favicon.ico", "https://www.snapchat.com/"),
         Triple("1XBET", "https://1xbet.com/favicon.ico", "https://1xbet.com/"),
         Triple("WeScore", "https://wescore.com/favicon.ico", "https://wescore.com/")
     )
