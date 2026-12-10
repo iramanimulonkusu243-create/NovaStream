@@ -48,11 +48,11 @@ object YouTubeRepository {
                 params += "regionCode=CD"
                 val url = "$WORKER$endpoint?${params.joinToString("&")}"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    useCaches = true
                     requestMethod = "GET"
                     connectTimeout = 15000
                     readTimeout = 20000
                     setRequestProperty("Accept", "application/json")
-                    setRequestProperty("Cache-Control", "no-cache")
                 }
                 try {
                     val code = connection.responseCode
