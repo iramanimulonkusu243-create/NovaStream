@@ -125,7 +125,10 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
     LaunchedEffect(endVisible, result.nextPageToken, query, category, visibleCount) {
         val token = result.nextPageToken
         if (endVisible && !loadingMore) {
-            if (token != null) {
+            if (visibleCount < result.videos.size) {
+                // Affiche d'abord les vidéos déjà reçues avant de demander une nouvelle page.
+                visibleCount = (visibleCount + 6).coerceAtMost(result.videos.size)
+            } else if (token != null) {
                 loadingMore = true
                 moreError = null
                 val next = YouTubeRepository.load(query, category, token)
@@ -140,8 +143,6 @@ fun YouTubeFeedSection(query: String, category: String, onOpenVideo: (String) ->
                     moreError = next.error
                 }
                 loadingMore = false
-            } else if (visibleCount < result.videos.size) {
-                visibleCount = (visibleCount + 6).coerceAtMost(result.videos.size)
             }
         }
     }
