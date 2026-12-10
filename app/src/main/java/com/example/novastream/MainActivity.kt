@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SlowMotionVideo
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Folder
@@ -54,6 +56,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -166,13 +170,6 @@ private data class VideoItem(
     val colors: List<Color>
 )
 
-private val sampleVideos = listOf(
-    VideoItem(1, "BIG BOSS | EP 54 |", "CLAM VEVO · il y a 3 h", "126 k vues", "25:41", "NOUVEL ÉPISODE", "Subscriptions", listOf(Color(0xFF8D3029), Color(0xFFEF8B4D), Color(0xFF242238))),
-    VideoItem(2, "Comprendre les marchés et investir intelligemment", "Finance & Vision · il y a 5 h", "36 k vues", "15:57", "À LA UNE", "Tous", listOf(Color(0xFF243B55), Color(0xFF3C78A8), Color(0xFF101A2B))),
-    VideoItem(3, "Les meilleures idées pour apprendre chaque jour", "Nova Découverte · hier", "18 k vues", "12:08", "DÉCOUVERTE", "Musique", listOf(Color(0xFF285B55), Color(0xFF4B9A80), Color(0xFF182D32))),
-    VideoItem(4, "Les moments les plus drôles de la semaine", "Shorts Studio · il y a 1 h", "8,2 k vues", "00:48", "FORMAT COURT", "Vidéos courtes", listOf(Color(0xFF542D76), Color(0xFFB34F8C), Color(0xFF251A3C)))
-)
-
 @Composable
 private fun NovaStreamApp(
     dao: SavedVideoDao,
@@ -241,6 +238,7 @@ private fun VideoItem.toEntity() = SavedVideoEntity(
     category = category
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
     onSave: (VideoItem) -> Unit,
@@ -253,6 +251,8 @@ private fun HomeScreen(
     var query by remember { mutableStateOf("") }
     var submittedQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tous") }
+    var refreshSignal by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     val submitSearch = {
         val value = query.trim()
@@ -271,12 +271,13 @@ private fun HomeScreen(
         "Films", "Éducation"
     )
 
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { isRefreshing = true; refreshSignal++ }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F4F6)),
         contentPadding = PaddingValues(bottom = 18.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 10.dp)) {
+            Column(modifier = Modifier.padding(top = 22.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -284,13 +285,13 @@ private fun HomeScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.weight(1f).height(58.dp),
+                        modifier = Modifier.weight(1f).height(42.dp),
                         singleLine = true,
                         placeholder = {
-                            Text("Recherchez ou entrez une URL", color = Color(0xFF92929A), maxLines = 1)
+                            Text("Recherchez ou entrez une URL", color = Color(0xFF92929A), maxLines = 1, fontSize = 13.sp)
                         },
                         leadingIcon = {
-                            Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color(0xFF24242A))
+                            Icon(Icons.Filled.Search, contentDescription = "Rechercher", tint = Color(0xFF24242A), modifier = Modifier.size(19.dp))
                         },
                         shape = RoundedCornerShape(30.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -353,117 +354,58 @@ private fun HomeScreen(
             YouTubeFeedSection(
                 query = submittedQuery,
                 category = selectedCategory,
+                refreshSignal = refreshSignal,
+                onRefreshFinished = { isRefreshing = false },
                 onOpenVideo = { videoId ->
                     onOpenSite("https://www.youtube.com/watch?v=$videoId")
                 }
             )
         }
     }
+    }
 }
 
 @Composable
-private fun QuickLinks(
-    onOpenSite: (String) -> Unit,
-    onOpenSites: () -> Unit
-) {
+private fun QuickLinks(onOpenSite: (String) -> Unit, onOpenSites: () -> Unit) {
+    // Favicons récupérés directement depuis les sites officiels.
     val links = listOf(
-        Triple("YouTube", "youtube.com", "https://www.youtube.com/"),
-        Triple("WhatsApp", "whatsapp.com", "https://www.whatsapp.com/"),
-        Triple("Facebook", "facebook.com", "https://www.facebook.com/"),
-        Triple("TikTok", "tiktok.com", "https://www.tiktok.com/")
+        Triple("YouTube", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/"),
+        Triple("Facebook", "https://www.facebook.com/favicon.ico", "https://www.facebook.com/"),
+        Triple("Snapchat", "https://www.snapchat.com/favicon.ico", "https://www.snapchat.com/"),
+        Triple("1XBET", "https://1xbet.com/favicon.ico", "https://1xbet.com/"),
+        Triple("WeScore", "https://wescore.com/favicon.ico", "https://wescore.com/")
     )
-
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        links.forEach { (name, domain, url) ->
-            Column(
-                modifier = Modifier.width(66.dp).clickable { onOpenSite(url) },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        links.forEach { (name, iconUrl, url) ->
+            Column(Modifier.weight(1f).clickable { onOpenSite(url) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 coil.compose.AsyncImage(
-                    model = "https://www.google.com/s2/favicons?domain=$domain&sz=128",
-                    contentDescription = "$name logo",
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    model = iconUrl,
+                    contentDescription = "$name logo officiel",
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                 )
-                Spacer(Modifier.height(7.dp))
-                Text(name, color = Color(0xFF64646D), fontSize = 12.sp, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(name, color = Color(0xFF64646D), fontSize = 9.sp, maxLines = 1)
             }
         }
-        Column(
-            modifier = Modifier.width(66.dp).clickable { onOpenSites() },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE5E7EF)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("•••", color = Color(0xFF30364A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).clickable { onOpenSites() }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE5E7EF)), contentAlignment = Alignment.Center) {
+                Text("•••", color = Color(0xFF30364A), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(7.dp))
-            Text("Sites", color = Color(0xFF64646D), fontSize = 12.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("Autres", color = Color(0xFF64646D), fontSize = 9.sp)
         }
     }
 }
 
-@Composable
-private fun VideoCard(video: VideoItem, onSave: () -> Unit, onRemove: () -> Unit, onPlay: () -> Unit = {}) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(208.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(video.colors))
-                .clickable { onPlay() },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 28.dp)) {
-                Text(video.tag, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Spacer(Modifier.height(7.dp))
-                Text(video.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Box(
-                modifier = Modifier.size(54.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Lire (aperçu)", tint = Color.White, modifier = Modifier.size(38.dp))
-            }
-            IconButton(onClick = onSave, modifier = Modifier.align(Alignment.TopStart)) {
-                Icon(Icons.Filled.Add, contentDescription = "Ajouter au dossier", tint = Color.White)
-            }
-            Text(video.views, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, fontSize = 12.sp)
-            Text(video.duration, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp), color = Color.White, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF34343D)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(video.channel.take(1), color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(3.dp))
-                Text(video.channel, color = Muted, fontSize = 12.sp)
-            }
-            IconButton(onClick = onSave) {
-                Icon(Icons.Filled.Download, contentDescription = "Enregistrer dans Mes dossiers", tint = Color.White)
-            }
-            IconButton(onClick = { }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Plus d'options", tint = Muted)
-            }
-        }
-    }
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShortsScreen(
     onPlay: (VideoItem) -> Unit,
     onOpenShortsWeb: () -> Unit
 ) {
+    PullToRefreshBox(isRefreshing = false, onRefresh = onOpenShortsWeb, modifier = Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -477,6 +419,7 @@ private fun ShortsScreen(
         Button(onClick = onOpenShortsWeb, colors = ButtonDefaults.buttonColors(containerColor = Highlight)) {
             Text("Ouvrir YouTube Shorts")
         }
+    }
     }
 }
 
@@ -1072,25 +1015,30 @@ private fun ProfileRow(label: String, value: String) {
 private fun BottomNavigation(selectedTab: Int, onSelect: (Int) -> Unit) {
     val navItems = listOf(
         Triple("ACCUEIL", Icons.Filled.Home, 0),
-        Triple("VIDÉOS COURTES", Icons.Filled.VideoLibrary, 1),
-        Triple("MES DOSSIERS", Icons.Outlined.Folder, 2),
+        Triple("VIDÉOS COURTES", Icons.Filled.SlowMotionVideo, 1),
+        Triple("MES DOSSIERS", Icons.Filled.Download, 2),
         Triple("MOI", Icons.Filled.Person, 3)
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-        navItems.forEach { (label, icon, index) ->
-            NavigationBarItem(
-                selected = selectedTab == index,
-                onClick = { onSelect(index) },
-                icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
-                label = { Text(label, fontSize = 9.sp, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFFE53945),
-                    selectedTextColor = Color(0xFFE53945),
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = Color(0xFF25252B),
-                    unselectedTextColor = Color(0xFF25252B)
-                )
-            )
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).height(52.dp),
+        color = Color.White,
+        shape = RoundedCornerShape(30.dp),
+        shadowElevation = 5.dp
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            navItems.forEach { (label, icon, index) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onSelect(index) }.padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp),
+                        tint = if (selectedTab == index) Color(0xFFE53945) else Color(0xFF25252B))
+                    Text(label, fontSize = 7.sp, maxLines = 1,
+                        color = if (selectedTab == index) Color(0xFFE53945) else Color(0xFF25252B))
+                }
+            }
         }
     }
 }
+

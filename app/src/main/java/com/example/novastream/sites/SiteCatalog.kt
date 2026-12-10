@@ -154,13 +154,11 @@ fun SitesCatalogScreen(
                         .clickable { onOpenSite(site.url) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFE9ECF3)),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(site.symbol, color = Color(0xFF27324A), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    }
+                    coil.compose.AsyncImage(
+                        model = "https://www.google.com/s2/favicons?domain=${android.net.Uri.parse(site.url).host}&sz=128",
+                        contentDescription = "${site.name} logo",
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                    )
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(site.name, color = Color(0xFF17171B), fontWeight = FontWeight.SemiBold)
                         Text(site.url, color = Color(0xFF777780), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
