@@ -4,16 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  # Nécessaire pour publier les erreurs de compilation en commentaire de la pull request.
+  pull-requests: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Compile debug APK
+    name: Compile, test and package debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,27 +30,62 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Validate Gradle wrapper
+        if: ${{ hashFiles('gradle/wrapper/gradle-wrapper.jar') != '' }}
+        uses: gradle/actions/wrapper-validation@v4
+
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
 
-      - name: Create debug keystore for CI
+      - name: Use the stable debug keystore if provided
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p "$HOME/.config/.android"
-          keytool -genkeypair -v \
-            -keystore "$HOME/.config/.android/debug.keystore" \
-            -storepass android \
-            -alias AndroidDebugKey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/novastream-debug.keystore"
+            echo "NOVASTREAM_DEBUG_KEYSTORE=$RUNNER_TEMP/novastream-debug.keystore" >> "$GITHUB_ENV"
+            echo "Debug keystore restored from the DEBUG_KEYSTORE_BASE64 secret."
+          else
+            echo "::warning title=Signature de debug instable::Le secret DEBUG_KEYSTORE_BASE64 est absent. L'APK est signé avec une clé temporaire différente à chaque exécution : Android refuse alors de mettre à jour une version déjà installée (désinstalle-la d'abord). Voir README, section Signature."
+          fi
 
-      - name: Show Android signing fingerprints
-        run: gradle --no-daemon signingReport
+      - name: Build debug APK and run unit tests
+        run: |
+          set -o pipefail
+          if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+          $GRADLE --no-daemon --console=plain assembleDebug testDebugUnitTest 2>&1 | tee build.log
 
-      - name: Compile Android app
-        run: gradle --no-daemon assembleDebug
+      - name: Android lint (informational)
+        continue-on-error: true
+        run: |
+          if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+          $GRADLE --no-daemon --console=plain lintDebug
+
+      - name: Report build errors on the pull request
+        if: ${{ failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "### La compilation a échoué (commit \`${HEAD_SHA::7}\`)"
+            echo
+            echo '```'
+            if [ -f build.log ]; then
+              grep -E '^e: ' build.log | head -n 60 || true
+              sed -n '/What went wrong/,/^\* Try/p' build.log | head -n 30 || true
+              grep -E 'FAILED|AssertionError|expected:' build.log | head -n 20 || true
+            else
+              echo "Aucun journal de compilation (l'échec a eu lieu avant la compilation)."
+            fi
+            echo '```'
+            echo
+            echo "[Journal complet](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+          } > comment.md
+          gh pr comment "$PR_NUMBER" --body-file comment.md
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -52,4 +93,16 @@ jobs:
           name: NovaStream-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/tests
+            app/build/reports/lint-results-debug.html
+            build.log
+          if-no-files-found: ignore
           retention-days: 7
