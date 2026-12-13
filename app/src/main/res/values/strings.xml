@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaStream</string>
+
+    <!-- Actions communes -->
+    <string name="action_back">Retour</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_clear">Effacer</string>
+    <string name="action_search">Rechercher</string>
+    <string name="action_save">Enregistrer la vidéo</string>
+    <string name="action_unsave">Retirer des vidéos enregistrées</string>
+    <string name="action_remove">Retirer</string>
+    <string name="action_favorite">Favori</string>
+    <string name="error_cannot_open">Impossible d’ouvrir ce lien : aucune application compatible n’a été trouvée.</string>
+
+    <!-- Barre du bas -->
+    <string name="tab_home">Accueil</string>
+    <string name="tab_shorts">Shorts</string>
+    <string name="tab_library">Dossiers</string>
+    <string name="tab_profile">Moi</string>
+
+    <!-- Accueil -->
+    <string name="search_placeholder">Rechercher ou saisir une adresse</string>
+    <string name="category_shorts">Shorts</string>
+    <string name="category_all">Tout</string>
+    <string name="category_music">Musique</string>
+    <string name="category_news">Actualités</string>
+    <string name="category_entertainment">Divertissement</string>
+    <string name="category_sport">Sport</string>
+    <string name="category_tech">Technologie</string>
+    <string name="category_films">Films</string>
+    <string name="category_education">Éducation</string>
+    <string name="quick_links_more">Autres</string>
+    <string name="feed_results_for">Résultats pour « %1$s »</string>
+    <string name="feed_clear_search">Effacer</string>
+    <string name="feed_popular_title">Vidéos populaires</string>
+    <string name="feed_stale_banner">Dernière liste enregistrée : impossible de l’actualiser pour le moment.</string>
+    <string name="feed_more_results">Voir plus de résultats</string>
+    <string name="feed_error_offline">Pas de connexion Internet. Vérifie ton réseau puis réessaie.</string>
+    <string name="feed_error_service">Le service est momentanément indisponible. Réessaie dans un instant.</string>
+    <string name="feed_error_rate_limited">Trop de demandes en peu de temps. Patiente une minute puis réessaie.</string>
+    <string name="feed_error_quota">La limite de recherches du jour est atteinte. Elle se renouvelle chaque jour : réessaie plus tard.</string>
+    <string name="feed_error_empty">Aucune vidéo trouvée.</string>
+    <string name="video_untitled">Vidéo sans titre</string>
+    <string name="channel_unknown">Chaîne inconnue</string>
+    <string name="video_subtitle_views">%1$s · %2$s vues</string>
+    <string name="youtube_attribution">Vidéos fournies par YouTube. NovaStream n’est pas affiliée à YouTube.</string>
+
+    <!-- Téléchargement -->
+    <string name="download_notification_description">Téléchargement NovaStream</string>
+    <string name="download_queued">Téléchargement lancé : le fichier ira dans Téléchargements/NovaStream.</string>
+    <string name="download_permission_denied">Autorisation refusée : impossible d’enregistrer le fichier.</string>
+    <string name="download_failed">Impossible de lancer le téléchargement. Vérifie le lien.</string>
+
+    <!-- Mes dossiers -->
+    <string name="library_title">Mes dossiers</string>
+    <string name="library_count">%1$d vidéo(s) dans ta bibliothèque</string>
+    <string name="library_empty_title">Rien ici pour l’instant</string>
+    <string name="library_empty_message">Enregistre des vidéos depuis l’accueil avec le signet, ou ajoute des vidéos de ton téléphone.</string>
+    <string name="library_saved_section">Vidéos YouTube enregistrées</string>
+    <string name="library_local_section">Vidéos du téléphone</string>
+    <string name="library_import">Ajouter une vidéo du téléphone</string>
+    <string name="library_local_empty">Aucune vidéo à afficher dans cette liste.</string>
+    <string name="library_storage_note">Les vidéos du téléphone restent sur ton téléphone : NovaStream en garde seulement l’adresse du fichier, le titre et la position de lecture. Les vidéos YouTube s’ouvrent dans l’application YouTube.</string>
+    <string name="filter_all">Tout</string>
+    <string name="filter_favorites">Favoris</string>
+    <string name="filter_history">Historique</string>
+    <string name="local_video_default_title">Vidéo</string>
+    <string name="local_video_subtitle">Sur ce téléphone</string>
+    <string name="local_resume_at">Reprendre à %1$s</string>
+    <string name="link_card_title">Lien direct vers une vidéo</string>
+    <string name="link_card_hint">Colle l’adresse https d’un fichier vidéo (mp4, webm…) dont tu as le droit de te servir. Ce n’est pas prévu pour les liens YouTube.</string>
+    <string name="link_placeholder">https://exemple.com/video.mp4</string>
+    <string name="link_invalid_https">Saisis une adresse valide, qui commence par https://</string>
+    <string name="link_play">Lire</string>
+    <string name="link_download">Télécharger</string>
+
+    <!-- Lecteur -->
+    <string name="player_title">Lecture</string>
+    <string name="player_error_local">Impossible de lire cette vidéo. Le fichier a peut-être été déplacé ou supprimé.</string>
+    <string name="player_error_remote">Impossible de lire ce lien. Vérifie qu’il mène directement à un fichier vidéo et que tu es connecté à Internet.</string>
+    <string name="player_remove_from_library">Retirer de la bibliothèque</string>
+    <string name="player_session_lost">La lecture a été interrompue. Relance la vidéo depuis Mes dossiers.</string>
+
+    <!-- Shorts -->
+    <string name="shorts_title">Shorts</string>
+    <string name="shorts_headline">Les Shorts s’ouvrent dans YouTube</string>
+    <string name="shorts_message">Pour respecter les règles de YouTube, les Shorts se regardent dans l’application YouTube.</string>
+    <string name="shorts_open">Ouvrir les Shorts</string>
+
+    <!-- Sites populaires -->
+    <string name="sites_title">Sites populaires</string>
+    <string name="sites_search_placeholder">Rechercher un site</string>
+    <string name="sites_recent">Récents</string>
+    <string name="sites_all">Tous les sites</string>
+    <string name="sites_none">Aucun site trouvé.</string>
+    <string name="sites_add_favorite">Ajouter aux favoris</string>
+    <string name="sites_remove_favorite">Retirer des favoris</string>
+    <string name="site_category_all">Tous</string>
+    <string name="site_category_social">Réseaux sociaux</string>
+    <string name="site_category_communication">Communication</string>
+    <string name="site_category_search">Recherche</string>
+    <string name="site_category_video">Vidéo et musique</string>
+    <string name="site_category_ai">Intelligence artificielle</string>
+    <string name="site_category_news">Actualités</string>
+    <string name="site_category_shopping">Shopping</string>
+    <string name="site_category_tools">Outils</string>
+
+    <!-- Profil -->
+    <string name="profile_title">Moi</string>
+    <string name="profile_stat_saved">Vidéos enregistrées</string>
+    <string name="profile_stat_local">Vidéos du téléphone</string>
+    <string name="profile_section_app">Application</string>
+    <string name="profile_game">Mini-jeu : devine le nombre</string>
+    <string name="profile_share">Partager NovaStream</string>
+    <string name="profile_clear_cache">Vider le cache</string>
+    <string name="profile_clear_cache_hint">Efface les dernières listes de vidéos, les miniatures et les sites récents</string>
+    <string name="profile_cache_cleared">Cache vidé</string>
+    <string name="profile_section_legal">Informations légales</string>
+    <string name="profile_privacy">Politique de confidentialité</string>
+    <string name="profile_youtube_terms">Conditions d’utilisation de YouTube</string>
+    <string name="profile_google_privacy">Règles de confidentialité de Google</string>
+    <string name="profile_google_permissions">Accès de mon compte Google</string>
+    <string name="profile_google_permissions_hint">Pour retirer l’accès donné par d’anciennes versions</string>
+    <string name="profile_version">NovaStream %1$s</string>
+    <string name="profile_disclaimer">NovaStream n’est ni affiliée à YouTube ni approuvée par YouTube ou Google. YouTube est une marque de Google LLC.</string>
+    <string name="share_text">Je regarde mes vidéos avec NovaStream ! https://play.google.com/store/apps/details?id=%1$s</string>
+
+    <!-- Mini-jeu -->
+    <string name="game_title">Devine le nombre</string>
+    <string name="game_intro">J’ai choisi un nombre entre 1 et %1$d. À toi de le deviner !</string>
+    <string name="game_input_label">Ton nombre</string>
+    <string name="game_guess">Valider</string>
+    <string name="game_replay">Rejouer</string>
+    <string name="game_invalid">Saisis un nombre entre 1 et %1$d.</string>
+    <string name="game_too_low">Trop petit !</string>
+    <string name="game_too_high">Trop grand !</string>
+    <string name="game_attempts">Essais : %1$d</string>
+    <plurals name="game_won">
+        <item quantity="one">Bravo ! Trouvé en %d essai.</item>
+        <item quantity="other">Bravo ! Trouvé en %d essais.</item>
+    </plurals>
+
+    <!-- Acceptation au premier lancement -->
+    <string name="consent_title">Bienvenue sur NovaStream</string>
+    <string name="consent_agreement">En appuyant sur « J’accepte », tu acceptes d’être lié par les Conditions d’utilisation de YouTube et par la politique de confidentialité ci-dessous.</string>
+    <string name="consent_accept">J’accepte</string>
+    <string name="consent_quit">Quitter</string>
+
+    <!-- Politique de confidentialité (même texte que backend/src/privacy.js) -->
+    <string name="privacy_title">Politique de confidentialité</string>
+    <string name="privacy_intro">NovaStream te permet de découvrir des vidéos YouTube, d’ouvrir des sites populaires et de regarder les vidéos de ton téléphone. Voici, simplement, quelles données sont utilisées et pourquoi.</string>
+    <string name="privacy_youtube_title">Services YouTube</string>
+    <string name="privacy_youtube_body">NovaStream utilise les services d’API YouTube. En utilisant NovaStream, tu acceptes d’être lié par les Conditions d’utilisation de YouTube. Les règles de confidentialité de Google s’appliquent aux données reçues de YouTube.</string>
+    <string name="privacy_server_title">Ce qui est envoyé à notre serveur</string>
+    <string name="privacy_server_body">Quand tu ouvres l’accueil ou lances une recherche, l’app envoie à notre serveur la catégorie choisie, le texte recherché et la région des vidéos populaires. Pour afficher tes vidéos enregistrées, elle lui envoie aussi leurs identifiants. Le serveur interroge YouTube à ta place et renvoie les résultats ; il garde en mémoire quelques heures les recherches les plus demandées pour économiser le quota de YouTube. Notre serveur est hébergé chez Cloudflare : comme tout hébergeur, il voit ton adresse IP. NovaStream s’en sert uniquement pour limiter le nombre de demandes (protection contre les abus) et ne la conserve pas.</string>
+    <string name="privacy_none_title">Ce que NovaStream ne collecte pas</string>
+    <string name="privacy_none_body">NovaStream n’a ni compte ni connexion. L’app ne demande pas ton nom, ton adresse e-mail, ta position ni ton numéro de téléphone, et n’utilise ni identifiant publicitaire ni outil de mesure d’audience. Cette version n’affiche aucune publicité.</string>
+    <string name="privacy_device_title">Ce qui reste sur ton téléphone</string>
+    <string name="privacy_device_body">L’app garde sur ton téléphone : les identifiants des vidéos YouTube que tu enregistres ; les vidéos de ton téléphone ajoutées à la bibliothèque (adresse du fichier, titre, favori, position de lecture) ; tes sites favoris et récents ; et une copie temporaire des dernières listes de vidéos et de leurs miniatures (7 jours au plus) pour les afficher sans réseau. Ces informations ne quittent pas ton téléphone. « Vider le cache » (onglet Moi) efface ces copies et les sites récents ; désinstaller l’app efface tout le reste.</string>
+    <string name="privacy_third_title">Services tiers</string>
+    <string name="privacy_third_body">Les miniatures des vidéos sont chargées depuis les serveurs d’images de YouTube, et les icônes des sites depuis un service de Google. Les sites s’ouvrent dans le navigateur de ton téléphone et les vidéos YouTube dans l’application YouTube : leurs propres règles de confidentialité s’appliquent alors. Quand tu lis un lien direct, l’app se connecte au site qui l’héberge. NovaStream ne vend pas tes données et ne les partage avec aucun annonceur.</string>
+    <string name="privacy_revoke_title">Retirer un accès Google</string>
+    <string name="privacy_revoke_body">D’anciennes versions de NovaStream permettaient de se connecter avec un compte Google. Si tu l’as fait, tu peux retirer l’accès de NovaStream à tout moment dans les paramètres de sécurité de ton compte Google.</string>
+    <string name="privacy_revoke_link">Gérer les accès de mon compte Google</string>
+    <string name="privacy_age_title">Âge minimum</string>
+    <string name="privacy_age_body">NovaStream est réservée aux personnes d’au moins 13 ans, comme YouTube.</string>
+    <string name="privacy_changes_title">Modifications</string>
+    <string name="privacy_changes_body">Si cette politique change, l’app te demandera de l’accepter à nouveau.</string>
+    <string name="privacy_contact_title">Contact</string>
+    <string name="privacy_contact_body">Pour toute question ou demande de suppression de données : %1$s</string>
+</resources>
