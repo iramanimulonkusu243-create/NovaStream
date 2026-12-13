@@ -8,7 +8,8 @@ Le fichier maître est un carré aux coins arrondis sur fond noir. Le script :
   1. rend les coins transparents (le noir extérieur, relié aux 4 coins) ;
   2. écrit les icônes classiques  res/mipmap-*/ic_launcher.png   (Android 7.1 et moins) ;
   3. écrit le calque d'icône adaptative res/mipmap-*/ic_launcher_foreground.png (Android 8+),
-     avec le logo réduit à 72/108 pour rester dans la zone visible quel que soit le masque du lanceur ;
+     avec le logo réduit à 64/108 : le N, l'orbite et la flèche restent dans la zone de sécurité
+     (cercle de 66 dp) quel que soit le masque du lanceur (rond, arrondi, « squircle ») ;
   4. écrit l'icône 512 x 512 demandée par Google Play : app/src/main/ic_launcher-playstore.png.
 """
 from pathlib import Path
@@ -24,10 +25,11 @@ PLAY_STORE = ROOT / "app" / "src" / "main" / "ic_launcher-playstore.png"
 DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
 LEGACY_DP = 48  # icône classique
 ADAPTIVE_DP = 108  # calque d'une icône adaptative
-LOGO_DP = 72  # zone visible de l'icône adaptative : le logo y occupe toute la largeur
+LOGO_DP = 64  # largeur du logo dans le calque adaptatif (108 dp) : le point le plus éloigné du dessin,
+# le bout de l'orbite, est à 105 % du demi-côté du maître, soit ~33 dp du centre, dans la zone de sécurité de 66 dp
 OUTSIDE_THRESHOLD = 30  # somme des écarts à (0, 0, 0) pour compter un pixel comme « noir extérieur »
 MARKER = (255, 0, 255)
-PLAY_CORNER_COLOR = (2, 11, 80)  # bleu nuit : remplace le noir des coins pour l'icône du Play Store
+PLAY_CORNER_COLOR = (2, 24, 175)  # bleu du liseré extérieur du maître : remplace le noir des coins pour l'icône du Play Store
 
 
 def load_master_rgba() -> Image.Image:
