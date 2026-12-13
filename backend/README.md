@@ -22,6 +22,20 @@ Il n’y a **plus de connexion Google** : l’application fonctionne sans compte
 
 Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` et `ids` ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
 
+Chaque vidéo renvoyée a la forme :
+
+```json
+{
+  "id": "…", "title": "…", "channelTitle": "…", "channelId": "…",
+  "channelThumbnailUrl": "https://yt3.ggpht.com/…",
+  "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg",
+  "viewCount": "12345", "likeCount": "321", "durationSeconds": "3723",
+  "publishedAt": "2026-01-02T03:04:05Z"
+}
+```
+
+`channelThumbnailUrl` (photo de la chaîne, 240 px, toujours en https) et `likeCount` peuvent être **vides** : la photo manque quand YouTube ne la renvoie pas, le nombre de « J’aime » quand la chaîne le masque. L’application affiche alors l’initiale de la chaîne, ou rien.
+
 Les erreurs ont toujours la forme `{ "error": "…", "code": "…" }` :
 
 | Code | Statut | Signification |
@@ -67,10 +81,11 @@ Contrôle ensuite dans un navigateur : `…/` doit afficher « online » et `…
 
 ## Quota YouTube
 
-Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**.
+Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**.
 
 - Les vidéos populaires et les détails sont gardés 5 minutes (cache Cloudflare, site par site) : une page n’est redemandée à YouTube qu’une fois toutes les 5 minutes environ, quel que soit le nombre d’utilisateurs.
 - Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois.
+- Les photos de chaîne coûtent **1 unité de plus par page** : un seul appel `channels` récupère toutes les chaînes d’une page (50 au plus). Si cet appel échoue (quota, panne), les vidéos sont servies quand même, sans photo.
 - Le plafond est de 90 recherches par jour (9 000 unités), ce qui laisse de la marge aux autres appels. Au-delà, l’application reçoit `quota_exceeded` et affiche un message clair au lieu de planter.
 
 Avant le lancement public, demande une extension de quota à YouTube (formulaire de conformité des services API) : sans elle, une application populaire épuise ces 90 recherches très vite.
@@ -110,6 +125,6 @@ npm run check    # vérification de syntaxe
 npm test         # sans réseau ni dépendance
 ```
 
-YouTube, le cache Cloudflare, D1 et le limiteur de débit sont simulés : les tests vérifient la forme des réponses, l’ordre des vidéos, le cache de recherche, le plafond journalier, les erreurs de quota (429) et le fait que la clé d’API n’apparaît jamais dans une réponse ni dans les journaux.
+YouTube, le cache Cloudflare, D1 et le limiteur de débit sont simulés : les tests vérifient la forme des réponses, l’ordre des vidéos, les photos de chaînes (et leur repli quand elles manquent), le cache de recherche, le plafond journalier, les erreurs de quota (429) et le fait que la clé d’API n’apparaît jamais dans une réponse ni dans les journaux.
 
 Pour essayer le serveur en local : `npx wrangler dev` (il lit les secrets dans un fichier `.dev.vars`, ignoré par git, par exemple `YOUTUBE_API_KEY=…`).

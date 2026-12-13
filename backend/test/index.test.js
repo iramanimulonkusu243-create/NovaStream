@@ -11,19 +11,27 @@ const ENV = { YOUTUBE_API_KEY: API_KEY };
 const realFetch = globalThis.fetch;
 const realConsoleError = console.error;
 
-let youtubeCalls; // appels reçus par la fausse API YouTube : { path, params }
+let youtubeCalls; // appels « videos » et « search » reçus par la fausse API YouTube : { path, params }
+let channelCalls; // appels « channels » (photos de profil des chaînes), comptés à part
 let youtubeReply; // ({ path, params }) => Response
+let channelsReply; // idem pour « channels » ; par défaut, une photo pour chaque chaîne demandée
 let logged; // lignes envoyées à console.error par le serveur
 
 beforeEach(() => {
   youtubeCalls = [];
+  channelCalls = [];
   logged = [];
   youtubeReply = () => {
     throw new Error("appel YouTube inattendu");
   };
+  channelsReply = ({ params }) => jsonResponse({ items: params.id.split(",").map((channelId) => channel(channelId)) });
   globalThis.fetch = async (input) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     const call = { path: url.pathname.replace("/youtube/v3/", ""), params: Object.fromEntries(url.searchParams) };
+    if (call.path === "channels") {
+      channelCalls.push(call);
+      return channelsReply(call);
+    }
     youtubeCalls.push(call);
     return youtubeReply(call);
   };
@@ -40,13 +48,13 @@ afterEach(() => {
 
 const id = (n) => `vid${String(n).padStart(8, "0")}`; // 11 caractères, comme un vrai identifiant
 
-function video(videoId, { duration = "PT1H2M3S", views = "12345" } = {}) {
+function video(videoId, { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel" } = {}) {
   return {
     id: videoId,
     snippet: {
       title: `Titre ${videoId}`,
       channelTitle: "Ma chaîne",
-      channelId: "UC_channel",
+      channelId,
       publishedAt: "2026-01-02T03:04:05Z",
       thumbnails: {
         default: { url: `https://i.ytimg.com/vi/${videoId}/default.jpg` },
@@ -55,8 +63,18 @@ function video(videoId, { duration = "PT1H2M3S", views = "12345" } = {}) {
       },
     },
     contentDetails: { duration },
-    statistics: { viewCount: views },
+    statistics: { viewCount: views, ...(likes === null ? {} : { likeCount: likes }) },
   };
+}
+
+const avatarUrl = (channelId, size = 240) => `https://yt3.ggpht.com/${channelId}=s${size}-c-k-c0x00ffffff-no-rj`;
+
+function channel(channelId, thumbnails = {
+  default: { url: avatarUrl(channelId, 88) },
+  medium: { url: avatarUrl(channelId, 240) },
+  high: { url: avatarUrl(channelId, 800) },
+}) {
+  return { id: channelId, snippet: { title: `Chaîne ${channelId}`, thumbnails } };
 }
 
 const jsonResponse = (data, status = 200) =>
@@ -248,8 +266,10 @@ describe("/api/youtube/feed", () => {
       title: `Titre ${id(1)}`,
       channelTitle: "Ma chaîne",
       channelId: "UC_channel",
+      channelThumbnailUrl: avatarUrl("UC_channel"),
       thumbnailUrl: `https://i.ytimg.com/vi/${id(1)}/hqdefault.jpg`,
       viewCount: "12345",
+      likeCount: "321",
       durationSeconds: "3723",
       publishedAt: "2026-01-02T03:04:05Z",
     });
@@ -257,6 +277,7 @@ describe("/api/youtube/feed", () => {
     assert.equal(body.items[1].viewCount, "7");
 
     assert.equal(youtubeCalls.length, 1);
+    assert.equal(channelCalls.length, 1);
     const [{ path, params }] = youtubeCalls;
     assert.equal(path, "videos");
     assert.equal(params.part, "snippet,contentDetails,statistics");
@@ -277,8 +298,11 @@ describe("/api/youtube/feed", () => {
     assert.equal(body.items.length, 1);
     assert.equal(body.items[0].thumbnailUrl, "");
     assert.equal(body.items[0].viewCount, "0");
+    assert.equal(body.items[0].likeCount, "");
+    assert.equal(body.items[0].channelThumbnailUrl, "");
     assert.equal(body.items[0].durationSeconds, "0");
     assert.equal(body.nextPageToken, null);
+    assert.equal(channelCalls.length, 0, "aucune chaîne connue : pas d'appel « channels »");
   });
 
   test("choisit la meilleure miniature disponible", async () => {
@@ -594,6 +618,172 @@ describe("/api/youtube/videos", () => {
     const response = await call(`/api/youtube/videos?ids=${ids.join(",")}`);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).items.length, 50);
+  });
+});
+
+// ---------- photos des chaînes et « J'aime » ----------
+
+describe("photos des chaînes", () => {
+  const feedOf = (...items) => {
+    youtubeReply = () => jsonResponse({ items });
+  };
+
+  test("un seul appel « channels » (part=snippet) pour toutes les chaînes de la page, sans doublon", async () => {
+    feedOf(
+      video(id(1), { channelId: "UC_a" }),
+      video(id(2), { channelId: "UC_b" }),
+      video(id(3), { channelId: "UC_a" })
+    );
+    const body = await (await call("/api/youtube/feed")).json();
+
+    assert.equal(channelCalls.length, 1);
+    const [{ params }] = channelCalls;
+    assert.equal(params.part, "snippet");
+    assert.equal(params.id, "UC_a,UC_b");
+    assert.equal(params.key, API_KEY);
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      [avatarUrl("UC_a"), avatarUrl("UC_b"), avatarUrl("UC_a")]
+    );
+  });
+
+  test("choisit la taille moyenne, sinon la grande, sinon la petite", async () => {
+    feedOf(
+      video(id(1), { channelId: "UC_m" }),
+      video(id(2), { channelId: "UC_h" }),
+      video(id(3), { channelId: "UC_d" })
+    );
+    channelsReply = () =>
+      jsonResponse({
+        items: [
+          channel("UC_m"),
+          channel("UC_h", { high: { url: "https://yt3.ggpht.com/high" }, default: { url: "https://yt3.ggpht.com/default" } }),
+          channel("UC_d", { default: { url: "https://yt3.ggpht.com/default-only" } }),
+        ],
+      });
+    const body = await (await call("/api/youtube/feed")).json();
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      [avatarUrl("UC_m"), "https://yt3.ggpht.com/high", "https://yt3.ggpht.com/default-only"]
+    );
+  });
+
+  test("n'accepte que des adresses https", async () => {
+    feedOf(video(id(1), { channelId: "UC_http" }), video(id(2), { channelId: "UC_js" }));
+    channelsReply = () =>
+      jsonResponse({
+        items: [
+          channel("UC_http", { medium: { url: "http://yt3.ggpht.com/pas-securise" } }),
+          channel("UC_js", { medium: { url: "javascript:alert(1)" } }),
+        ],
+      });
+    const body = await (await call("/api/youtube/feed")).json();
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      ["", ""]
+    );
+  });
+
+  test("une chaîne inconnue de YouTube reste sans photo, les autres gardent la leur", async () => {
+    feedOf(video(id(1), { channelId: "UC_ok" }), video(id(2), { channelId: "UC_supprimee" }));
+    channelsReply = () => jsonResponse({ items: [channel("UC_ok")] });
+    const body = await (await call("/api/youtube/feed")).json();
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      [avatarUrl("UC_ok"), ""]
+    );
+  });
+
+  test("si « channels » échoue, les vidéos sont tout de même servies, sans photo", async () => {
+    feedOf(video(id(1)), video(id(2)));
+    channelsReply = () => youtubeError(403, "quotaExceeded");
+    const response = await call("/api/youtube/feed");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.items.length, 2);
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      ["", ""]
+    );
+    assert.ok(logged.some((line) => line.includes("Channel avatars unavailable")));
+  });
+
+  test("une réponse « channels » illisible ou en panne réseau ne casse rien et ne divulgue pas la clé", async () => {
+    feedOf(video(id(1)));
+    channelsReply = () => new Response("<html>pas du JSON</html>", { status: 200 });
+    assert.equal((await call("/api/youtube/feed")).status, 200);
+
+    globalThis.caches = undefined;
+    channelsReply = () => {
+      throw new Error(`réseau coupé : https://www.googleapis.com/youtube/v3/channels?key=${API_KEY}`);
+    };
+    const response = await call("/api/youtube/feed?regionCode=FR");
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).items[0].channelThumbnailUrl, "");
+    assert.ok(logged.length >= 1);
+  });
+
+  test("les vidéos par identifiants et les recherches ont aussi la photo de leur chaîne", async () => {
+    youtubeReply = ({ path, params }) =>
+      path === "search"
+        ? jsonResponse({ items: [{ id: { videoId: id(1) } }], nextPageToken: null })
+        : jsonResponse({ items: params.id.split(",").map((videoId) => video(videoId, { channelId: "UC_x" })) });
+
+    const byIds = await (await call(`/api/youtube/videos?ids=${id(1)},${id(2)}`)).json();
+    assert.deepEqual(
+      byIds.items.map((item) => item.channelThumbnailUrl),
+      [avatarUrl("UC_x"), avatarUrl("UC_x")]
+    );
+    assert.equal(channelCalls.length, 1);
+    assert.equal(channelCalls[0].params.id, "UC_x");
+
+    const searched = await (await call("/api/youtube/search?q=nova")).json();
+    assert.equal(searched.items[0].channelThumbnailUrl, avatarUrl("UC_x"));
+    assert.equal(channelCalls.length, 2);
+  });
+
+  test("50 vidéos de 50 chaînes différentes : toujours un seul appel « channels »", async () => {
+    const ids = Array.from({ length: 50 }, (_, index) => id(index));
+    youtubeReply = ({ params }) =>
+      jsonResponse({ items: params.id.split(",").map((videoId, index) => video(videoId, { channelId: `UC_${index}` })) });
+    const body = await (await call(`/api/youtube/videos?ids=${ids.join(",")}`)).json();
+    assert.equal(channelCalls.length, 1);
+    assert.equal(channelCalls[0].params.id.split(",").length, 50);
+    assert.ok(body.items.every((item) => item.channelThumbnailUrl.startsWith("https://")));
+  });
+
+  test("une recherche gardée en base garde aussi les photos, sans nouvel appel « channels »", async () => {
+    const db = fakeDb();
+    youtubeReply = ({ path, params }) =>
+      path === "search"
+        ? jsonResponse({ items: [{ id: { videoId: id(1) } }], nextPageToken: null })
+        : jsonResponse({ items: params.id.split(",").map((videoId) => video(videoId)) });
+    const env = { ...ENV, NOVASTREAM_DB: db };
+
+    await call("/api/youtube/search?q=nova", { env });
+    const again = await (await call("/api/youtube/search?q=nova", { env })).json();
+    assert.equal(again.items[0].channelThumbnailUrl, avatarUrl("UC_channel"));
+    assert.equal(channelCalls.length, 1);
+  });
+
+  test("une page déjà en cache de bord ne redemande pas les photos", async () => {
+    installFakeEdgeCache();
+    feedOf(video(id(1)));
+    await call("/api/youtube/feed?regionCode=CD");
+    await call("/api/youtube/feed?regionCode=CD");
+    assert.equal(youtubeCalls.length, 1);
+    assert.equal(channelCalls.length, 1);
+  });
+});
+
+describe("nombre de « J'aime »", () => {
+  test("est transmis tel quel, et vide quand la chaîne le masque", async () => {
+    youtubeReply = () => jsonResponse({ items: [video(id(1), { likes: "149000" }), video(id(2), { likes: null }), video(id(3), { likes: "0" })] });
+    const body = await (await call("/api/youtube/feed")).json();
+    assert.deepEqual(
+      body.items.map((item) => item.likeCount),
+      ["149000", "", "0"]
+    );
   });
 });
 

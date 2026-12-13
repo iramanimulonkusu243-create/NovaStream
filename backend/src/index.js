@@ -84,15 +84,19 @@ export function parseYouTubeDuration(duration) {
   );
 }
 
-function mapVideo(video) {
+function mapVideo(video, avatars = new Map()) {
   const thumbnails = video.snippet?.thumbnails || {};
+  const channelId = video.snippet?.channelId || "";
   return {
     id: video.id || "",
     title: video.snippet?.title || "",
     channelTitle: video.snippet?.channelTitle || "",
-    channelId: video.snippet?.channelId || "",
+    channelId,
+    channelThumbnailUrl: avatars.get(channelId) || "",
     thumbnailUrl: thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || "",
     viewCount: video.statistics?.viewCount || "0",
+    // Absent quand la chaîne masque les « J'aime » : chaîne vide, l'application n'affiche alors rien.
+    likeCount: video.statistics?.likeCount || "",
     durationSeconds: String(parseYouTubeDuration(video.contentDetails?.duration || "")),
     publishedAt: video.snippet?.publishedAt || "",
   };
@@ -135,12 +139,48 @@ async function youtubeApi(path, params, env) {
   return data;
 }
 
+/** Photo de profil (https) d'une chaîne : la taille moyenne (240 px) suffit à un affichage net, sinon la plus proche. */
+function channelAvatarUrl(channel) {
+  const thumbnails = channel?.snippet?.thumbnails || {};
+  const url = thumbnails.medium?.url || thumbnails.high?.url || thumbnails.default?.url || "";
+  return typeof url === "string" && url.startsWith("https://") ? url : "";
+}
+
+/**
+ * Photos de profil des chaînes d'une liste de vidéos : un seul appel « channels.list » (1 unité de quota)
+ * pour au plus 50 chaînes. Jamais bloquant : sans photo, l'application affiche l'initiale de la chaîne.
+ */
+async function fetchChannelAvatars(channelIds, env) {
+  const ids = [...new Set(channelIds.filter(Boolean))].slice(0, MAX_IDS);
+  const avatars = new Map();
+  if (ids.length === 0) return avatars;
+  try {
+    const data = await youtubeApi("channels", { part: "snippet", id: ids.join(","), maxResults: MAX_IDS }, env);
+    for (const channel of data.items || []) {
+      const url = channelAvatarUrl(channel);
+      if (channel.id && url) avatars.set(channel.id, url);
+    }
+  } catch (error) {
+    console.error("Channel avatars unavailable:", error?.message);
+  }
+  return avatars;
+}
+
+/** Vidéos au format de l'application, avec la photo de leur chaîne. */
+async function mapVideos(videos, env) {
+  const avatars = await fetchChannelAvatars(
+    videos.map((video) => video.snippet?.channelId),
+    env
+  );
+  return videos.map((video) => mapVideo(video, avatars));
+}
+
 /** Détails (durée, vues…) de vidéos connues par leur identifiant, dans l'ordre demandé. */
 async function fetchVideoDetails(ids, env) {
   if (ids.length === 0) return [];
   const details = await youtubeApi("videos", { part: "snippet,contentDetails,statistics", id: ids.join(",") }, env);
   const byId = new Map((details.items || []).map((video) => [video.id, video]));
-  return ids.map((id) => byId.get(id)).filter(Boolean).map(mapVideo);
+  return mapVideos(ids.map((id) => byId.get(id)).filter(Boolean), env);
 }
 
 function readListParams(url, searchMode) {
@@ -195,7 +235,7 @@ async function fetchPopular(params, regionCode, env) {
 async function getFeed(url, env) {
   const params = readListParams(url, false);
   const popular = await fetchPopular(params, params.regionCode, env);
-  const items = (popular.items || []).filter((video) => video.id).map(mapVideo);
+  const items = await mapVideos((popular.items || []).filter((video) => video.id), env);
   return publicJson(JSON.stringify({ items, nextPageToken: popular.nextPageToken || null }));
 }
 
