@@ -1,31 +1,84 @@
 package com.example.novastream.download
 
+import android.Manifest
 import android.app.DownloadManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.webkit.URLUtil
+import androidx.core.content.ContextCompat
+import com.example.novastream.R
+import com.example.novastream.util.isHttpsUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
+/**
+ * Téléchargement d'un fichier dont l'utilisateur a le droit : lien direct https uniquement.
+ * Ne sert jamais à récupérer des vidéos YouTube (interdit par les conditions d'utilisation de YouTube).
+ */
 object AuthorizedDownload {
-    fun enqueue(context: Context, rawUrl: String): Long? {
-        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return null
-        if (uri.scheme != "https" && uri.scheme != "http") return null
-        if (uri.host.isNullOrBlank()) return null
+    data class Prepared(val uri: Uri, val fileName: String, val mimeType: String?)
 
+    sealed interface Outcome {
+        data class Queued(val downloadId: Long) : Outcome
+        data object PermissionDenied : Outcome
+        data object Failed : Outcome
+    }
+
+    /** Valide le lien et détermine le nom du fichier (en-tête Content-Disposition, type MIME, sinon URL). */
+    suspend fun prepare(rawUrl: String): Prepared? = withContext(Dispatchers.IO) {
+        if (!isHttpsUrl(rawUrl)) return@withContext null
+        val url = rawUrl.trim()
+        var disposition: String? = null
+        var mimeType: String? = null
+        runCatching {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                instanceFollowRedirects = true
+            }
+            try {
+                disposition = connection.getHeaderField("Content-Disposition")
+                mimeType = connection.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        val guessedName = URLUtil.guessFileName(url, disposition, mimeType)
+        Prepared(
+            uri = Uri.parse(url),
+            fileName = sanitizeFileName(guessedName),
+            mimeType = mimeType?.takeIf { it != "application/octet-stream" }
+        )
+    }
+
+    /** Sur Android 9 et inférieur, l'écriture dans Téléchargements demande une autorisation. */
+    fun needsLegacyStoragePermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+
+    fun enqueue(context: Context, prepared: Prepared): Outcome {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val rawName = uri.lastPathSegment.orEmpty()
-        val safeName = rawName
-            .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .take(100)
-            .ifBlank { "novastream_" + System.currentTimeMillis() + ".file" }
-
-        val request = DownloadManager.Request(uri)
-            .setTitle(safeName)
-            .setDescription("Téléchargement demandé dans NovaStream")
+        val request = DownloadManager.Request(prepared.uri)
+            .setTitle(prepared.fileName)
+            .setDescription(context.getString(R.string.download_notification_description))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "NovaStream/$safeName")
-
-        return runCatching { manager.enqueue(request) }.getOrNull()
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "NovaStream/${prepared.fileName}")
+        prepared.mimeType?.let { request.setMimeType(it) }
+        return try {
+            Outcome.Queued(manager.enqueue(request))
+        } catch (e: SecurityException) {
+            Outcome.PermissionDenied
+        } catch (e: IllegalArgumentException) {
+            Outcome.Failed
+        }
     }
 }

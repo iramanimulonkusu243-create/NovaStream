@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [SavedVideoEntity::class, LocalVideoEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class NovaDatabase : RoomDatabase() {
@@ -21,7 +21,8 @@ abstract class NovaDatabase : RoomDatabase() {
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS local_videos (
                         uri TEXT NOT NULL PRIMARY KEY,
                         title TEXT NOT NULL,
@@ -30,7 +31,22 @@ abstract class NovaDatabase : RoomDatabase() {
                         isFavorite INTEGER NOT NULL DEFAULT 0,
                         lastPlayedAt INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
+            }
+        }
+
+        // L'ancienne table saved_videos utilisait un identifiant numérique de vidéos d'exemple : elle ne
+        // pouvait contenir aucune vraie vidéo. On la remplace par une table d'identifiants YouTube.
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS saved_videos")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS saved_videos (" +
+                        "videoId TEXT NOT NULL, " +
+                        "savedAt INTEGER NOT NULL, " +
+                        "PRIMARY KEY(videoId))"
+                )
             }
         }
 
@@ -40,7 +56,7 @@ abstract class NovaDatabase : RoomDatabase() {
                     context.applicationContext,
                     NovaDatabase::class.java,
                     "novastream_database"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
