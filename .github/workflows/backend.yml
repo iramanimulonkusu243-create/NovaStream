@@ -1,0 +1,57 @@
+name: Backend
+
+# Vérifie le serveur (Cloudflare Worker) : syntaxe, tests, et page /privacy identique aux textes de l'application.
+# Ce workflow ne déploie rien : le déploiement se fait à la main (voir backend/README.md).
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'backend/**'
+      - 'tools/sync_privacy_page.py'
+      - 'app/src/main/res/values/strings.xml'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'tools/sync_privacy_page.py'
+      - 'app/src/main/res/values/strings.xml'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Syntax, tests and privacy page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: La page /privacy dit la même chose que l'application
+        run: |
+          python3 tools/sync_privacy_page.py
+          if ! git diff --exit-code -- backend/src/privacy-text.js; then
+            echo "::error title=Page de confidentialité périmée::strings.xml a changé : lance « python3 tools/sync_privacy_page.py » et commite backend/src/privacy-text.js."
+            exit 1
+          fi
+
+      - name: Syntax check
+        working-directory: backend
+        run: npm run check
+
+      - name: Tests
+        working-directory: backend
+        run: npm test

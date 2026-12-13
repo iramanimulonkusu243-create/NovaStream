@@ -1,0 +1,115 @@
+# NovaStream — serveur
+
+Petit service Cloudflare Worker, utilisé par l’application Android :
+
+- il interroge l’API YouTube Data **à la place de l’application** : la clé d’API reste ici, jamais dans l’APK ;
+- il économise le quota gratuit de YouTube grâce à des caches et à un plafond de recherches par jour ;
+- il se protège des abus (limite de débit par adresse IP, paramètres vérifiés) ;
+- il publie la page publique de politique de confidentialité, exigée par YouTube et Google Play.
+
+Il n’y a **plus de connexion Google** : l’application fonctionne sans compte et le serveur ne stocke plus aucun jeton.
+
+## Adresses
+
+| Adresse | Rôle | Cache |
+| --- | --- | --- |
+| `/` | état du service | non |
+| `/privacy` | politique de confidentialité (page web) | 1 heure |
+| `/api/youtube/feed?categoryId=&regionCode=&pageToken=` | vidéos populaires, 12 par page | 5 minutes |
+| `/api/youtube/search?q=&categoryId=&regionCode=&pageToken=` | recherche, 12 résultats par page | 5 minutes, et 6 heures en base |
+| `/api/youtube/videos?ids=a,b,c` | détails de 1 à 50 vidéos (pour « mes vidéos enregistrées ») | 5 minutes |
+| `/oauth/*` | ancienne connexion Google, supprimée : répond `410` | non |
+
+Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` et `ids` ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
+
+Les erreurs ont toujours la forme `{ "error": "…", "code": "…" }` :
+
+| Code | Statut | Signification |
+| --- | --- | --- |
+| `bad_request` | 400 | paramètre invalide ou manquant |
+| `quota_exceeded` | 429 | quota YouTube du jour épuisé (ou plafond de recherches atteint) |
+| `rate_limited` | 429 | trop de requêtes depuis cette adresse IP (`Retry-After: 60`) |
+| `upstream_error` | 502 | YouTube a répondu par une erreur |
+| `server_misconfigured` | 500 | `YOUTUBE_API_KEY` manque |
+| `gone` | 410 | ancienne connexion Google |
+| `method_not_allowed` / `not_found` | 405 / 404 | |
+
+## Déployer
+
+À faire sur ton ordinateur, dans un terminal (Node 20 ou plus récent). Le Worker existant s’appelle déjà `novastream-oauth` : l’adresse publique ne change pas.
+
+```bash
+cd backend
+npm install
+npx wrangler login      # ouvre le navigateur pour te connecter à Cloudflare
+npx wrangler deploy
+```
+
+`wrangler.toml` conserve les variables et secrets déjà configurés dans le tableau de bord (`keep_vars = true`). Après le premier déploiement, vérifie dans Cloudflare (Workers, `novastream-oauth`, Settings, Variables and Secrets) que `YOUTUBE_API_KEY` est toujours là. Sinon :
+
+```bash
+npx wrangler secret put YOUTUBE_API_KEY
+```
+
+Contrôle ensuite dans un navigateur : `…/` doit afficher « online » et `…/privacy` la politique de confidentialité.
+
+### Variables
+
+| Nom | Obligatoire | Rôle |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | oui | clé de l’API YouTube Data (secret) |
+| `CONTACT_EMAIL` | avant publication | adresse affichée sur `/privacy` ; absente, la section « Contact » n’apparaît pas |
+| `SEARCH_DAILY_CAP` | non | nombre maximal de recherches YouTube par jour (90 par défaut) |
+
+### Limite de débit
+
+`wrangler.toml` déclare une liaison `RATE_LIMITER` (100 requêtes par minute et par adresse IP, comptées par site Cloudflare). Elle est facultative : si le déploiement la refuse (ancienne version de Wrangler : il faut la 4.36 ou plus récente), supprime simplement le bloc `[[ratelimits]]` de `wrangler.toml`, le code l’ignore alors.
+
+## Quota YouTube
+
+Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**.
+
+- Les vidéos populaires et les détails sont gardés 5 minutes (cache Cloudflare, site par site) : une page n’est redemandée à YouTube qu’une fois toutes les 5 minutes environ, quel que soit le nombre d’utilisateurs.
+- Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois.
+- Le plafond est de 90 recherches par jour (9 000 unités), ce qui laisse de la marge aux autres appels. Au-delà, l’application reçoit `quota_exceeded` et affiche un message clair au lieu de planter.
+
+Avant le lancement public, demande une extension de quota à YouTube (formulaire de conformité des services API) : sans elle, une application populaire épuise ces 90 recherches très vite.
+
+## Base de données (D1)
+
+Le serveur crée tout seul deux petites tables dans la base `novastream-oauth-db` :
+
+- `search_cache` : résultats de recherche gardés 6 heures, puis supprimés ;
+- `api_usage` : nombre de recherches par jour (7 jours conservés).
+
+Elles ne contiennent aucune donnée personnelle : ni adresse IP, ni identifiant d’appareil.
+
+## Nettoyage de l’ancienne connexion Google (facultatif, à faire une fois)
+
+L’ancienne version stockait un jeton Google chiffré dans la base. Il n’est plus utilisé ; pour tout effacer :
+
+1. Révoque l’accès de NovaStream sur <https://myaccount.google.com/permissions> (compte Google qui s’était connecté).
+2. Supprime les deux anciennes tables, `oauth_sessions` et `google_tokens` : console de la base `novastream-oauth-db` dans Cloudflare (D1), avec `DROP TABLE oauth_sessions;` puis `DROP TABLE google_tokens;`.
+3. Supprime les secrets devenus inutiles : `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `TOKEN_ENCRYPTION_KEY` (tableau de bord Cloudflare, ou `npx wrangler secret delete <NOM>`).
+
+## Politique de confidentialité
+
+Le texte de `/privacy` est **le même** que celui de l’application. Sa source unique est `app/src/main/res/values/strings.xml` (clés `privacy_*`) : le script `tools/sync_privacy_page.py` le recopie dans `src/privacy-text.js` (fichier généré, à ne pas modifier à la main). Après toute modification du texte :
+
+```bash
+python3 tools/sync_privacy_page.py        # depuis la racine du dépôt (ou : cd backend && npm run privacy)
+```
+
+puis redéploie le serveur et augmente `CURRENT_POLICY_VERSION` dans `AppPreferences.kt` pour que l’application redemande l’acceptation. La CI échoue si `privacy-text.js` n’est plus à jour.
+
+## Tests
+
+```bash
+cd backend
+npm run check    # vérification de syntaxe
+npm test         # sans réseau ni dépendance
+```
+
+YouTube, le cache Cloudflare, D1 et le limiteur de débit sont simulés : les tests vérifient la forme des réponses, l’ordre des vidéos, le cache de recherche, le plafond journalier, les erreurs de quota (429) et le fait que la clé d’API n’apparaît jamais dans une réponse ni dans les journaux.
+
+Pour essayer le serveur en local : `npx wrangler dev` (il lit les secrets dans un fichier `.dev.vars`, ignoré par git, par exemple `YOUTUBE_API_KEY=…`).
