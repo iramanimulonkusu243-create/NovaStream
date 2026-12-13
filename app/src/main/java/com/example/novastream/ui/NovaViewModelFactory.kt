@@ -1,0 +1,30 @@
+package com.example.novastream.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.example.novastream.AppContainer
+import com.example.novastream.ui.home.FeedViewModel
+import com.example.novastream.ui.library.LibraryViewModel
+import com.example.novastream.ui.player.PlayerViewModel
+
+/** Construit les ViewModel de l'app à partir des objets partagés de AppContainer (pas de bibliothèque d'injection). */
+class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvider.Factory {
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
+        modelClass.isAssignableFrom(FeedViewModel::class.java) ->
+            FeedViewModel(container.youTubeRepository, container.feedCache) as T
+
+        modelClass.isAssignableFrom(LibraryViewModel::class.java) ->
+            LibraryViewModel(
+                savedDao = container.database.savedVideoDao(),
+                localDao = container.database.localVideoDao(),
+                repository = container.youTubeRepository,
+                contentResolver = container.appContext.contentResolver
+            ) as T
+
+        modelClass.isAssignableFrom(PlayerViewModel::class.java) -> PlayerViewModel() as T
+
+        else -> throw IllegalArgumentException("ViewModel inconnu : ${modelClass.name}")
+    }
+}
