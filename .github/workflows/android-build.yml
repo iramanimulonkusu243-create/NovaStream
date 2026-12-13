@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: android-build-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -63,15 +63,15 @@ jobs:
           if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
           $GRADLE --no-daemon --console=plain lintDebug
 
-      - name: Report build errors on the pull request
-        if: ${{ failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: Report build errors
+        if: ${{ failure() }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           {
-            echo "### La compilation a échoué (commit \`${HEAD_SHA::7}\`)"
+            echo "### La compilation a échoué (commit \`${SHA::7}\`)"
             echo
             echo '```'
             if [ -f build.log ]; then
@@ -85,7 +85,22 @@ jobs:
             echo
             echo "[Journal complet](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
           } > comment.md
-          gh pr comment "$PR_NUMBER" --body-file comment.md
+
+          # Résumé de l'exécution et annotations (lisibles sur la page du commit, sans pull request).
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f build.log ]; then
+            { grep -E '^e: ' build.log | head -n 8; sed -n '/What went wrong/,/^\* Try/p' build.log | head -n 8 | tr '\n' ' ' | sed 's/^/Gradle : /'; echo; } \
+              | grep -v '^$' | while IFS= read -r line; do
+                data=$(printf '%s' "$line" | cut -c1-1000 | sed 's/%/%25/g')
+                echo "::error title=Echec de la compilation::${data}"
+              done
+          fi
+
+          # Commentaire sur la pull request ouverte pour cette branche, s'il y en a une (jamais bloquant).
+          PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr comment "$PR_NUMBER" --body-file comment.md || true
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
