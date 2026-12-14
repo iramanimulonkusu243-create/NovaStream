@@ -50,6 +50,7 @@ def main() -> None:
         "sections": [
             section("privacy_youtube", [(s["profile_youtube_terms"], YOUTUBE_TERMS), (s["profile_google_privacy"], GOOGLE_PRIVACY)]),
             section("privacy_server"),
+            section("privacy_player"),
             section("privacy_none"),
             section("privacy_device"),
             section("privacy_third"),

@@ -3,7 +3,7 @@
 // Pour le régénérer : python3 tools/sync_privacy_page.py
 export const POLICY = {
   "title": "Politique de confidentialité",
-  "intro": "NovaStream te permet de découvrir des vidéos YouTube, d’ouvrir des sites populaires et de regarder les vidéos de ton téléphone. Voici, simplement, quelles données sont utilisées et pourquoi.",
+  "intro": "NovaStream te permet de découvrir et de regarder des vidéos YouTube, de naviguer sur le Web et de regarder les vidéos de ton téléphone. Voici, simplement, quelles données sont utilisées et pourquoi.",
   "sections": [
     {
       "title": "Services YouTube",
@@ -25,18 +25,23 @@ export const POLICY = {
       "links": []
     },
     {
+      "title": "Lecteur YouTube et navigateur intégré",
+      "body": "Les vidéos YouTube sont lues dans NovaStream par le lecteur intégré officiel de YouTube. Quand tu en lances une, YouTube reçoit les informations habituelles d’une lecture (par exemple ton adresse IP, des informations sur ton téléphone et la vidéo regardée), peut utiliser des cookies et peut afficher des publicités, comme le décrivent les règles de confidentialité de Google. Le navigateur intégré affiche les sites que tu choisis : ils reçoivent les informations habituelles d’un navigateur et peuvent enregistrer des cookies sur ton téléphone. NovaStream ne transmet à personne les pages que tu visites et ne lit ni n’enregistre ce que tu saisis sur ces sites, mots de passe compris. La connexion à un compte Google n’est pas possible dans le navigateur intégré.",
+      "links": []
+    },
+    {
       "title": "Ce que NovaStream ne collecte pas",
-      "body": "NovaStream n’a ni compte ni connexion. L’app ne demande pas ton nom, ton adresse e-mail, ta position ni ton numéro de téléphone, et n’utilise ni identifiant publicitaire ni outil de mesure d’audience. Cette version n’affiche aucune publicité.",
+      "body": "NovaStream n’a ni compte ni connexion. L’app ne demande pas ton nom, ton adresse e-mail, ta position ni ton numéro de téléphone, et n’utilise ni identifiant publicitaire ni outil de mesure d’audience. Cette version de NovaStream n’affiche aucune publicité ; les vidéos YouTube peuvent toutefois contenir des publicités diffusées par YouTube.",
       "links": []
     },
     {
       "title": "Ce qui reste sur ton téléphone",
-      "body": "L’app garde sur ton téléphone : les identifiants des vidéos YouTube que tu enregistres ; les vidéos de ton téléphone ajoutées à la bibliothèque (adresse du fichier, titre, favori, position de lecture) ; tes sites favoris et récents ; et une copie temporaire des dernières listes de vidéos et de leurs miniatures (7 jours au plus) pour les afficher sans réseau. Ces informations ne quittent pas ton téléphone. « Vider le cache » (onglet Moi) efface ces copies et les sites récents ; désinstaller l’app efface tout le reste.",
+      "body": "L’app garde sur ton téléphone : les identifiants des vidéos YouTube que tu enregistres ; les vidéos de ton téléphone ajoutées à la bibliothèque (adresse du fichier, titre, favori, position de lecture) ; tes sites favoris et récents ; ton choix d’apparence (clair ou sombre) ; une copie temporaire des dernières listes de vidéos et de leurs miniatures (7 jours au plus) pour les afficher sans réseau ; et les cookies et données que les sites visités dans le navigateur intégré y enregistrent. Ces informations ne quittent pas ton téléphone. « Vider le cache » (onglet Moi) efface les copies temporaires, les sites récents et les données du navigateur intégré ; désinstaller l’app efface tout le reste.",
       "links": []
     },
     {
       "title": "Services tiers",
-      "body": "Les miniatures des vidéos sont chargées depuis les serveurs d’images de YouTube, et les icônes des sites depuis un service de Google. Les sites s’ouvrent dans le navigateur de ton téléphone et les vidéos YouTube dans l’application YouTube : leurs propres règles de confidentialité s’appliquent alors. Quand tu lis un lien direct, l’app se connecte au site qui l’héberge. NovaStream ne vend pas tes données et ne les partage avec aucun annonceur.",
+      "body": "Les miniatures des vidéos et les photos des chaînes sont chargées depuis les serveurs d’images de YouTube, et les icônes des sites depuis un service de Google ou depuis le site lui-même. Les vidéos YouTube sont lues par le lecteur de YouTube et les sites que tu ouvres s’affichent dans le navigateur intégré : leurs propres règles de confidentialité s’appliquent alors. Quand tu lis un lien direct, l’app se connecte au site qui l’héberge. NovaStream ne vend pas tes données et ne les partage avec aucun annonceur.",
       "links": []
     },
     {
