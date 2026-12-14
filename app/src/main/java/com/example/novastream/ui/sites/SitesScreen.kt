@@ -57,8 +57,8 @@ private const val PREFS_NAME = "novastream_sites"
 private const val KEY_FAVORITES = "favorites"
 
 /**
- * Catalogue de sites populaires. Un clic ouvre le site dans un onglet du navigateur du téléphone
- * (il garde donc ses propres connexions, mots de passe et protections) ; NovaStream n'affiche jamais ces sites lui-même.
+ * Catalogue de sites populaires. Un clic ouvre le site dans le navigateur intégré de NovaStream (voir ui/browser) :
+ * l'utilisateur ne quitte pas l'application.
  */
 @Composable
 fun SitesScreen(

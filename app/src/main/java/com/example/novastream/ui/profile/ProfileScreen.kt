@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.ManageAccounts
@@ -46,6 +47,7 @@ import com.example.novastream.util.ExternalLinks
 fun ProfileScreen(
     savedCount: Int,
     localCount: Int,
+    onOpenSettings: () -> Unit,
     onOpenGame: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onShare: () -> Unit,
@@ -76,6 +78,13 @@ fun ProfileScreen(
 
             SectionTitle(stringResource(R.string.profile_section_app))
             RowsCard {
+                ProfileRow(
+                    Icons.Outlined.Settings,
+                    stringResource(R.string.profile_settings),
+                    onOpenSettings,
+                    subtitle = stringResource(R.string.profile_settings_hint)
+                )
+                HorizontalDivider()
                 ProfileRow(Icons.Outlined.SportsEsports, stringResource(R.string.profile_game), onOpenGame)
                 HorizontalDivider()
                 ProfileRow(Icons.Outlined.Share, stringResource(R.string.profile_share), onShare)

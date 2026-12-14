@@ -75,7 +75,6 @@ dependencies {
 
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.browser:browser:1.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.compose.ui:ui")
@@ -85,6 +84,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.navigation:navigation-compose:2.9.6")
+
+    // Lecteur YouTube intégré OFFICIEL (IFrame Player API dans un WebView) : le seul moyen autorisé par les règles de
+    // l'API YouTube pour lire une vidéo YouTube dans une application. Ni téléchargement, ni lecture en arrière-plan.
+    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
 
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")

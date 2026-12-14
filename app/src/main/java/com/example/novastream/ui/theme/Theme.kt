@@ -1,14 +1,13 @@
 package com.example.novastream.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Thème clair et sombre qui suivent le réglage du téléphone. Tous les écrans utilisent MaterialTheme.colorScheme :
-// plus de couleurs fixes, donc plus de texte blanc sur fond blanc.
+// Thème clair (par défaut) et thème sombre, au choix de l'utilisateur dans Paramètres (voir data/ThemeMode.kt).
+// Tous les écrans utilisent MaterialTheme.colorScheme : plus de couleurs fixes, donc plus de texte blanc sur fond blanc.
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFFD92D3A),
@@ -45,9 +44,10 @@ private val DarkColors = darkColorScheme(
 /** Couleur des étoiles « favori ». */
 val FavoriteColor = Color(0xFFE0A52B)
 
+/** [darkTheme] vient du réglage de l'utilisateur ([com.example.novastream.data.ThemeMode.isDark]), jamais du téléphone seul. */
 @Composable
 fun NovaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

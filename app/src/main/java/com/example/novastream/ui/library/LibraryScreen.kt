@@ -67,6 +67,7 @@ import coil.compose.AsyncImage
 import com.example.novastream.R
 import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.download.AuthorizedDownload
+import com.example.novastream.ui.common.ChannelAvatar
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.theme.FavoriteColor
@@ -74,6 +75,7 @@ import com.example.novastream.util.isHttpsUrl
 import com.example.novastream.util.resumeLabel
 import com.example.novastream.youtube.YouTubeVideo
 import com.example.novastream.youtube.displayThumbnail
+import com.example.novastream.youtube.youTubePlaceholder
 import com.example.novastream.youtube.youTubeThumbnail
 import kotlinx.coroutines.launch
 
@@ -86,7 +88,7 @@ private enum class LocalFilter(@StringRes val label: Int) {
 @Composable
 fun LibraryScreen(
     viewModel: LibraryViewModel,
-    onOpenVideo: (String) -> Unit,
+    onOpenVideo: (video: YouTubeVideo, pool: List<YouTubeVideo>) -> Unit,
     onPlayLocal: (LocalVideoEntity) -> Unit,
     onPlayDirectLink: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -180,7 +182,13 @@ fun LibraryScreen(
                 SavedVideoRow(
                     videoId = entry.videoId,
                     video = details[entry.videoId],
-                    onOpen = { onOpenVideo(entry.videoId) },
+                    // La vidéo s'ouvre dans le lecteur de NovaStream ; « À suivre » reprend les autres vidéos enregistrées.
+                    onOpen = {
+                        onOpenVideo(
+                            details[entry.videoId] ?: youTubePlaceholder(entry.videoId),
+                            saved.mapNotNull { details[it.videoId] }
+                        )
+                    },
                     onRemove = { viewModel.removeSaved(entry.videoId) }
                 )
             }
@@ -322,13 +330,22 @@ private fun SavedVideoRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    video?.channelTitle?.ifBlank { null } ?: stringResource(R.string.channel_unknown),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChannelAvatar(
+                        photoUrl = video?.channelThumbnailUrl.orEmpty(),
+                        channelName = video?.channelTitle.orEmpty(),
+                        size = 20.dp
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        video?.channelTitle?.ifBlank { null } ?: stringResource(R.string.channel_unknown),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             IconButton(onClick = onRemove) {
                 Icon(

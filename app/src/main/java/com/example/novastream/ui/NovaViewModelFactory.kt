@@ -3,9 +3,11 @@ package com.example.novastream.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.novastream.AppContainer
+import com.example.novastream.ui.browser.BrowserViewModel
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.ui.player.PlayerViewModel
+import com.example.novastream.ui.watch.WatchViewModel
 
 /** Construit les ViewModel de l'app à partir des objets partagés de AppContainer (pas de bibliothèque d'injection). */
 class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvider.Factory {
@@ -24,6 +26,8 @@ class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvi
             ) as T
 
         modelClass.isAssignableFrom(PlayerViewModel::class.java) -> PlayerViewModel() as T
+        modelClass.isAssignableFrom(BrowserViewModel::class.java) -> BrowserViewModel() as T
+        modelClass.isAssignableFrom(WatchViewModel::class.java) -> WatchViewModel() as T
 
         else -> throw IllegalArgumentException("ViewModel inconnu : ${modelClass.name}")
     }

@@ -103,6 +103,7 @@ private fun PolicyContent(onOpenLink: (String) -> Unit, modifier: Modifier = Mod
             LinkButton(R.string.profile_google_privacy, ExternalLinks.GOOGLE_PRIVACY, onOpenLink)
         }
         PolicySection(R.string.privacy_server_title, R.string.privacy_server_body)
+        PolicySection(R.string.privacy_player_title, R.string.privacy_player_body)
         PolicySection(R.string.privacy_none_title, R.string.privacy_none_body)
         PolicySection(R.string.privacy_device_title, R.string.privacy_device_body)
         PolicySection(R.string.privacy_third_title, R.string.privacy_third_body)

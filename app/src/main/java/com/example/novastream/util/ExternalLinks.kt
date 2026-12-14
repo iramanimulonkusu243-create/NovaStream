@@ -5,11 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 
 /**
- * Ouvertures vers l'extérieur de l'app : onglet Chrome personnalisé pour les sites Web,
- * application YouTube (ou navigateur) pour les vidéos. NovaStream ne lit jamais une vidéo YouTube elle-même.
+ * Adresses de référence et ouvertures vers l'extérieur de l'app. Les sites Web s'ouvrent dans le navigateur
+ * intégré et les vidéos YouTube dans le lecteur intégré : on ne sort de NovaStream que pour un lien mailto:, tel:
+ * ou sms: (application du téléphone prévue pour cela), pour partager, ou quand YouTube refuse la lecture d'une
+ * vidéo dans les applications (bouton « Regarder sur YouTube »).
  */
 object ExternalLinks {
     const val YOUTUBE_TERMS = "https://www.youtube.com/t/terms"
@@ -17,27 +18,23 @@ object ExternalLinks {
     const val GOOGLE_PERMISSIONS = "https://myaccount.google.com/permissions"
     const val YOUTUBE_SHORTS = "https://www.youtube.com/shorts"
 
-    /** Ouvre une page http(s) dans un onglet personnalisé. Retourne false si rien n'a pu l'ouvrir. */
-    fun openWeb(context: Context, url: String): Boolean {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
-        if (uri.scheme != "https" && uri.scheme != "http") return false
-        return try {
-            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
-            if (context !is Activity) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            tab.launchUrl(context, uri)
-            true
-        } catch (ignored: ActivityNotFoundException) {
-            false
-        }
+    private val PHONE_SCHEMES = setOf("mailto", "tel", "sms")
+
+    /** Ouvre un lien mailto:, tel: ou sms: dans l'application du téléphone. Tout autre schéma est refusé. */
+    fun openPhoneLink(context: Context, url: String): Boolean {
+        val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
+        if (scheme !in PHONE_SCHEMES) return false
+        return openView(context, url)
     }
 
-    /** Ouvre la vidéo dans l'application YouTube, ou à défaut dans le navigateur. */
+    /** Ouvre la vidéo dans l'application YouTube (ou le navigateur du téléphone) : repli quand le lecteur intégré ne peut pas la lire. */
     fun openYouTubeVideo(context: Context, videoId: String): Boolean {
         if (!isValidVideoId(videoId)) return false
-        return openView(context, "https://www.youtube.com/watch?v=$videoId")
+        return openView(context, youTubeWatchUrl(videoId))
     }
 
-    fun openYouTubeShorts(context: Context): Boolean = openView(context, YOUTUBE_SHORTS)
+    /** Adresse publique de la vidéo, pour la partager. */
+    fun youTubeWatchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
 
     fun shareText(context: Context, text: String, chooserTitle: String) {
         val send = Intent(Intent.ACTION_SEND).apply {

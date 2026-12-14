@@ -1,11 +1,15 @@
 package com.example.novastream.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -20,14 +24,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +48,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.novastream.AppContainer
 import com.example.novastream.BuildConfig
 import com.example.novastream.R
+import com.example.novastream.ui.browser.BrowserScreen
+import com.example.novastream.ui.browser.BrowserViewModel
+import com.example.novastream.ui.common.FullscreenController
+import com.example.novastream.ui.common.FullscreenOverlay
+import com.example.novastream.ui.common.ImmersiveEffect
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.home.HomeScreen
 import com.example.novastream.ui.library.LibraryScreen
@@ -52,9 +64,14 @@ import com.example.novastream.ui.privacy.ConsentScreen
 import com.example.novastream.ui.privacy.PrivacyPolicyScreen
 import com.example.novastream.ui.profile.GameScreen
 import com.example.novastream.ui.profile.ProfileScreen
+import com.example.novastream.ui.settings.SettingsScreen
 import com.example.novastream.ui.shorts.ShortsScreen
 import com.example.novastream.ui.sites.SitesScreen
+import com.example.novastream.ui.watch.WatchScreen
+import com.example.novastream.ui.watch.WatchViewModel
 import com.example.novastream.util.ExternalLinks
+import com.example.novastream.youtube.YouTubeVideo
+import com.example.novastream.youtube.suggestionsFor
 
 private object Routes {
     const val HOME = "home"
@@ -65,6 +82,9 @@ private object Routes {
     const val SITES = "sites"
     const val GAME = "game"
     const val PRIVACY = "privacy"
+    const val BROWSER = "browser"
+    const val WATCH = "watch"
+    const val SETTINGS = "settings"
 }
 
 /** Les quatre onglets de la barre du bas. Les autres écrans s'ouvrent par-dessus, sans barre. */
@@ -92,16 +112,30 @@ private fun toastCannotOpen(context: Context) {
 fun NovaRoot(container: AppContainer, onQuit: () -> Unit) {
     val context = LocalContext.current
     var accepted by remember { mutableStateOf(container.preferences.hasAcceptedCurrentPolicy()) }
+    // Lien ouvert depuis l'écran d'acceptation (conditions de YouTube, règles de Google) : affiché dans le navigateur intégré.
+    var consentLink by remember { mutableStateOf<String?>(null) }
 
     if (!accepted) {
-        ConsentScreen(
-            onAccept = {
-                container.preferences.acceptCurrentPolicy()
-                accepted = true
-            },
-            onDecline = onQuit,
-            onOpenLink = { url -> if (!ExternalLinks.openWeb(context, url)) toastCannotOpen(context) }
-        )
+        val link = consentLink
+        if (link == null) {
+            ConsentScreen(
+                onAccept = {
+                    container.preferences.acceptCurrentPolicy()
+                    accepted = true
+                },
+                onDecline = onQuit,
+                onOpenLink = { url -> consentLink = url }
+            )
+        } else {
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                BrowserScreen(
+                    startUrl = link,
+                    onClose = { consentLink = null },
+                    onOpenExternal = { url -> if (!ExternalLinks.openPhoneLink(context, url)) toastCannotOpen(context) },
+                    modifier = Modifier.safeDrawingPadding()
+                )
+            }
+        }
     } else {
         NovaNav(container)
     }
@@ -116,28 +150,61 @@ private fun NovaNav(container: AppContainer) {
     val feedViewModel: FeedViewModel = viewModel(factory = factory)
     val libraryViewModel: LibraryViewModel = viewModel(factory = factory)
     val playerViewModel: PlayerViewModel = viewModel(factory = factory)
+    val browserViewModel: BrowserViewModel = viewModel(factory = factory)
+    val watchViewModel: WatchViewModel = viewModel(factory = factory)
 
     val saved by libraryViewModel.saved.collectAsStateWithLifecycle()
     val savedIds by libraryViewModel.savedIds.collectAsStateWithLifecycle()
     val local by libraryViewModel.local.collectAsStateWithLifecycle()
+    val themeMode by container.preferences.themeMode.collectAsStateWithLifecycle()
+
+    // Plein écran demandé par le lecteur YouTube ou par une page Web (vidéo en plein écran).
+    val fullscreen = remember { FullscreenController() }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = Tab.entries.any { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
 
-    val openWeb: (String) -> Unit = { url ->
-        if (!ExternalLinks.openWeb(context, url)) toastCannotOpen(context)
+    // Barres système masquées en plein écran, et sur l'écran de lecture quand le téléphone est tenu en paysage.
+    ImmersiveEffect(fullscreen.active || (destination?.route == Routes.WATCH && landscape))
+
+    val openTab: (Tab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            // Un seul exemplaire de chaque onglet, avec son état (défilement, recherche) conservé.
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // Toute adresse Web s'ouvre dans le navigateur intégré, jamais dans une autre application.
+    val openBrowser: (String) -> Unit = { url ->
+        browserViewModel.open(url)
+        navController.navigate(Routes.BROWSER) { launchSingleTop = true }
     }
     val openSite: (String, String) -> Unit = { title, url ->
         container.recentSites.add(title, url)
-        openWeb(url)
+        openBrowser(url)
     }
-    val openVideo: (String) -> Unit = { videoId ->
+    // Toute vidéo YouTube se lit dans le lecteur intégré, avec « À suivre » tiré de la liste d'où elle vient.
+    val openVideo: (YouTubeVideo, List<YouTubeVideo>) -> Unit = { video, pool ->
+        watchViewModel.open(video, pool)
+        navController.navigate(Routes.WATCH) { launchSingleTop = true }
+    }
+    val openPhoneLink: (String) -> Unit = { url ->
+        if (!ExternalLinks.openPhoneLink(context, url)) toastCannotOpen(context)
+    }
+    val openOnYouTube: (String) -> Unit = { videoId ->
         if (!ExternalLinks.openYouTubeVideo(context, videoId)) toastCannotOpen(context)
     }
-    val openShorts: () -> Unit = {
-        if (!ExternalLinks.openYouTubeShorts(context)) toastCannotOpen(context)
+    val shareVideo: (YouTubeVideo) -> Unit = { video ->
+        val title = video.title.ifBlank { context.getString(R.string.video_untitled) }
+        ExternalLinks.shareText(
+            context,
+            "$title\n${ExternalLinks.youTubeWatchUrl(video.id)}",
+            context.getString(R.string.watch_share)
+        )
     }
     val shareApp: () -> Unit = {
         ExternalLinks.shareText(
@@ -147,102 +214,137 @@ private fun NovaNav(container: AppContainer) {
         )
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    Tab.entries.forEach { tab ->
-                        val selected = destination?.hierarchy?.any { it.route == tab.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    // Un seul exemplaire de chaque onglet, avec son état (défilement, recherche) conservé.
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
-                            },
-                            label = { Text(stringResource(tab.label)) }
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (showBottomBar) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        Tab.entries.forEach { tab ->
+                            val selected = destination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { openTab(tab) },
+                                icon = {
+                                    Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
+                                },
+                                label = { Text(stringResource(tab.label)) }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Routes.HOME,
+                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
+            ) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        viewModel = feedViewModel,
+                        savedIds = savedIds,
+                        onToggleSaved = libraryViewModel::toggleSaved,
+                        onOpenVideo = openVideo,
+                        onOpenSite = openSite,
+                        onOpenSites = { navController.navigate(Routes.SITES) { launchSingleTop = true } },
+                        onOpenShorts = { openTab(Tab.SHORTS) }
+                    )
+                }
+                composable(Routes.SHORTS) {
+                    ShortsScreen(fullscreen = fullscreen, onOpenExternal = openPhoneLink)
+                }
+                composable(Routes.LIBRARY) {
+                    LibraryScreen(
+                        viewModel = libraryViewModel,
+                        onOpenVideo = openVideo,
+                        onPlayLocal = { video ->
+                            playerViewModel.open(PlayerSource.Local(video.uri, video.title))
+                            navController.navigate(Routes.PLAYER) { launchSingleTop = true }
+                        },
+                        onPlayDirectLink = { url ->
+                            playerViewModel.open(PlayerSource.Remote(url))
+                            navController.navigate(Routes.PLAYER) { launchSingleTop = true }
+                        }
+                    )
+                }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        savedCount = saved.size,
+                        localCount = local.size,
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                        onOpenGame = { navController.navigate(Routes.GAME) { launchSingleTop = true } },
+                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
+                        onShare = shareApp,
+                        onOpenLink = openBrowser,
+                        onClearCaches = container::clearCaches
+                    )
+                }
+                composable(Routes.PLAYER) {
+                    PlayerScreen(
+                        source = playerViewModel.source,
+                        localDao = container.database.localVideoDao(),
+                        appScope = container.applicationScope,
+                        onBack = { navController.popBackStack() },
+                        onRemoveLocal = libraryViewModel::deleteLocal
+                    )
+                }
+                composable(Routes.SITES) {
+                    SitesScreen(
+                        recentSites = container.recentSites,
+                        onBack = { navController.popBackStack() },
+                        onOpenSite = openSite
+                    )
+                }
+                composable(Routes.GAME) {
+                    GameScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.PRIVACY) {
+                    PrivacyPolicyScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenLink = openBrowser
+                    )
+                }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        themeMode = themeMode,
+                        onThemeModeChange = container.preferences::setThemeMode,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.BROWSER) {
+                    BrowserScreen(
+                        startUrl = browserViewModel.startUrl,
+                        onClose = { navController.popBackStack() },
+                        onOpenExternal = openPhoneLink,
+                        fullscreen = fullscreen
+                    )
+                }
+                composable(Routes.WATCH) {
+                    val video = watchViewModel.video
+                    if (video == null) {
+                        // Rien à lire (l'app a été relancée par le système) : retour à l'écran précédent.
+                        LaunchedEffect(Unit) { navController.popBackStack() }
+                    } else {
+                        val pool = watchViewModel.pool
+                        val suggestions = remember(video.id, pool) { suggestionsFor(video, pool) }
+                        WatchScreen(
+                            video = video,
+                            suggestions = suggestions,
+                            savedIds = savedIds,
+                            fullscreen = fullscreen,
+                            onToggleSaved = libraryViewModel::toggleSaved,
+                            onOpenSuggestion = watchViewModel::openSuggestion,
+                            onOpenOnYouTube = openOnYouTube,
+                            onShare = shareVideo,
+                            onBack = { navController.popBackStack() }
                         )
                     }
                 }
             }
         }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
-        ) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    viewModel = feedViewModel,
-                    savedIds = savedIds,
-                    onToggleSaved = libraryViewModel::toggleSaved,
-                    onOpenVideo = openVideo,
-                    onOpenSite = openSite,
-                    onOpenSites = { navController.navigate(Routes.SITES) { launchSingleTop = true } },
-                    onOpenShorts = openShorts
-                )
-            }
-            composable(Routes.SHORTS) {
-                ShortsScreen(onOpenShorts = openShorts)
-            }
-            composable(Routes.LIBRARY) {
-                LibraryScreen(
-                    viewModel = libraryViewModel,
-                    onOpenVideo = openVideo,
-                    onPlayLocal = { video ->
-                        playerViewModel.open(PlayerSource.Local(video.uri, video.title))
-                        navController.navigate(Routes.PLAYER) { launchSingleTop = true }
-                    },
-                    onPlayDirectLink = { url ->
-                        playerViewModel.open(PlayerSource.Remote(url))
-                        navController.navigate(Routes.PLAYER) { launchSingleTop = true }
-                    }
-                )
-            }
-            composable(Routes.PROFILE) {
-                ProfileScreen(
-                    savedCount = saved.size,
-                    localCount = local.size,
-                    onOpenGame = { navController.navigate(Routes.GAME) { launchSingleTop = true } },
-                    onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
-                    onShare = shareApp,
-                    onOpenLink = openWeb,
-                    onClearCaches = container::clearCaches
-                )
-            }
-            composable(Routes.PLAYER) {
-                PlayerScreen(
-                    source = playerViewModel.source,
-                    localDao = container.database.localVideoDao(),
-                    appScope = container.applicationScope,
-                    onBack = { navController.popBackStack() },
-                    onRemoveLocal = libraryViewModel::deleteLocal
-                )
-            }
-            composable(Routes.SITES) {
-                SitesScreen(
-                    recentSites = container.recentSites,
-                    onBack = { navController.popBackStack() },
-                    onOpenSite = openSite
-                )
-            }
-            composable(Routes.GAME) {
-                GameScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.PRIVACY) {
-                PrivacyPolicyScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenLink = openWeb
-                )
-            }
-        }
+        // Au-dessus de tout : vidéo YouTube ou page Web en plein écran.
+        FullscreenOverlay(fullscreen)
     }
 }
