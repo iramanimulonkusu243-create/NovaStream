@@ -97,4 +97,73 @@ class FormatTest {
         assertFalse(isValidVideoId("dQw4w9WgXcQa"))
         assertFalse(isValidVideoId(""))
     }
+
+    @Test
+    fun compteurSansDecimaleNulle() {
+        assertEquals("999", formatCount(999, Locale.FRANCE))
+        assertEquals("1 k", formatCount(1_000, Locale.FRANCE))
+        assertEquals("149 k", formatCount(149_000, Locale.FRANCE))
+        assertEquals("1,2 k", formatCount(1_234, Locale.FRANCE))
+        assertEquals("2,5 M", formatCount(2_500_000, Locale.FRANCE))
+        assertEquals("3 M", formatCount(3_000_000, Locale.FRANCE))
+        assertEquals("1,5 Md", formatCount(1_500_000_000, Locale.FRANCE))
+        assertEquals("1.2 k", formatCount(1_234, Locale.US))
+        assertEquals("0", formatCount(0, Locale.FRANCE))
+    }
+
+    @Test
+    fun dateIsoEnMillisecondes() {
+        assertEquals(0L, parseIsoInstantMillis("1970-01-01T00:00:00Z"))
+        assertEquals(1_767_323_045_000L, parseIsoInstantMillis("2026-01-02T03:04:05Z"))
+        assertEquals(1_709_251_199_000L, parseIsoInstantMillis("2024-02-29T23:59:59Z")) // année bissextile
+    }
+
+    @Test
+    fun dateIsoAvecFractionEtDecalage() {
+        assertEquals(1_767_323_045_000L, parseIsoInstantMillis("2026-01-02T03:04:05.678Z"))
+        assertEquals(1_767_319_445_000L, parseIsoInstantMillis("2026-01-02T03:04:05+01:00"))
+        assertEquals(1_767_342_845_000L, parseIsoInstantMillis("2026-01-02T03:04:05-05:30"))
+    }
+
+    @Test
+    fun dateIsoIllisibleDonneNull() {
+        listOf("", "   ", "pas une date", "2026-01-02", "2026-01-02 03:04:05", "2026-02-30T00:00:00Z", "2026-13-01T00:00:00Z", "2026-01-02T25:00:00Z")
+            .forEach { assertNull("devrait être illisible : $it", parseIsoInstantMillis(it)) }
+    }
+
+    private val now = parseIsoInstantMillis("2026-12-13T12:00:00Z")!!
+
+    @Test
+    fun ageALInstant() {
+        assertEquals(VideoAge(AgeUnit.NOW, 0), videoAge("2026-12-13T11:59:30Z", now))
+        assertEquals(VideoAge(AgeUnit.NOW, 0), videoAge("2026-12-13T12:00:00Z", now))
+    }
+
+    @Test
+    fun ageEnMinutesHeuresEtJours() {
+        assertEquals(VideoAge(AgeUnit.MINUTES, 1), videoAge("2026-12-13T11:59:00Z", now))
+        assertEquals(VideoAge(AgeUnit.MINUTES, 59), videoAge("2026-12-13T11:01:00Z", now))
+        assertEquals(VideoAge(AgeUnit.HOURS, 1), videoAge("2026-12-13T11:00:00Z", now))
+        assertEquals(VideoAge(AgeUnit.HOURS, 23), videoAge("2026-12-12T13:00:00Z", now))
+        assertEquals(VideoAge(AgeUnit.DAYS, 1), videoAge("2026-12-12T12:00:00Z", now))
+        assertEquals(VideoAge(AgeUnit.DAYS, 6), videoAge("2026-12-07T12:00:00Z", now))
+    }
+
+    @Test
+    fun ageEnSemainesMoisEtAns() {
+        assertEquals(VideoAge(AgeUnit.WEEKS, 1), videoAge("2026-12-06T12:00:00Z", now)) // 7 jours
+        assertEquals(VideoAge(AgeUnit.WEEKS, 4), videoAge("2026-11-15T12:00:00Z", now)) // 28 jours
+        assertEquals(VideoAge(AgeUnit.MONTHS, 1), videoAge("2026-11-13T12:00:00Z", now)) // 30 jours
+        assertEquals(VideoAge(AgeUnit.MONTHS, 12), videoAge("2025-12-14T12:00:00Z", now)) // 364 jours
+        assertEquals(VideoAge(AgeUnit.YEARS, 1), videoAge("2025-12-13T12:00:00Z", now)) // 365 jours
+        assertEquals(VideoAge(AgeUnit.YEARS, 3), videoAge("2023-12-13T12:00:00Z", now))
+    }
+
+    @Test
+    fun ageIllisibleOuDansLeFutur() {
+        assertNull(videoAge("", now))
+        assertNull(videoAge("hier", now))
+        // Horloge du téléphone en retard : on affiche « à l'instant » plutôt qu'un âge négatif.
+        assertEquals(VideoAge(AgeUnit.NOW, 0), videoAge("2026-12-14T12:00:00Z", now))
+    }
 }

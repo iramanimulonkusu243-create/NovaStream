@@ -38,3 +38,37 @@ fun isHttpsUrl(raw: String): Boolean {
     val uri = runCatching { URI(value) }.getOrNull() ?: return false
     return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
 }
+
+/** Ce que le navigateur intégré fait d'une adresse vers laquelle une page veut aller. */
+sealed interface NavigationDecision {
+    /** Adresse https ou page vierge : la charger dans le navigateur intégré. */
+    data object Load : NavigationDecision
+
+    /** Adresse http : la charger en https (le trafic non chiffré est interdit dans l'application). */
+    data class Upgrade(val httpsUrl: String) : NavigationDecision
+
+    /** Lien mailto:, tel: ou sms: : à confier à l'application du téléphone prévue pour cela. */
+    data class External(val url: String) : NavigationDecision
+
+    /** Tout le reste (intent:, market:, javascript:, file:, content:, schémas d'applications…) : ignoré. */
+    data object Block : NavigationDecision
+}
+
+private val EXTERNAL_SCHEMES = setOf("mailto", "tel", "sms")
+
+fun decideNavigation(rawUrl: String): NavigationDecision {
+    val url = rawUrl.trim()
+    if (url.equals("about:blank", ignoreCase = true)) return NavigationDecision.Load
+    val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
+    return when {
+        url.startsWith("https://", ignoreCase = true) -> NavigationDecision.Load
+        url.startsWith("http://", ignoreCase = true) -> NavigationDecision.Upgrade("https://" + url.substring("http://".length))
+        scheme in EXTERNAL_SCHEMES -> NavigationDecision.External(scheme + url.substring(scheme.length)) // schéma en minuscules, comme l'attend Android
+        else -> NavigationDecision.Block
+    }
+}
+
+private val HTTP_SCHEME = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+/** Adresse telle qu'elle s'affiche dans la barre du navigateur : sans « https:// » ni « / » final. */
+fun displayUrl(url: String): String = url.trim().replace(HTTP_SCHEME, "").removeSuffix("/")

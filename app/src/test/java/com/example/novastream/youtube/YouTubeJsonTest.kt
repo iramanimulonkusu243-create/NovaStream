@@ -109,10 +109,60 @@ class YouTubeJsonTest {
             thumbnailUrl = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
             viewCount = 5_000_000_000L,
             durationSeconds = 3_600L,
-            publishedAt = "2024-01-02T03:04:05Z"
+            publishedAt = "2024-01-02T03:04:05Z",
+            channelThumbnailUrl = "https://yt3.ggpht.com/abc=s240-c-k",
+            likeCount = 149_000L
         )
         val copy = parseVideo(JSONObject(original.toJson().toString()))
         assertEquals(original, copy)
+    }
+
+    @Test
+    fun ecritureEtRelectureSansPhotoNiJaimeDonnentLaMemeVideo() {
+        val original = youTubePlaceholder("dQw4w9WgXcQ")
+        val json = original.toJson()
+        assertTrue("« J'aime » inconnu : aucune clé écrite", !json.has("likeCount"))
+        assertEquals(original, parseVideo(JSONObject(json.toString())))
+    }
+
+    @Test
+    fun photoDeChaineEtJaimeSontLus() {
+        val video = parseVideo(
+            JSONObject(item("dQw4w9WgXcQ", ""","channelThumbnailUrl":"https://yt3.ggpht.com/a=s240","likeCount":"149000""""))
+        )
+        assertEquals("https://yt3.ggpht.com/a=s240", video!!.channelThumbnailUrl)
+        assertEquals(149_000L, video.likeCount)
+    }
+
+    @Test
+    fun photoDeChaineNonHttpsEstIgnoree() {
+        val http = parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","channelThumbnailUrl":"http://yt3.ggpht.com/a"""")))
+        assertEquals("", http!!.channelThumbnailUrl)
+        val script = parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","channelThumbnailUrl":"javascript:alert(1)"""")))
+        assertEquals("", script!!.channelThumbnailUrl)
+    }
+
+    @Test
+    fun jaimeAbsentVideOuInvalideEstInconnu() {
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ")))!!.likeCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":""""")))!!.likeCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":null""")))!!.likeCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":"beaucoup"""")))!!.likeCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":-5""")))!!.likeCount)
+    }
+
+    @Test
+    fun jaimeZeroEstUnVraiZero() {
+        assertEquals(0L, parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":"0"""")))!!.likeCount)
+        assertEquals(12L, parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","likeCount":12""")))!!.likeCount)
+    }
+
+    @Test
+    fun ancienCacheSansLesNouveauxChampsResteLisible() {
+        // Entrée enregistrée par une version précédente : ni photo de chaîne ni « J'aime ».
+        val video = parseVideo(JSONObject(item("dQw4w9WgXcQ")))
+        assertEquals("", video!!.channelThumbnailUrl)
+        assertNull(video.likeCount)
     }
 
     @Test

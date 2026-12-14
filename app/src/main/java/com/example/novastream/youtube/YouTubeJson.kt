@@ -11,20 +11,24 @@ private fun JSONObject.text(name: String): String = if (isNull(name)) "" else op
 
 private fun JSONObject.number(name: String): Long = text(name).toLongOrNull() ?: 0L
 
+/** Adresse d'image : seules les adresses https:// sont gardées, le reste donne un texte vide. */
+private fun JSONObject.httpsUrl(name: String): String = text(name).takeIf { it.startsWith("https://") } ?: ""
+
 /** Retourne null si l'identifiant n'est pas un identifiant YouTube valide. */
 fun parseVideo(item: JSONObject): YouTubeVideo? {
     val id = item.text("id")
     if (!isValidVideoId(id)) return null
-    val thumbnail = item.text("thumbnailUrl")
     return YouTubeVideo(
         id = id,
         title = item.text("title"),
         channelTitle = item.text("channelTitle"),
         channelId = item.text("channelId"),
-        thumbnailUrl = if (thumbnail.startsWith("https://")) thumbnail else "",
+        thumbnailUrl = item.httpsUrl("thumbnailUrl"),
         viewCount = item.number("viewCount"),
         durationSeconds = item.number("durationSeconds"),
-        publishedAt = item.text("publishedAt")
+        publishedAt = item.text("publishedAt"),
+        channelThumbnailUrl = item.httpsUrl("channelThumbnailUrl"),
+        likeCount = item.text("likeCount").toLongOrNull()?.takeIf { it >= 0 }
     )
 }
 
@@ -33,8 +37,10 @@ fun YouTubeVideo.toJson(): JSONObject = JSONObject()
     .put("title", title)
     .put("channelTitle", channelTitle)
     .put("channelId", channelId)
+    .put("channelThumbnailUrl", channelThumbnailUrl)
     .put("thumbnailUrl", thumbnailUrl)
     .put("viewCount", viewCount)
+    .apply { likeCount?.let { put("likeCount", it) } }
     .put("durationSeconds", durationSeconds)
     .put("publishedAt", publishedAt)
 

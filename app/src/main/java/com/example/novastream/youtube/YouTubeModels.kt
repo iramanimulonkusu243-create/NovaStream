@@ -8,7 +8,23 @@ data class YouTubeVideo(
     val thumbnailUrl: String,
     val viewCount: Long,
     val durationSeconds: Long,
-    val publishedAt: String
+    val publishedAt: String,
+    /** Photo (https) de la chaîne ; vide si elle est inconnue : l'interface affiche alors l'initiale de la chaîne. */
+    val channelThumbnailUrl: String = "",
+    /** Nombre de « J'aime » ; null quand la chaîne le masque ou qu'il est inconnu. */
+    val likeCount: Long? = null
+)
+
+/** Vidéo dont on ne connaît que l'identifiant (enregistrée mais pas encore chargée) : le lecteur n'a besoin de rien d'autre. */
+fun youTubePlaceholder(videoId: String): YouTubeVideo = YouTubeVideo(
+    id = videoId,
+    title = "",
+    channelTitle = "",
+    channelId = "",
+    thumbnailUrl = "",
+    viewCount = 0L,
+    durationSeconds = 0L,
+    publishedAt = ""
 )
 
 /** Raisons d'échec d'un chargement. Le texte affiché est choisi par l'interface (ressources). */
