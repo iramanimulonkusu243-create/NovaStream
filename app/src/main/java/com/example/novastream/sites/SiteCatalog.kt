@@ -25,6 +25,7 @@ data class PopularSite(
 
 val popularSites = listOf(
     PopularSite("YouTube", "https://www.youtube.com/", SiteCategory.VIDEO),
+    PopularSite("YouTube Music", "https://music.youtube.com/", SiteCategory.VIDEO),
     PopularSite("Netflix", "https://www.netflix.com/", SiteCategory.VIDEO),
     PopularSite("Dailymotion", "https://www.dailymotion.com/", SiteCategory.VIDEO),
     PopularSite("Twitch", "https://www.twitch.tv/", SiteCategory.VIDEO),

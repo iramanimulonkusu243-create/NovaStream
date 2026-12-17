@@ -78,6 +78,9 @@ fun PlayerScreen(
         is PlayerSource.Local -> key(source) {
             ActivePlayer(source, localDao, appScope, onBack, onRemoveLocal, modifier)
         }
+        is PlayerSource.Downloaded -> key(source) {
+            ActivePlayer(source, localDao, appScope, onBack, onRemoveLocal, modifier)
+        }
         is PlayerSource.Remote -> if (isHttpsUrl(source.url)) {
             key(source) { ActivePlayer(source, localDao, appScope, onBack, onRemoveLocal, modifier) }
         } else {
@@ -107,6 +110,7 @@ private fun ActivePlayer(
     val localUri = (source as? PlayerSource.Local)?.uri
     val title = when (source) {
         is PlayerSource.Local -> source.title
+        is PlayerSource.Downloaded -> source.title
         is PlayerSource.Remote -> Uri.parse(source.url).host ?: source.url
     }
 
@@ -142,6 +146,7 @@ private fun ActivePlayer(
                 val entry = localDao.find(source.uri)
                 Uri.parse(source.uri) to (entry?.let { startPositionFor(it.lastPositionMs, it.durationMs) } ?: 0L)
             }
+            is PlayerSource.Downloaded -> Uri.parse(source.uri) to 0L
             is PlayerSource.Remote -> Uri.parse(source.url) to 0L
         }
         player.setMediaItem(MediaItem.fromUri(mediaUri), startMs)
@@ -200,7 +205,11 @@ private fun ActivePlayer(
     if (failed) {
         PlayerFailure(
             title = title,
-            message = if (localUri != null) R.string.player_error_local else R.string.player_error_remote,
+            message = if (localUri != null || source is PlayerSource.Downloaded) {
+                R.string.player_error_local
+            } else {
+                R.string.player_error_remote
+            },
             onBack = onBack,
             modifier = modifier,
             onRemove = localUri?.let { uri ->

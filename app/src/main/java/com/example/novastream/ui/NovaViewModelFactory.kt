@@ -7,6 +7,7 @@ import com.example.novastream.ui.browser.BrowserViewModel
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.ui.player.PlayerViewModel
+import com.example.novastream.ui.playlist.PlaylistViewModel
 import com.example.novastream.ui.watch.WatchViewModel
 
 /** Construit les ViewModel de l'app à partir des objets partagés de AppContainer (pas de bibliothèque d'injection). */
@@ -15,7 +16,16 @@ class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvi
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
         modelClass.isAssignableFrom(FeedViewModel::class.java) ->
-            FeedViewModel(container.youTubeRepository, container.feedCache) as T
+            FeedViewModel(
+                repository = container.youTubeRepository,
+                cache = container.feedCache,
+                forYou = container.forYouLoader,
+                interests = container.interests,
+                history = container.searchHistory
+            ) as T
+
+        modelClass.isAssignableFrom(PlaylistViewModel::class.java) ->
+            PlaylistViewModel(container.youTubeRepository) as T
 
         modelClass.isAssignableFrom(LibraryViewModel::class.java) ->
             LibraryViewModel(

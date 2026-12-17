@@ -44,6 +44,9 @@ private val DarkColors = darkColorScheme(
 /** Couleur des étoiles « favori ». */
 val FavoriteColor = Color(0xFFE0A52B)
 
+/** Rouge des badges « EN DIRECT » (identique sur fond clair et sombre : le texte est toujours blanc dessus). */
+val LiveColor = Color(0xFFE62117)
+
 /** [darkTheme] vient du réglage de l'utilisateur ([com.example.novastream.data.ThemeMode.isDark]), jamais du téléphone seul. */
 @Composable
 fun NovaTheme(

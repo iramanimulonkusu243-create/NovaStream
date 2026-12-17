@@ -42,15 +42,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.novastream.R
 import com.example.novastream.data.RecentSitesStore
 import com.example.novastream.sites.SiteCategory
 import com.example.novastream.sites.displayHost
-import com.example.novastream.sites.faviconUrl
 import com.example.novastream.sites.popularSites
 import com.example.novastream.ui.common.ScreenHeader
 import com.example.novastream.ui.common.SectionTitle
+import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.theme.FavoriteColor
 
 private const val PREFS_NAME = "novastream_sites"
@@ -201,9 +200,9 @@ private fun SiteRow(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen)
     ) {
         Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = faviconUrl(url),
-                contentDescription = null,
+            // Icône déjà téléchargée sur le téléphone (visible sans connexion), sinon demandée en ligne.
+            SiteIcon(
+                siteUrl = url,
                 modifier = Modifier.size(44.dp).clip(CircleShape)
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

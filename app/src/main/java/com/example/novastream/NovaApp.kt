@@ -4,12 +4,23 @@ import android.app.Application
 import android.content.Context
 import android.net.http.HttpResponseCache
 import coil.Coil
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.example.novastream.data.AppPreferences
 import com.example.novastream.data.CacheHygiene
+import com.example.novastream.data.InterestStore
 import com.example.novastream.data.NovaDatabase
 import com.example.novastream.data.RecentSitesStore
+import com.example.novastream.data.SavedMediaStore
+import com.example.novastream.data.SearchHistoryStore
+import com.example.novastream.download.DownloadsRepository
+import com.example.novastream.sites.SiteIconStore
 import com.example.novastream.util.BrowsingData
+import com.example.novastream.whatsapp.StatusFolderStore
 import com.example.novastream.youtube.FeedCache
+import com.example.novastream.youtube.ForYouLoader
 import com.example.novastream.youtube.YouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +29,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 
-class NovaApp : Application() {
+class NovaApp : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
 
@@ -32,6 +43,28 @@ class NovaApp : Application() {
             // Sans cache HTTP l'app fonctionne normalement, avec un peu plus de données consommées.
         }
         container = AppContainer(this)
+    }
+
+    /**
+     * Chargeur d'images (miniatures, photos de chaînes). Les images déjà affichées sont gardées dans le stockage de
+     * l'application (150 Mo au plus), pas dans le cache : elles restent visibles sans connexion et ne sont pas
+     * retéléchargées. Coil ne tient pas compte des en-têtes de cache du serveur (sinon il reviendrait vérifier chaque
+     * image en ligne). [CacheHygiene] vide ce dossier tous les 25 jours : les règles de l'API YouTube interdisent de
+     * garder ses données plus de 30 jours.
+     */
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).build() }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(File(filesDir, CacheHygiene.IMAGE_CACHE_DIRECTORY))
+                .maxSizeBytes(IMAGE_CACHE_BYTES)
+                .build()
+        }
+        .respectCacheHeaders(false)
+        .build()
+
+    private companion object {
+        const val IMAGE_CACHE_BYTES = 150L * 1024 * 1024
     }
 }
 
@@ -48,13 +81,27 @@ class AppContainer(context: Context) {
     val feedCache = FeedCache(appContext)
     val recentSites = RecentSitesStore(appContext)
 
+    /** Recherches récentes et centres d'intérêt : gardés sur le téléphone, jamais envoyés au serveur. */
+    val searchHistory = SearchHistoryStore(appContext)
+    val interests = InterestStore(appContext, enabled = { preferences.personalization.value })
+    val forYouLoader = ForYouLoader(youTubeRepository, feedCache, interests, searchHistory)
+
+    /** Icônes des sites, téléchargées une fois pour s'afficher hors connexion. */
+    val siteIcons: SiteIconStore by lazy { SiteIconStore(appContext) }
+
+    /** Écran Téléchargements : fichiers du gestionnaire de téléchargements d'Android et statuts WhatsApp enregistrés. */
+    val downloads: DownloadsRepository by lazy { DownloadsRepository(appContext) }
+    val savedMedia: SavedMediaStore by lazy { SavedMediaStore(appContext) }
+    val statusFolders: StatusFolderStore by lazy { StatusFolderStore(appContext) }
+
     init {
         applicationScope.launch(Dispatchers.IO) { feedCache.prune() }
     }
 
     /**
      * Efface les données temporaires (listes de vidéos, miniatures, sites récents, cookies et cache du navigateur
-     * intégré). Les dossiers ne sont pas touchés. À appeler sur le fil principal.
+     * intégré). Les dossiers, l'historique de recherche et les icônes des sites ne sont pas touchés.
+     * À appeler sur le fil principal.
      */
     fun clearCaches() {
         feedCache.clear()
@@ -65,5 +112,11 @@ class AppContainer(context: Context) {
             imageLoader.memoryCache?.clear()
             imageLoader.diskCache?.clear()
         }
+    }
+
+    /** Oublie ce que NovaStream a appris sur les goûts de l'utilisateur, et ses recherches récentes. */
+    fun clearPersonalData() {
+        interests.clear()
+        searchHistory.clear()
     }
 }

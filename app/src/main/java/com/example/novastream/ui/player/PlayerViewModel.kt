@@ -5,13 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
-/** Ce que le lecteur doit jouer. Les vidéos YouTube ne passent jamais par ici : elles s'ouvrent dans l'application YouTube. */
+/** Ce que le lecteur doit jouer. Les vidéos YouTube ne passent jamais par ici : elles se lisent avec le lecteur officiel de YouTube (écran Lecture). */
 sealed interface PlayerSource {
     /** Vidéo choisie sur le téléphone ; sa position de lecture est enregistrée. */
     data class Local(val uri: String, val title: String) : PlayerSource
 
     /** Lien direct https vers un fichier vidéo. */
     data class Remote(val url: String) : PlayerSource
+
+    /** Fichier téléchargé ou enregistré par NovaStream (écran Téléchargements) : lu tel quel, sans position mémorisée. */
+    data class Downloaded(val uri: String, val title: String) : PlayerSource
 }
 
 /**

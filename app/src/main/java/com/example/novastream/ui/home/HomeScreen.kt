@@ -1,5 +1,6 @@
 package com.example.novastream.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,18 +14,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -32,8 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -41,60 +45,92 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.novastream.R
 import com.example.novastream.ui.common.EmptyState
+import com.example.novastream.ui.common.FitText
+import com.example.novastream.ui.common.PlaylistCard
 import com.example.novastream.ui.common.SectionTitle
+import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.common.VideoCard
-import com.example.novastream.util.isWebAddressInput
-import com.example.novastream.util.resolveWebAddress
+import com.example.novastream.ui.theme.LiveColor
+import com.example.novastream.youtube.SearchScope
+import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.YouTubeVideo
+import kotlinx.coroutines.delay
 
-private data class QuickLink(val name: String, val iconUrl: String, val url: String)
+/** Raccourci de l'accueil. Les icônes viennent de SiteIconStore (téléchargées une fois, visibles hors connexion). */
+private data class QuickLink(val name: String, val url: String)
 
-// Logos récupérés directement sur les sites officiels.
 private val quickLinks = listOf(
-    QuickLink("Google", "https://www.google.com/favicon.ico", "https://www.google.com/"),
-    QuickLink("YouTube", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/"),
-    QuickLink("Facebook", "https://www.facebook.com/favicon.ico", "https://www.facebook.com/"),
-    QuickLink("Snapchat", "https://www.snapchat.com/favicon.ico", "https://www.snapchat.com/"),
-    QuickLink("1XBET", "https://1xbet.com/favicon.ico", "https://1xbet.com/"),
-    QuickLink("WeScore", "https://wescore.com/favicon.ico", "https://wescore.com/")
+    QuickLink("Google", "https://www.google.com/"),
+    QuickLink("YouTube", "https://www.youtube.com/"),
+    QuickLink("Facebook", "https://www.facebook.com/"),
+    QuickLink("Snapchat", "https://www.snapchat.com/"),
+    QuickLink("YouTube Music", "https://music.youtube.com/")
 )
+
+/** Toutes les adresses dont l'icône est à télécharger dès la première ouverture (raccourcis de l'accueil). */
+val quickLinkUrls: List<String> = quickLinks.map { it.url }
+
+/** Vert « messagerie » du raccourci WhatsApp (icône générique : ce n'est pas le logo de WhatsApp). */
+private val MessagingGreen = Color(0xFF25D366)
+
+/** Vérifie une fois par minute (tant que l'accueil est affiché) si la liste a plus d'une heure. */
+private const val STALE_CHECK_INTERVAL_MS = 60_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: FeedViewModel,
     savedIds: Set<String>,
+    downloadBadge: Int,
     onToggleSaved: (YouTubeVideo) -> Unit,
     onOpenVideo: (video: YouTubeVideo, pool: List<YouTubeVideo>) -> Unit,
+    onOpenPlaylist: (YouTubePlaylist) -> Unit,
     onOpenSite: (title: String, url: String) -> Unit,
     onOpenSites: () -> Unit,
     onOpenShorts: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenWhatsApp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    var searchText by rememberSaveable { mutableStateOf("") }
+    val videos = remember(state.items) { state.items.filterIsInstance<YouTubeVideo>() }
 
-    // Charge la page suivante quand on approche de la fin de la liste (flux populaire seulement).
+    // Le retour (bouton ou geste) quitte d'abord les résultats de recherche avant de quitter l'accueil.
+    BackHandler(enabled = state.searching) { viewModel.clearQuery() }
+
+    // Les vidéos se renouvellent toutes les heures : au retour dans l'app, puis une fois par minute tant que
+    // l'accueil est affiché. Pas de renouvellement pendant que l'utilisateur lit plus bas dans la liste.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.refreshIfStale()
+            while (true) {
+                delay(STALE_CHECK_INTERVAL_MS)
+                if (listState.firstVisibleItemIndex <= 1) viewModel.refreshIfStale()
+            }
+        }
+    }
+
+    // Charge la page suivante quand on approche de la fin de la liste (fil de l'accueil seulement).
     val nearEnd by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -102,261 +138,335 @@ fun HomeScreen(
             info.totalItemsCount > 1 && lastVisible >= info.totalItemsCount - 3
         }
     }
-    LaunchedEffect(nearEnd, state.videos.size, state.nextPageToken, state.autoLoadMore) {
+    LaunchedEffect(nearEnd, state.items.size, state.nextPageToken, state.autoLoadMore) {
         if (nearEnd && state.autoLoadMore) viewModel.loadMore()
-    }
-
-    val submitSearch: () -> Unit = {
-        val value = searchText.trim()
-        if (value.isNotEmpty()) {
-            if (isWebAddressInput(value)) {
-                onOpenSite(value, resolveWebAddress(value))
-            } else {
-                viewModel.submitQuery(value)
-            }
-        }
     }
 
     val error = state.error
 
-    PullToRefreshBox(
-        isRefreshing = state.refreshing,
-        onRefresh = { viewModel.refresh() },
-        modifier = modifier.fillMaxSize()
-    ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
+    Column(modifier.fillMaxSize()) {
+        HomeTopBar(
+            query = state.query,
+            downloadBadge = downloadBadge,
+            onOpenSearch = onOpenSearch,
+            onClearQuery = viewModel::clearQuery,
+            onOpenDownloads = onOpenDownloads
+        )
+        if (state.searching) {
+            SearchFilters(state = state, viewModel = viewModel)
+        } else {
+            CategoryChips(
+                selected = state.category,
+                onSelect = viewModel::selectCategory,
+                onOpenShorts = onOpenShorts
+            )
+        }
+
+        PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
-            item(key = "header") {
-                HomeHeader(
-                    searchText = searchText,
-                    onSearchTextChange = { searchText = it },
-                    onSubmit = submitSearch,
-                    selectedCategory = state.category,
-                    onSelectCategory = viewModel::selectCategory,
-                    activeQuery = state.query,
-                    onClearQuery = {
-                        searchText = ""
-                        viewModel.clearQuery()
-                    },
-                    onOpenSite = onOpenSite,
-                    onOpenSites = onOpenSites,
-                    onOpenShorts = onOpenShorts
-                )
-            }
-            if (state.loading && state.videos.isEmpty()) {
-                item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-            if (error != null && state.videos.isEmpty() && !state.loading) {
-                item(key = "error") {
-                    EmptyState(
-                        icon = Icons.Outlined.CloudOff,
-                        title = stringResource(error.messageRes())
-                    ) {
-                        OutlinedButton(onClick = { viewModel.retry() }) {
-                            Text(stringResource(R.string.action_retry))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                if (!state.searching) {
+                    item(key = "quick_links") {
+                        Column {
+                            Spacer(Modifier.height(10.dp))
+                            QuickLinks(
+                                onOpenSite = onOpenSite,
+                                onOpenSites = onOpenSites,
+                                onOpenWhatsApp = onOpenWhatsApp
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            SectionTitle(
+                                stringResource(state.category.label),
+                                Modifier.padding(horizontal = 16.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
-            }
-            if (error != null && state.videos.isNotEmpty()) {
-                item(key = "banner") {
-                    Text(
-                        stringResource(R.string.feed_stale_banner),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (state.loading && state.items.isEmpty()) {
+                    item(key = "loading") {
+                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
                 }
-            }
-            items(state.videos, key = { it.id }) { video ->
-                VideoCard(
-                    video = video,
-                    saved = video.id in savedIds,
-                    onOpen = { onOpenVideo(video, state.videos) },
-                    onToggleSaved = { onToggleSaved(video) }
-                )
-            }
-            item(key = "footer") {
-                FeedFooter(state = state, onLoadMore = { viewModel.loadMore() })
+                if (error != null && state.items.isEmpty() && !state.loading) {
+                    item(key = "error") {
+                        EmptyState(
+                            icon = Icons.Outlined.CloudOff,
+                            title = stringResource(error.messageRes())
+                        ) {
+                            OutlinedButton(onClick = { viewModel.retry() }) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                    }
+                }
+                if (error != null && state.items.isNotEmpty()) {
+                    item(key = "banner") {
+                        Text(
+                            stringResource(R.string.feed_stale_banner),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(state.items, key = { it.id }) { item ->
+                    when (item) {
+                        is YouTubeVideo -> VideoCard(
+                            video = item,
+                            saved = item.id in savedIds,
+                            onOpen = { onOpenVideo(item, videos) },
+                            onToggleSaved = { onToggleSaved(item) }
+                        )
+                        is YouTubePlaylist -> PlaylistCard(
+                            playlist = item,
+                            onOpen = { onOpenPlaylist(item) }
+                        )
+                    }
+                }
+                item(key = "footer") {
+                    FeedFooter(state = state, onLoadMore = { viewModel.loadMore() })
+                }
             }
         }
     }
 }
 
+/**
+ * Barre du haut, fine : flèche retour (pendant une recherche), barre de recherche (un appui ouvre l'écran de
+ * recherche) et icône Téléchargements avec le nombre de téléchargements en cours.
+ */
 @Composable
-private fun HomeHeader(
-    searchText: String,
-    onSearchTextChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-    selectedCategory: FeedCategory,
-    onSelectCategory: (FeedCategory) -> Unit,
-    activeQuery: String,
+private fun HomeTopBar(
+    query: String,
+    downloadBadge: Int,
+    onOpenSearch: () -> Unit,
     onClearQuery: () -> Unit,
-    onOpenSite: (title: String, url: String) -> Unit,
-    onOpenSites: () -> Unit,
-    onOpenShorts: () -> Unit
+    onOpenDownloads: () -> Unit
 ) {
-    Column(Modifier.padding(top = 8.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (query.isNotEmpty()) {
+            IconButton(onClick = onClearQuery) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+            }
+        } else {
+            Spacer(Modifier.width(12.dp))
+        }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.weight(1f).height(42.dp)
+                .clip(RoundedCornerShape(21.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClick = onOpenSearch)
+                .padding(start = 14.dp, end = if (query.isNotEmpty()) 4.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = searchText,
-                onValueChange = onSearchTextChange,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        stringResource(R.string.search_placeholder),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchText.isNotEmpty()) {
-                        IconButton(onClick = { onSearchTextChange("") }) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.action_clear)
-                            )
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(30.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent
-                )
-            )
-            IconButton(onClick = onSubmit) {
+            if (query.isEmpty()) {
                 Icon(
                     Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.action_search),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                // Texte d'invite jamais tronqué : il rétrécit si la place manque.
+                FitText(
+                    text = stringResource(R.string.search_placeholder),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    query,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onClearQuery, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.feed_clear_search),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onOpenDownloads) {
+            BadgedBox(
+                badge = {
+                    if (downloadBadge > 0) {
+                        Badge { Text(if (downloadBadge > 99) "99+" else downloadBadge.toString()) }
+                    }
+                }
+            ) {
+                Icon(
+                    Icons.Outlined.Download,
+                    contentDescription = stringResource(R.string.downloads_title),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item(key = "shorts") {
-                AssistChip(
-                    onClick = onOpenShorts,
-                    label = { Text(stringResource(R.string.category_shorts)) }
-                )
-            }
-            items(FeedCategory.entries.toList(), key = { it.id }) { category ->
-                FilterChip(
-                    selected = category == selectedCategory,
-                    onClick = { onSelectCategory(category) },
-                    label = { Text(stringResource(category.label)) }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        QuickLinks(onOpenSite = onOpenSite, onOpenSites = onOpenSites)
-        Spacer(Modifier.height(16.dp))
-
-        if (activeQuery.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.feed_results_for, activeQuery),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                TextButton(onClick = onClearQuery) { Text(stringResource(R.string.feed_clear_search)) }
-            }
-        } else {
-            SectionTitle(
-                stringResource(R.string.feed_popular_title),
-                Modifier.padding(horizontal = 16.dp)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
+/** Raccourci vers Shorts, puis les catégories : « Pour vous », « Tendances », « En direct », musique… */
+@Composable
+private fun CategoryChips(
+    selected: FeedCategory,
+    onSelect: (FeedCategory) -> Unit,
+    onOpenShorts: () -> Unit
+) {
+    val liveDot: @Composable () -> Unit = {
+        Box(Modifier.size(8.dp).background(LiveColor, CircleShape))
+    }
+    LazyRow(
+        modifier = Modifier.padding(top = 6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "shorts") {
+            AssistChip(
+                onClick = onOpenShorts,
+                label = { Text(stringResource(R.string.category_shorts)) }
+            )
+        }
+        items(FeedCategory.entries.toList(), key = { it.id }) { category ->
+            FilterChip(
+                selected = category == selected,
+                onClick = { onSelect(category) },
+                label = { Text(stringResource(category.label)) },
+                leadingIcon = if (category == FeedCategory.LIVE) liveDot else null
+            )
+        }
+    }
+}
+
+/** Pendant une recherche : « Tout », « Listes de lecture », puis les catégories pour ne garder que les vidéos d'un type. */
+@Composable
+private fun SearchFilters(state: FeedUiState, viewModel: FeedViewModel) {
+    LazyRow(
+        modifier = Modifier.padding(top = 6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "scope_all") {
+            FilterChip(
+                selected = state.searchCategory == null && state.scope == SearchScope.ALL,
+                onClick = { viewModel.selectScope(SearchScope.ALL) },
+                label = { Text(stringResource(R.string.search_filter_all)) }
+            )
+        }
+        item(key = "scope_playlists") {
+            FilterChip(
+                selected = state.searchCategory == null && state.scope == SearchScope.PLAYLISTS,
+                onClick = { viewModel.selectScope(SearchScope.PLAYLISTS) },
+                label = { Text(stringResource(R.string.search_filter_playlists)) }
+            )
+        }
+        items(FeedCategory.topics, key = { it.id }) { category ->
+            FilterChip(
+                selected = state.searchCategory == category,
+                onClick = { viewModel.selectSearchCategory(category) },
+                label = { Text(stringResource(category.label)) }
+            )
+        }
+    }
+}
+
+/**
+ * Raccourcis vers des sites (ouverts dans le navigateur intégré), vers l'enregistrement des statuts WhatsApp
+ * et vers le catalogue. Les libellés peuvent passer sur deux lignes : aucun n'est coupé.
+ */
 @Composable
 private fun QuickLinks(
     onOpenSite: (title: String, url: String) -> Unit,
-    onOpenSites: () -> Unit
+    onOpenSites: () -> Unit,
+    onOpenWhatsApp: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        quickLinks.forEach { link ->
-            Column(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .clickable { onOpenSite(link.name, link.url) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AsyncImage(
-                    model = link.iconUrl,
-                    contentDescription = link.name,
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    link.name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        // Les quatre premiers raccourcis, puis WhatsApp, puis YouTube Music (qui remplace WeScore).
+        quickLinks.take(4).forEach { link ->
+            QuickLinkTile(label = link.name, onClick = { onOpenSite(link.name, link.url) }, modifier = Modifier.weight(1f)) {
+                SiteIcon(
+                    siteUrl = link.url,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                    contentDescription = link.name
                 )
             }
         }
-        Column(
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onOpenSites)
-                .padding(vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        QuickLinkTile(label = "WhatsApp", onClick = onOpenWhatsApp, modifier = Modifier.weight(1f)) {
             Box(
-                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(MessagingGreen),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+        quickLinks.drop(4).forEach { link ->
+            QuickLinkTile(label = link.name, onClick = { onOpenSite(link.name, link.url) }, modifier = Modifier.weight(1f)) {
+                SiteIcon(
+                    siteUrl = link.url,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                    contentDescription = link.name
+                )
+            }
+        }
+        QuickLinkTile(label = stringResource(R.string.quick_links_more), onClick = onOpenSites, modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     "•••",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.quick_links_more),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
         }
+    }
+}
+
+@Composable
+private fun QuickLinkTile(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        icon()
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
     }
 }
 
@@ -378,10 +488,10 @@ private fun FeedFooter(state: FeedUiState, onLoadMore: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             TextButton(onClick = onLoadMore) { Text(stringResource(R.string.action_retry)) }
-        } else if (state.videos.isNotEmpty() && state.nextPageToken != null && !state.autoLoadMore) {
+        } else if (state.items.isNotEmpty() && state.nextPageToken != null && !state.autoLoadMore) {
             OutlinedButton(onClick = onLoadMore) { Text(stringResource(R.string.feed_more_results)) }
         }
-        if (state.videos.isNotEmpty()) {
+        if (state.items.isNotEmpty()) {
             Text(
                 stringResource(R.string.youtube_attribution),
                 style = MaterialTheme.typography.labelSmall,

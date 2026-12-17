@@ -2,10 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Nécessaire uniquement sur Android 9 et inférieur pour enregistrer dans Téléchargements/NovaStream. -->
+    <!-- Savoir si le téléphone est connecté, pour dire tout de suite « pas de connexion » (aucune donnée n'est envoyée). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Nécessaire uniquement sur Android 9 et inférieur, pour enregistrer dans Téléchargements/NovaStream et dans Images ou Films/NovaStream (statuts WhatsApp). -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+
+    <!-- Android 11 et plus : sans cette déclaration, NovaStream ne peut pas voir si WhatsApp est installé pour l'ouvrir. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
 
     <application
         android:name=".NovaApp"

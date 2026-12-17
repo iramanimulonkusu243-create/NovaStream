@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +65,7 @@ import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.VideoCard
 import com.example.novastream.ui.common.videoSubtitle
 import com.example.novastream.util.formatCount
+import com.example.novastream.util.isOnline
 import com.example.novastream.youtube.YouTubeVideo
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -98,11 +100,14 @@ fun WatchScreen(
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     val listState = rememberLazyListState()
 
     var attempt by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    // Vrai quand le téléphone n'a aucune connexion : une vidéo YouTube ne peut pas se lire hors ligne.
+    var offline by remember { mutableStateOf(false) }
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
 
     // Le lecteur reste en place quand on choisit une autre vidéo : on lui demande seulement de la charger.
@@ -113,8 +118,14 @@ fun WatchScreen(
     }
 
     LaunchedEffect(attempt) {
-        delay(PLAYER_TIMEOUT_MS)
-        if (!ready) failed = true
+        offline = !isOnline(context)
+        if (offline) {
+            // Pas la peine d'attendre 20 secondes : on le dit tout de suite.
+            failed = true
+        } else {
+            delay(PLAYER_TIMEOUT_MS)
+            if (!ready) failed = true
+        }
     }
 
     // Si l'écran se ferme pendant le plein écran, la couche plein écran ne doit pas rester affichée.
@@ -136,6 +147,7 @@ fun WatchScreen(
             Box(Modifier.aspectRatio(16f / 9f).background(Color.Black)) {
                 if (failed) {
                     PlayerErrorPanel(
+                        offline = offline,
                         onRetry = {
                             failed = false
                             ready = false
@@ -347,6 +359,7 @@ private fun ActionButton(
 /** Remplace le lecteur quand YouTube refuse la lecture (vidéo non autorisée dans les applications, hors ligne…). */
 @Composable
 private fun PlayerErrorPanel(
+    offline: Boolean,
     onRetry: () -> Unit,
     onOpenOnYouTube: () -> Unit,
     modifier: Modifier = Modifier
@@ -357,7 +370,7 @@ private fun PlayerErrorPanel(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            stringResource(R.string.watch_error_title),
+            stringResource(if (offline) R.string.watch_offline_title else R.string.watch_error_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
@@ -365,7 +378,7 @@ private fun PlayerErrorPanel(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            stringResource(R.string.watch_error_message),
+            stringResource(if (offline) R.string.watch_offline_message else R.string.watch_error_message),
             style = MaterialTheme.typography.bodySmall,
             color = Color.White.copy(alpha = 0.75f),
             textAlign = TextAlign.Center
@@ -376,7 +389,10 @@ private fun PlayerErrorPanel(
                 onClick = onRetry,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
             ) { Text(stringResource(R.string.action_retry)) }
-            Button(onClick = onOpenOnYouTube) { Text(stringResource(R.string.watch_open_in_youtube)) }
+            // Sans connexion, regarder sur YouTube ne marcherait pas non plus.
+            if (!offline) {
+                Button(onClick = onOpenOnYouTube) { Text(stringResource(R.string.watch_open_in_youtube)) }
+            }
         }
     }
 }

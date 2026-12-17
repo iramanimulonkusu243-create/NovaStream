@@ -106,6 +106,7 @@ private fun PolicyContent(onOpenLink: (String) -> Unit, modifier: Modifier = Mod
         PolicySection(R.string.privacy_player_title, R.string.privacy_player_body)
         PolicySection(R.string.privacy_none_title, R.string.privacy_none_body)
         PolicySection(R.string.privacy_device_title, R.string.privacy_device_body)
+        PolicySection(R.string.privacy_whatsapp_title, R.string.privacy_whatsapp_body)
         PolicySection(R.string.privacy_third_title, R.string.privacy_third_body)
         PolicySection(R.string.privacy_revoke_title, R.string.privacy_revoke_body) {
             LinkButton(R.string.privacy_revoke_link, ExternalLinks.GOOGLE_PERMISSIONS, onOpenLink)

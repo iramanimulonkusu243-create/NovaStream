@@ -4,12 +4,23 @@ import android.content.Context
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -21,22 +32,26 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -52,24 +67,35 @@ import com.example.novastream.ui.browser.BrowserScreen
 import com.example.novastream.ui.browser.BrowserViewModel
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.ui.common.FullscreenOverlay
+import com.example.novastream.sites.displayHost
+import com.example.novastream.sites.popularSites
 import com.example.novastream.ui.common.ImmersiveEffect
+import com.example.novastream.ui.common.LocalDataSaver
+import com.example.novastream.ui.common.LocalSiteIcons
+import com.example.novastream.ui.downloads.DownloadsScreen
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.home.HomeScreen
+import com.example.novastream.ui.home.quickLinkUrls
 import com.example.novastream.ui.library.LibraryScreen
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.ui.player.PlayerScreen
 import com.example.novastream.ui.player.PlayerSource
 import com.example.novastream.ui.player.PlayerViewModel
+import com.example.novastream.ui.playlist.PlaylistScreen
+import com.example.novastream.ui.playlist.PlaylistViewModel
 import com.example.novastream.ui.privacy.ConsentScreen
 import com.example.novastream.ui.privacy.PrivacyPolicyScreen
 import com.example.novastream.ui.profile.GameScreen
 import com.example.novastream.ui.profile.ProfileScreen
+import com.example.novastream.ui.search.SearchScreen
 import com.example.novastream.ui.settings.SettingsScreen
 import com.example.novastream.ui.shorts.ShortsScreen
 import com.example.novastream.ui.sites.SitesScreen
 import com.example.novastream.ui.watch.WatchScreen
 import com.example.novastream.ui.watch.WatchViewModel
+import com.example.novastream.ui.whatsapp.StatusScreen
 import com.example.novastream.util.ExternalLinks
+import com.example.novastream.util.resolveWebAddress
 import com.example.novastream.youtube.YouTubeVideo
 import com.example.novastream.youtube.suggestionsFor
 
@@ -85,7 +111,14 @@ private object Routes {
     const val BROWSER = "browser"
     const val WATCH = "watch"
     const val SETTINGS = "settings"
+    const val SEARCH = "search"
+    const val PLAYLIST = "playlist"
+    const val DOWNLOADS = "downloads"
+    const val WHATSAPP = "whatsapp"
 }
+
+/** Hauteur de la barre du bas (hors barre de navigation du système) : plus fine que la barre Material (80 dp). */
+private val BottomBarHeight = 52.dp
 
 /** Les quatre onglets de la barre du bas. Les autres écrans s'ouvrent par-dessus, sans barre. */
 private enum class Tab(
@@ -137,7 +170,14 @@ fun NovaRoot(container: AppContainer, onQuit: () -> Unit) {
             }
         }
     } else {
-        NovaNav(container)
+        // Économie de données (miniatures et photos plus légères) et icônes de sites déjà téléchargées : lues par les composants.
+        val dataSaver by container.preferences.dataSaver.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalDataSaver provides dataSaver,
+            LocalSiteIcons provides container.siteIcons
+        ) {
+            NovaNav(container)
+        }
     }
 }
 
@@ -152,11 +192,22 @@ private fun NovaNav(container: AppContainer) {
     val playerViewModel: PlayerViewModel = viewModel(factory = factory)
     val browserViewModel: BrowserViewModel = viewModel(factory = factory)
     val watchViewModel: WatchViewModel = viewModel(factory = factory)
+    val playlistViewModel: PlaylistViewModel = viewModel(factory = factory)
 
     val saved by libraryViewModel.saved.collectAsStateWithLifecycle()
     val savedIds by libraryViewModel.savedIds.collectAsStateWithLifecycle()
     val local by libraryViewModel.local.collectAsStateWithLifecycle()
     val themeMode by container.preferences.themeMode.collectAsStateWithLifecycle()
+    val dataSaver = LocalDataSaver.current
+    val personalization by container.preferences.personalization.collectAsStateWithLifecycle()
+    val searchHistory by container.searchHistory.entries.collectAsStateWithLifecycle()
+    // Nombre de téléchargements en cours (pastille de l'icône Téléchargements) ; relevé seulement quand l'app est visible.
+    val downloadCount = remember(container) { container.downloads.activeCountFlow() }
+
+    // Les icônes des sites se téléchargent une fois, dès la première ouverture : elles s'affichent ensuite hors connexion.
+    LaunchedEffect(container) {
+        container.siteIcons.downloadMissing(quickLinkUrls + popularSites.map { it.url })
+    }
 
     // Plein écran demandé par le lecteur YouTube ou par une page Web (vidéo en plein écran).
     val fullscreen = remember { FullscreenController() }
@@ -189,8 +240,26 @@ private fun NovaNav(container: AppContainer) {
     }
     // Toute vidéo YouTube se lit dans le lecteur intégré, avec « À suivre » tiré de la liste d'où elle vient.
     val openVideo: (YouTubeVideo, List<YouTubeVideo>) -> Unit = { video, pool ->
+        container.interests.recordWatch(video)
         watchViewModel.open(video, pool)
         navController.navigate(Routes.WATCH) { launchSingleTop = true }
+    }
+    val openSuggestion: (YouTubeVideo) -> Unit = { video ->
+        container.interests.recordWatch(video)
+        watchViewModel.openSuggestion(video)
+    }
+    // Enregistrer une vidéo révèle un centre d'intérêt (la retirer n'en efface aucun).
+    val toggleSaved: (YouTubeVideo) -> Unit = { video ->
+        if (video.id !in savedIds) container.interests.recordSave(video)
+        libraryViewModel.toggleSaved(video)
+    }
+    val navigateTo: (String) -> Unit = { route ->
+        navController.navigate(route) { launchSingleTop = true }
+    }
+    // Un fichier du téléphone ou enregistré par NovaStream (téléchargement, statut WhatsApp) se lit dans le lecteur intégré.
+    val playDownloaded: (String, String) -> Unit = { uri, title ->
+        playerViewModel.open(PlayerSource.Downloaded(uri, title))
+        navigateTo(Routes.PLAYER)
     }
     val openPhoneLink: (String) -> Unit = { url ->
         if (!ExternalLinks.openPhoneLink(context, url)) toastCannotOpen(context)
@@ -220,19 +289,10 @@ private fun NovaNav(container: AppContainer) {
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        Tab.entries.forEach { tab ->
-                            val selected = destination?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { openTab(tab) },
-                                icon = {
-                                    Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
-                                },
-                                label = { Text(stringResource(tab.label)) }
-                            )
-                        }
-                    }
+                    CompactBottomBar(
+                        isSelected = { tab -> destination?.hierarchy?.any { it.route == tab.route } == true },
+                        onSelect = openTab
+                    )
                 }
             }
         ) { innerPadding ->
@@ -242,14 +302,70 @@ private fun NovaNav(container: AppContainer) {
                 modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
             ) {
                 composable(Routes.HOME) {
+                    val downloadBadge by downloadCount.collectAsStateWithLifecycle(initialValue = 0)
                     HomeScreen(
                         viewModel = feedViewModel,
                         savedIds = savedIds,
-                        onToggleSaved = libraryViewModel::toggleSaved,
+                        downloadBadge = downloadBadge,
+                        onToggleSaved = toggleSaved,
                         onOpenVideo = openVideo,
+                        onOpenPlaylist = { playlist ->
+                            playlistViewModel.open(playlist)
+                            navigateTo(Routes.PLAYLIST)
+                        },
                         onOpenSite = openSite,
-                        onOpenSites = { navController.navigate(Routes.SITES) { launchSingleTop = true } },
-                        onOpenShorts = { openTab(Tab.SHORTS) }
+                        onOpenSites = { navigateTo(Routes.SITES) },
+                        onOpenShorts = { openTab(Tab.SHORTS) },
+                        onOpenSearch = { navigateTo(Routes.SEARCH) },
+                        onOpenDownloads = { navigateTo(Routes.DOWNLOADS) },
+                        onOpenWhatsApp = { navigateTo(Routes.WHATSAPP) }
+                    )
+                }
+                composable(Routes.SEARCH) {
+                    // Seulement la barre de saisie et les recherches récentes : les résultats s'affichent sur l'accueil.
+                    val feedState by feedViewModel.state.collectAsStateWithLifecycle()
+                    SearchScreen(
+                        history = searchHistory,
+                        trending = feedState.trending,
+                        initialQuery = feedState.query,
+                        onSearch = { query ->
+                            feedViewModel.submitQuery(query)
+                            navController.popBackStack()
+                        },
+                        onOpenAddress = { value ->
+                            val url = resolveWebAddress(value)
+                            navController.popBackStack()
+                            openSite(displayHost(url), url)
+                        },
+                        onRemoveHistory = container.searchHistory::remove,
+                        onClearHistory = container.searchHistory::clear,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.PLAYLIST) {
+                    PlaylistScreen(
+                        viewModel = playlistViewModel,
+                        savedIds = savedIds,
+                        onToggleSaved = toggleSaved,
+                        onOpenVideo = openVideo,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.DOWNLOADS) {
+                    DownloadsScreen(
+                        repository = container.downloads,
+                        savedMedia = container.savedMedia,
+                        onPlay = playDownloaded,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.WHATSAPP) {
+                    StatusScreen(
+                        savedMedia = container.savedMedia,
+                        folderStore = container.statusFolders,
+                        onPlay = playDownloaded,
+                        onOpenDownloads = { navigateTo(Routes.DOWNLOADS) },
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(Routes.SHORTS) {
@@ -310,6 +426,11 @@ private fun NovaNav(container: AppContainer) {
                     SettingsScreen(
                         themeMode = themeMode,
                         onThemeModeChange = container.preferences::setThemeMode,
+                        dataSaver = dataSaver,
+                        onDataSaverChange = container.preferences::setDataSaver,
+                        personalization = personalization,
+                        onPersonalizationChange = container.preferences::setPersonalization,
+                        onClearPersonalData = container::clearPersonalData,
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -334,8 +455,8 @@ private fun NovaNav(container: AppContainer) {
                             suggestions = suggestions,
                             savedIds = savedIds,
                             fullscreen = fullscreen,
-                            onToggleSaved = libraryViewModel::toggleSaved,
-                            onOpenSuggestion = watchViewModel::openSuggestion,
+                            onToggleSaved = toggleSaved,
+                            onOpenSuggestion = openSuggestion,
                             onOpenOnYouTube = openOnYouTube,
                             onShare = shareVideo,
                             onBack = { navController.popBackStack() }
@@ -346,5 +467,47 @@ private fun NovaNav(container: AppContainer) {
         }
         // Au-dessus de tout : vidéo YouTube ou page Web en plein écran.
         FullscreenOverlay(fullscreen)
+    }
+}
+
+/**
+ * Barre du bas : quatre onglets, plus fine que la barre Material (52 dp contre 80 dp). Elle laisse en dessous la place
+ * de la barre de navigation du système (boutons ou geste).
+ */
+@Composable
+private fun CompactBottomBar(
+    isSelected: (Tab) -> Boolean,
+    onSelect: (Tab) -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(BottomBarHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Tab.entries.forEach { tab ->
+                val selected = isSelected(tab)
+                val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .selectable(selected = selected, onClick = { onSelect(tab) }, role = Role.Tab),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        if (selected) tab.selectedIcon else tab.icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        stringResource(tab.label),
+                        color = tint,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }

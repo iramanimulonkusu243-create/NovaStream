@@ -3,7 +3,7 @@
 // Pour le régénérer : python3 tools/sync_privacy_page.py
 export const POLICY = {
   "title": "Politique de confidentialité",
-  "intro": "NovaStream te permet de découvrir et de regarder des vidéos YouTube, de naviguer sur le Web et de regarder les vidéos de ton téléphone. Voici, simplement, quelles données sont utilisées et pourquoi.",
+  "intro": "NovaStream te permet de découvrir et de regarder des vidéos YouTube, de naviguer sur le Web, de regarder les vidéos de ton téléphone et d’enregistrer les statuts WhatsApp que tu as déjà regardés. Voici, simplement, quelles données sont utilisées et pourquoi.",
   "sections": [
     {
       "title": "Services YouTube",
@@ -21,7 +21,7 @@ export const POLICY = {
     },
     {
       "title": "Ce qui est envoyé à notre serveur",
-      "body": "Quand tu ouvres l’accueil ou lances une recherche, l’app envoie à notre serveur la catégorie choisie, le texte recherché et la région des vidéos populaires. Pour afficher tes vidéos enregistrées, elle lui envoie aussi leurs identifiants. Le serveur interroge YouTube à ta place et renvoie les résultats ; il garde en mémoire quelques heures les recherches les plus demandées pour économiser le quota de YouTube. Notre serveur est hébergé chez Cloudflare : comme tout hébergeur, il voit ton adresse IP. NovaStream s’en sert uniquement pour limiter le nombre de demandes (protection contre les abus) et ne la conserve pas.",
+      "body": "Quand tu ouvres l’accueil ou lances une recherche, l’app envoie à notre serveur la catégorie choisie, le texte recherché et la région des vidéos populaires. Pour « Pour vous », elle peut demander les vidéos populaires de quelques catégories qui t’intéressent : le serveur voit ces numéros de catégorie, mais il n’a ni compte ni historique à ton sujet. Pour afficher tes vidéos enregistrées ou une liste de lecture, elle lui envoie aussi leurs identifiants. Les listes de vidéos se renouvellent toutes les heures. Le serveur interroge YouTube à ta place et renvoie les résultats ; il garde en mémoire quelques heures les recherches les plus demandées pour économiser le quota de YouTube. Notre serveur est hébergé chez Cloudflare : comme tout hébergeur, il voit ton adresse IP. NovaStream s’en sert uniquement pour limiter le nombre de demandes (protection contre les abus) et ne la conserve pas.",
       "links": []
     },
     {
@@ -36,12 +36,17 @@ export const POLICY = {
     },
     {
       "title": "Ce qui reste sur ton téléphone",
-      "body": "L’app garde sur ton téléphone : les identifiants des vidéos YouTube que tu enregistres ; les vidéos de ton téléphone ajoutées à la bibliothèque (adresse du fichier, titre, favori, position de lecture) ; tes sites favoris et récents ; ton choix d’apparence (clair ou sombre) ; une copie temporaire des dernières listes de vidéos et de leurs miniatures (7 jours au plus) pour les afficher sans réseau ; et les cookies et données que les sites visités dans le navigateur intégré y enregistrent. Ces informations ne quittent pas ton téléphone. « Vider le cache » (onglet Moi) efface les copies temporaires, les sites récents et les données du navigateur intégré ; désinstaller l’app efface tout le reste.",
+      "body": "L’app garde sur ton téléphone : les identifiants des vidéos YouTube que tu enregistres ; les vidéos de ton téléphone ajoutées à la bibliothèque (adresse du fichier, titre, favori, position de lecture) ; tes sites favoris et récents ; ton choix d’apparence et tes réglages ; tes recherches récentes, ainsi que les centres d’intérêt que l’app en déduit (catégories et chaînes des vidéos que tu ouvres, enregistres ou trouves en cherchant) pour te proposer des vidéos qui te plaisent ; la liste des statuts WhatsApp que tu as enregistrés ; une copie des dernières listes de vidéos (7 jours au plus) et des miniatures et photos de chaînes déjà affichées (25 jours au plus) pour les voir sans réseau ; les icônes des sites populaires, téléchargées une seule fois ; et les cookies et données que les sites visités dans le navigateur intégré y enregistrent. Tout cela reste sur ton téléphone : le serveur ne reçoit que ce qui est décrit plus haut, au moment de chaque demande. Dans Paramètres, tu peux désactiver « Pour vous » et effacer tes centres d’intérêt et tes recherches récentes ; « Vider le cache » (onglet Moi) efface les copies temporaires, les sites récents et les données du navigateur intégré ; désinstaller l’app efface tout le reste.",
+      "links": []
+    },
+    {
+      "title": "Statuts WhatsApp",
+      "body": "La fonction « Statuts WhatsApp » est facultative. Si tu l’utilises, Android te demande d’autoriser NovaStream à lire un seul dossier : le dossier « .Statuses » de WhatsApp, où WhatsApp garde les statuts que tu as regardés. NovaStream n’y lit que les images et les vidéos pour te les montrer ; elle ne les envoie nulle part et ne se connecte pas à ton compte WhatsApp. Quand tu appuies sur le bouton d’enregistrement, le statut est copié dans Images/NovaStream ou Films/NovaStream sur ton téléphone. Tu peux retirer l’accès à tout moment avec « Changer de dossier ».",
       "links": []
     },
     {
       "title": "Services tiers",
-      "body": "Les miniatures des vidéos et les photos des chaînes sont chargées depuis les serveurs d’images de YouTube, et les icônes des sites depuis un service de Google ou depuis le site lui-même. Les vidéos YouTube sont lues par le lecteur de YouTube et les sites que tu ouvres s’affichent dans le navigateur intégré : leurs propres règles de confidentialité s’appliquent alors. Quand tu lis un lien direct, l’app se connecte au site qui l’héberge. NovaStream ne vend pas tes données et ne les partage avec aucun annonceur.",
+      "body": "Les miniatures des vidéos et les photos des chaînes sont chargées depuis les serveurs d’images de YouTube. Les icônes des sites sont téléchargées une seule fois, au premier lancement, depuis un service de Google, qui reçoit le nom de domaine du site. Les vidéos YouTube sont lues par le lecteur de YouTube et les sites que tu ouvres s’affichent dans le navigateur intégré : leurs propres règles de confidentialité s’appliquent alors. Quand tu lis un lien direct, l’app se connecte au site qui l’héberge. NovaStream ne vend pas tes données et ne les partage avec aucun annonceur.",
       "links": []
     },
     {
