@@ -16,17 +16,21 @@ Il n’y a **plus de connexion Google** : l’application fonctionne sans compte
 | `/` | état du service | non |
 | `/privacy` | politique de confidentialité (page web) | 1 heure |
 | `/api/youtube/feed?categoryId=&regionCode=&pageToken=` | vidéos populaires, 12 par page | 5 minutes |
-| `/api/youtube/search?q=&categoryId=&regionCode=&pageToken=` | recherche, 12 résultats par page | 5 minutes, et 6 heures en base |
+| `/api/youtube/search?q=&scope=&categoryId=&regionCode=&pageToken=` | recherche, 12 résultats par page ; `scope` vaut `videos` (par défaut), `all` (vidéos et listes de lecture mélangées) ou `playlists` ; `categoryId` ne s’applique qu’à `videos` | 5 minutes, et 6 heures en base |
+| `/api/youtube/live?regionCode=&pageToken=` | directs en cours, les plus regardés d’abord, 12 par page | 5 minutes, et 1 heure en base |
+| `/api/youtube/playlist?id=&pageToken=` | une page (25 vidéos) d’une liste de lecture ; la première page renvoie aussi `playlist` (titre, chaîne, nombre de vidéos) | 5 minutes |
 | `/api/youtube/videos?ids=a,b,c` | détails de 1 à 50 vidéos (pour « mes vidéos enregistrées ») | 5 minutes |
 | `/oauth/*` | ancienne connexion Google, supprimée : répond `410` | non |
 
-Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` et `ids` ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
+Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` (recherche), `ids` et `id` (liste de lecture) ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
 
 Chaque vidéo renvoyée a la forme :
 
 ```json
 {
-  "id": "…", "title": "…", "channelTitle": "…", "channelId": "…",
+  "kind": "video", "id": "…", "categoryId": "10",
+  "live": "", "liveViewers": "", "scheduledStart": "",
+  "title": "…", "channelTitle": "…", "channelId": "…",
   "channelThumbnailUrl": "https://yt3.ggpht.com/…",
   "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg",
   "viewCount": "12345", "likeCount": "321", "durationSeconds": "3723",
@@ -35,6 +39,17 @@ Chaque vidéo renvoyée a la forme :
 ```
 
 `channelThumbnailUrl` (photo de la chaîne, 240 px, toujours en https) et `likeCount` peuvent être **vides** : la photo manque quand YouTube ne la renvoie pas, le nombre de « J’aime » quand la chaîne le masque. L’application affiche alors l’initiale de la chaîne, ou rien.
+
+`categoryId` est la catégorie YouTube de la vidéo (10 = musique…) : l’application s’en sert, sur le téléphone seulement, pour retenir ce qui intéresse l’utilisateur. `live` vaut `live` (en direct, avec `liveViewers`), `upcoming` (programmé, avec `scheduledStart`) ou vide.
+
+Une recherche `scope=all` ou `scope=playlists`, ainsi que `/live`, peut renvoyer, mêlée aux vidéos, des listes de lecture :
+
+```json
+{ "kind": "playlist", "id": "PL…", "title": "…", "channelTitle": "…", "channelId": "…",
+  "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg", "itemCount": "42" }
+```
+
+`itemCount` est vide quand YouTube ne le donne pas. Une réponse de recherche, de direct ou de liste de lecture a toujours la forme `{ "items": […], "nextPageToken": "…" | null }` (plus `playlist` pour la première page d’une liste de lecture).
 
 Les erreurs ont toujours la forme `{ "error": "…", "code": "…" }` :
 
@@ -81,10 +96,13 @@ Contrôle ensuite dans un navigateur : `…/` doit afficher « online » et `…
 
 ## Quota YouTube
 
-Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**.
+Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**, une liste de listes de lecture **1**, les éléments d’une liste de lecture **1**.
 
 - Les vidéos populaires et les détails sont gardés 5 minutes (cache Cloudflare, site par site) : une page n’est redemandée à YouTube qu’une fois toutes les 5 minutes environ, quel que soit le nombre d’utilisateurs.
-- Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois.
+- Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois. Une recherche `scope=all` ou `playlists` coûte 1 unité de plus (nombre de vidéos des listes trouvées).
+- La liste **En direct** (`/live`) est une recherche (100 unités) : elle n’est refaite qu’**une fois par heure**, par région et par page, quel que soit le nombre d’utilisateurs, et compte dans le plafond de recherches par jour (24 par région au plus). Si l’on trouve que ces 24 recherches pèsent trop sur le plafond, augmenter `SEARCH_DAILY_CAP` après l’extension de quota, ou allonger `LIVE_CACHE_SECONDS`.
+- Le fil **Pour vous** de l’application ne déclenche aucune recherche : il réutilise les listes « tendances » et des catégories (1 unité) et les résultats de recherche déjà reçus sur le téléphone.
+- Une liste de lecture coûte 4 unités à la première page (éléments, informations de la liste, détails des vidéos, photos des chaînes) et 3 unités ensuite ; chaque page est gardée 5 minutes.
 - Les photos de chaîne coûtent **1 unité de plus par page** : un seul appel `channels` récupère toutes les chaînes d’une page (50 au plus). Si cet appel échoue (quota, panne), les vidéos sont servies quand même, sans photo.
 - Le plafond est de 90 recherches par jour (9 000 unités), ce qui laisse de la marge aux autres appels. Au-delà, l’application reçoit `quota_exceeded` et affiche un message clair au lieu de planter.
 
@@ -94,7 +112,7 @@ Avant le lancement public, demande une extension de quota à YouTube (formulaire
 
 Le serveur crée tout seul deux petites tables dans la base `novastream-oauth-db` :
 
-- `search_cache` : résultats de recherche gardés 6 heures, puis supprimés ;
+- `search_cache` : résultats de recherche gardés 6 heures, et liste des directs gardée 1 heure, puis supprimés ;
 - `api_usage` : nombre de recherches par jour (7 jours conservés).
 
 Elles ne contiennent aucune donnée personnelle : ni adresse IP, ni identifiant d’appareil.
@@ -125,6 +143,6 @@ npm run check    # vérification de syntaxe
 npm test         # sans réseau ni dépendance
 ```
 
-YouTube, le cache Cloudflare, D1 et le limiteur de débit sont simulés : les tests vérifient la forme des réponses, l’ordre des vidéos, les photos de chaînes (et leur repli quand elles manquent), le cache de recherche, le plafond journalier, les erreurs de quota (429) et le fait que la clé d’API n’apparaît jamais dans une réponse ni dans les journaux.
+YouTube, le cache Cloudflare, D1 et le limiteur de débit sont simulés : les tests vérifient la forme des réponses, l’ordre des vidéos, les photos de chaînes (et leur repli quand elles manquent), les directs et les listes de lecture, le cache de recherche, le plafond journalier, les erreurs de quota (429) et le fait que la clé d’API n’apparaît jamais dans une réponse ni dans les journaux.
 
 Pour essayer le serveur en local : `npx wrangler dev` (il lit les secrets dans un fichier `.dev.vars`, ignoré par git, par exemple `YOUTUBE_API_KEY=…`).

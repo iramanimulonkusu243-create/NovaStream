@@ -1,16 +1,47 @@
 # NovaStream
 
-NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré** et **regarder les vidéos de son téléphone**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème est **clair par défaut** et se change dans **Moi, Paramètres**.
+NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré**, **regarder les vidéos de son téléphone** et **enregistrer les statuts WhatsApp déjà regardés**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème est **clair par défaut** et se change dans **Moi, Paramètres**.
 
 ## L’application
 
 | Onglet | Ce qu’on y trouve |
 | --- | --- |
-| **Accueil** | vidéos populaires par catégorie (Tout, Musique, Actualités, Divertissement, Sport, Technologie, Films, Éducation) avec la **photo de chaque chaîne**, recherche, raccourcis vers des sites (Google en premier), défilement infini. Toucher une miniature **lit la vidéo dans l’application** ; saisir une adresse web (ou toucher un raccourci) l’ouvre dans le **navigateur intégré**. Les dernières vidéos restent visibles hors ligne, 7 jours au plus. Le catalogue « Tous les sites » (recherche, catégories, favoris, récents) s’ouvre depuis les raccourcis. |
+| **Accueil** | en haut, une barre de recherche (un appui ouvre l’**écran de recherche**) et l’icône **Téléchargements**, avec une pastille quand des téléchargements sont en cours. Dessous : les raccourcis (Google, YouTube, Facebook, Snapchat, **WhatsApp** pour les statuts, **YouTube Music**, Autres sites), les catégories (**Pour vous**, Tendances, **En direct**, Musique, Actualités, Divertissement, Sport, Technologie, Films, Éducation), puis les vidéos avec la **photo de chaque chaîne**, en défilement infini. Toucher une miniature **lit la vidéo dans l’application** ; saisir une adresse web (ou toucher un raccourci) l’ouvre dans le **navigateur intégré**. La liste se renouvelle **toutes les heures**. Le catalogue « Tous les sites » (recherche, catégories, favoris, récents) s’ouvre depuis les raccourcis. |
 | **Lecture** (écran ouvert depuis une miniature) | lecteur YouTube intégré (qualité, sous-titres, vitesse et plein écran du lecteur officiel), photo et nom de la chaîne, vues, âge, nombre de « J’aime » (lecture seule), Enregistrer, Partager, YouTube, puis **À suivre** (les autres vidéos de la liste d’où l’on vient). En paysage, la vidéo occupe tout l’écran. |
 | **Shorts** | la page YouTube Shorts, dans le navigateur intégré. |
 | **Dossiers** | vidéos YouTube enregistrées (elles se lisent dans l’application), vidéos du téléphone (lecteur intégré, reprise là où on s’était arrêté) et lien direct vers un fichier vidéo (mp4, webm…) à lire ou télécharger quand on en a le droit. |
 | **Moi** | statistiques, **Paramètres (apparence : clair par défaut, sombre ou comme le téléphone)**, jeu, partage de l’application, vidage des caches (y compris les cookies du navigateur intégré), politique de confidentialité, Conditions d’utilisation de YouTube. |
+
+### Recherche
+
+Un appui sur la barre de l’accueil ouvre un écran qui ne montre que la **saisie** et les **recherches récentes** (20 au plus, gardées sur le téléphone ; un appui long en supprime une, la corbeille les efface toutes), puis les **tendances du moment**. « ENTRER » (ou la touche entrée du clavier) revient à l’accueil avec les résultats : vidéos et **listes de lecture** mélangées, avec les filtres **Tout / Listes de lecture / catégories**. Une adresse web saisie s’ouvre dans le navigateur intégré. Toucher une liste de lecture ouvre son contenu, avec **Tout lire**.
+
+Les « tendances du moment » sont les noms de chaînes de la liste des tendances : ce ne sont **pas** des statistiques de recherche (YouTube n’en donne pas aux applications).
+
+### Pour vous, et renouvellement toutes les heures
+
+Comme YouTube, NovaStream retient ce qui intéresse l’utilisateur et le propose en premier, mais **tout est calculé et gardé sur son téléphone** : chaque vidéo ouverte (poids 3), enregistrée (4) ou trouvée parmi les premiers résultats d’une recherche (0,3 chacune), et chaque catégorie touchée (1), renforce sa catégorie et sa chaîne. Les poids baissent de moitié en 14 jours, pour suivre les envies récentes. L’onglet **Pour vous** mélange les tendances, les catégories préférées (3 au plus) et les vidéos des recherches récentes ; les vidéos déjà ouvertes passent après les autres, et un peu de hasard, stable pendant une heure, change l’ordre à chaque heure : les miniatures changent donc toutes les heures. Une liste chargée depuis moins d’une heure n’est pas redemandée au serveur, ce qui économise les données ; en ouvrant l’application ou en revenant dessus, une liste plus vieille est renouvelée. Dans **Moi, Paramètres**, on peut couper « Pour vous » et effacer les centres d’intérêt et les recherches.
+
+Pourquoi pas la connexion à un compte Google ? **L’API YouTube ne donne à aucune application l’historique de recherche ou de visionnage d’un compte, ni ses recommandations**, même avec une connexion : elle ne donne que les abonnements et les vidéos aimées, et demande une validation de Google. Une application qui affiche pourtant l’historique YouTube de l’utilisateur le fait en ouvrant YouTube dans une page web connectée à son compte, ce qui n’est pas reproductible ici de façon conforme (Google refuse la connexion dans un navigateur intégré, et contourner ce refus est interdit).
+
+### En direct
+
+La catégorie **En direct** liste les directs en cours (les plus regardés d’abord), reconnaissables comme sur YouTube : pastille rouge **EN DIRECT** et nombre de spectateurs sur la miniature, anneau rouge autour de la photo de la chaîne. Les directs à venir portent la mention « Programmé ». Cette liste coûte une recherche YouTube (100 unités) et n’est donc renouvelée par le serveur qu’une fois par heure.
+
+### Téléchargements
+
+L’icône en haut à droite de l’accueil ouvre l’écran **Téléchargements** : onglet **En cours** (fichiers lancés depuis un lien direct, avec avancement et annulation) et onglet **Enregistrés** (fichiers téléchargés et statuts WhatsApp enregistrés : lecture dans l’application, aperçu des images, suppression). Les vidéos YouTube n’y figurent pas (voir plus bas).
+
+### Statuts WhatsApp
+
+Le raccourci **WhatsApp** de l’accueil ouvre l’écran **Statuts WhatsApp**. NovaStream **ne se connecte pas** à WhatsApp : l’utilisateur autorise, avec le sélecteur de dossiers d’Android, la lecture du seul dossier `.Statuses` où WhatsApp (ou WhatsApp Business) garde les statuts déjà regardés ; l’application l’ouvre directement sur le bon dossier. Elle liste les images et les vidéos, les montre, et copie celles qu’on choisit dans **Images/NovaStream** ou **Films/NovaStream**, ce qui n’exige aucune permission de stockage sur Android 10 et plus (Android 9 et moins demandent l’écriture). Le nom de WhatsApp ne désigne ici que l’application tierce ; l’icône du raccourci est générique (pas le logo de WhatsApp) et l’écran rappelle que NovaStream n’est ni affiliée à WhatsApp ni approuvée par elle.
+
+### Hors connexion et économie de données
+
+- les **miniatures et photos de chaînes** déjà affichées sont gardées dans le stockage de l’application (150 Mo au plus) et s’affichent sans réseau ; elles sont **purgées tous les 25 jours**, car les règles de l’API YouTube interdisent de garder ses données plus de 30 jours. Elles ne sont donc pas « permanentes » ;
+- les **vidéos** ne se lisent pas hors connexion : le lecteur le dit tout de suite au lieu d’attendre ;
+- les **icônes des sites** sont téléchargées une seule fois, à la première ouverture après acceptation de la confidentialité, et gardées sur le téléphone ;
+- **Économiser les données** (activé par défaut, réglable dans Paramètres) charge des miniatures de 320 x 180 px et des photos de chaîne de 120 px ; les listes de moins d’une heure ne sont pas redemandées ; les réponses du serveur sont mises en cache ; seules les images visibles sont chargées.
 
 ### Navigateur intégré
 
@@ -26,6 +57,8 @@ Pour respecter les règles de l’API YouTube et de Google Play :
 - elle ne propose **ni téléchargement de vidéos YouTube, ni lecture en arrière-plan ou « piste audio seule », ni fenêtre flottante (popup)** pour ces vidéos : ces fonctions, courantes dans certaines applications concurrentes, sont interdites par les règles de l’API YouTube. Le lien direct (Dossiers) n’est pas prévu pour les adresses YouTube ;
 - certaines vidéos interdisent la lecture dans les applications : le lecteur propose alors **Regarder sur YouTube** ;
 - elle n’affiche pas les commentaires et ne permet pas d’aimer une vidéo (cela demande un compte Google) ;
+- elle **ne reprend pas l’historique de recherche ou de visionnage du compte YouTube de l’utilisateur** (inaccessible par l’API, voir « Pour vous ») et ne retrouve pas ses recherches dans l’application YouTube : ses recherches récentes sont locales à NovaStream ;
+- elle ne reproduit pas les onglets Instagram, Facebook et Image ni les filtres Type, Durée et Date d’ajout d’autres applications : la recherche propose Tout, Listes de lecture et les catégories ;
 - elle ne garde pas de données YouTube plus de 7 jours ;
 - elle ne demande aucun compte et ne stocke aucun jeton ; la clé d’API YouTube n’est jamais dans l’APK.
 
@@ -38,7 +71,7 @@ Application Android ──► Serveur NovaStream ──► API YouTube Data v3
                         page publique /privacy
 ```
 
-Pour les **listes** (accueil, recherche, vidéos enregistrées), l’application ne parle jamais directement à l’API YouTube : elle interroge le serveur du dossier [`backend/`](backend/README.md), qui garde la clé d’API et économise le quota (il renvoie aussi la photo de chaque chaîne et le nombre de « J’aime »). Pour la **lecture**, le lecteur officiel de YouTube se connecte à YouTube lui-même. Sur le téléphone, Room conserve les vidéos enregistrées et la bibliothèque ; le flux est mis en cache 7 jours pour l’affichage hors ligne.
+Pour les **listes** (accueil, recherche, vidéos enregistrées), l’application ne parle jamais directement à l’API YouTube : elle interroge le serveur du dossier [`backend/`](backend/README.md), qui garde la clé d’API et économise le quota (il renvoie aussi la photo de chaque chaîne et le nombre de « J’aime »). Pour la **lecture**, le lecteur officiel de YouTube se connecte à YouTube lui-même. Sur le téléphone, Room conserve les vidéos enregistrées et la bibliothèque ; les listes sont mises en cache 7 jours au plus pour l’affichage hors ligne, les images 25 jours au plus, et les centres d’intérêt, recherches récentes et statuts enregistrés restent dans des préférences privées de l’application.
 
 ## Installer l’application (test)
 
@@ -91,15 +124,15 @@ L’icône vient de `design/icon-master.png`. Pour la changer, remplace ce fichi
 
 ## Tests
 
-- Application : `gradle testDebugUnitTest` (formats, âge des vidéos, adresses web et règles de navigation, jeu, noms de fichiers, décodage JSON YouTube, thème, « À suivre »). La CI les lance à chaque poussée.
+- Application : `gradle testDebugUnitTest` (formats, âge des vidéos, adresses web et règles de navigation, jeu, noms de fichiers, décodage JSON YouTube dont directs et listes de lecture, thème, « À suivre », centres d’intérêt et classement « Pour vous », historique de recherche, fraîcheur des listes). La CI les lance à chaque poussée.
 - Serveur : `cd backend && npm test`.
 
 ## Avant de publier sur Google Play
 
 1. Confirmer l’identifiant d’application `com.novastream.app` (`app/build.gradle.kts`) : impossible à changer après la publication.
 2. Renseigner l’adresse e-mail de contact (voir plus haut).
-3. Décider du raccourci « 1XBET » de l’accueil (`HomeScreen.kt`) : c’est un site de paris, et la politique de Google Play sur les jeux d’argent est stricte. Recommandation : le retirer.
-4. Demander à YouTube une extension de quota (formulaire de conformité des services API) : le quota gratuit est de 10 000 unités par jour, une recherche en coûte 100 et les photos de chaînes ajoutent 1 unité par page de résultats.
+3. Le raccourci « 1XBET » (site de paris, très risqué pour Google Play) a été remplacé par **WhatsApp**. Relire la politique de Google Play sur les contenus d’autres personnes et la propriété intellectuelle avant de publier la fonction « Statuts WhatsApp » ; ne pas utiliser le logo de WhatsApp ; remplir la déclaration « Sécurité des données » (dossier des statuts lu sur le téléphone, rien envoyé).
+4. Demander à YouTube une extension de quota (formulaire de conformité des services API) : le quota gratuit est de 10 000 unités par jour, une recherche en coûte 100 (la liste « En direct » en consomme une par heure et par région, et la recherche mixte vidéos + listes de lecture 2 unités de plus) et les photos de chaînes ajoutent 1 unité par page de résultats.
 5. Respecter les règles de l’API YouTube pour toute fonction payante : l’accès aux vidéos YouTube et à leur lecture ne peut pas être vendu, les revenus doivent venir d’autre chose.
 6. Créer la clé de publication (Play App Signing), puis configurer et tester le build de release (R8 / minification) : seul le build de débogage est testé aujourd’hui.
 7. Remplir la fiche Play : politique de confidentialité, questionnaire « Sécurité des données », classification du contenu.
@@ -109,7 +142,7 @@ L’icône vient de `design/icon-master.png`. Pour la changer, remplace ce fichi
 
 ```
 app/                          application Android
-  src/main/java/…/novastream/ data, util, youtube, download, sites, ui
+  src/main/java/…/novastream/ data, util, youtube, download, sites, whatsapp, ui
   src/test/                   tests JUnit
 backend/                      serveur Cloudflare Worker et ses tests
 design/icon-master.png        image d’origine de l’icône
