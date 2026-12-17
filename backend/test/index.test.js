@@ -48,14 +48,20 @@ afterEach(() => {
 
 const id = (n) => `vid${String(n).padStart(8, "0")}`; // 11 caractères, comme un vrai identifiant
 
-function video(videoId, { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel" } = {}) {
+function video(
+  videoId,
+  { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel", categoryId, live, liveDetails } = {}
+) {
   return {
     id: videoId,
+    ...(liveDetails ? { liveStreamingDetails: liveDetails } : {}),
     snippet: {
       title: `Titre ${videoId}`,
       channelTitle: "Ma chaîne",
       channelId,
       publishedAt: "2026-01-02T03:04:05Z",
+      ...(categoryId ? { categoryId } : {}),
+      ...(live ? { liveBroadcastContent: live } : {}),
       thumbnails: {
         default: { url: `https://i.ytimg.com/vi/${videoId}/default.jpg` },
         medium: { url: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` },
@@ -262,6 +268,7 @@ describe("/api/youtube/feed", () => {
     const body = await response.json();
     assert.equal(body.nextPageToken, "NEXT_1");
     assert.deepEqual(body.items[0], {
+      kind: "video",
       id: id(1),
       title: `Titre ${id(1)}`,
       channelTitle: "Ma chaîne",
@@ -272,6 +279,10 @@ describe("/api/youtube/feed", () => {
       likeCount: "321",
       durationSeconds: "3723",
       publishedAt: "2026-01-02T03:04:05Z",
+      categoryId: "",
+      live: "",
+      liveViewers: "",
+      scheduledStart: "",
     });
     assert.equal(body.items[1].durationSeconds, "45");
     assert.equal(body.items[1].viewCount, "7");
@@ -280,7 +291,7 @@ describe("/api/youtube/feed", () => {
     assert.equal(channelCalls.length, 1);
     const [{ path, params }] = youtubeCalls;
     assert.equal(path, "videos");
-    assert.equal(params.part, "snippet,contentDetails,statistics");
+    assert.equal(params.part, "snippet,contentDetails,statistics,liveStreamingDetails");
     assert.equal(params.chart, "mostPopular");
     assert.equal(params.maxResults, "12");
     assert.equal(params.videoCategoryId, "10");
@@ -788,6 +799,420 @@ describe("nombre de « J'aime »", () => {
 });
 
 // ---------- protection contre les abus ----------
+
+// ---------- directs et catégorie ----------
+
+describe("catégorie et vidéos en direct", () => {
+  test("transmet la catégorie, et l'état « en direct » avec le nombre de spectateurs", async () => {
+    youtubeReply = () =>
+      jsonResponse({
+        items: [
+          video(id(1), { categoryId: "10" }),
+          video(id(2), {
+            live: "live",
+            duration: "P0D",
+            liveDetails: { concurrentViewers: "2473", scheduledStartTime: "2026-12-14T10:00:00Z" },
+          }),
+          video(id(3), { live: "upcoming", duration: "P0D", liveDetails: { scheduledStartTime: "2026-12-20T18:00:00Z" } }),
+          video(id(4), { live: "none" }),
+        ],
+      });
+    const { items } = await (await call("/api/youtube/feed")).json();
+    assert.equal(items[0].categoryId, "10");
+    assert.equal(items[0].live, "");
+    // Un direct : spectateurs, mais pas d'heure de début (déjà commencé).
+    assert.deepEqual([items[1].live, items[1].liveViewers, items[1].scheduledStart], ["live", "2473", ""]);
+    assert.equal(items[1].durationSeconds, "0");
+    // Un direct programmé : heure de début, pas de spectateurs.
+    assert.deepEqual([items[2].live, items[2].liveViewers, items[2].scheduledStart], ["upcoming", "", "2026-12-20T18:00:00Z"]);
+    // « none » (vidéo ordinaire ou direct terminé) : rien à signaler.
+    assert.deepEqual([items[3].live, items[3].liveViewers, items[3].scheduledStart], ["", "", ""]);
+  });
+
+  test("un direct dont le nombre de spectateurs est masqué reste un direct", async () => {
+    youtubeReply = () => jsonResponse({ items: [video(id(1), { live: "live", liveDetails: {} })] });
+    const { items } = await (await call("/api/youtube/feed")).json();
+    assert.deepEqual([items[0].live, items[0].liveViewers], ["live", ""]);
+  });
+
+  test("une catégorie sans liste populaire donne une liste vide, pas une erreur", async () => {
+    youtubeReply = () => youtubeError(404, "videoChartNotFound");
+    const response = await call("/api/youtube/feed?categoryId=29&regionCode=CD");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { items: [], nextPageToken: null });
+    assert.deepEqual(
+      youtubeCalls.map((c) => c.params.regionCode),
+      ["CD", "US"],
+      "on essaie aussi les États-Unis avant de conclure"
+    );
+  });
+
+  test("si seuls les États-Unis ont la liste de cette catégorie, on la prend", async () => {
+    youtubeReply = ({ params }) =>
+      params.regionCode === "CD" ? youtubeError(404, "videoChartNotFound") : jsonResponse({ items: [video(id(1))] });
+    const body = await (await call("/api/youtube/feed?categoryId=29&regionCode=CD")).json();
+    assert.equal(body.items.length, 1);
+  });
+});
+
+describe("/api/youtube/live", () => {
+  const withDb = (db, extra = {}) => ({ ...ENV, NOVASTREAM_DB: db, ...extra });
+  const liveReply =
+    (ids = [id(1), id(2)], next = "NEXT_L") =>
+    ({ path, params }) => {
+      if (path === "search") return jsonResponse({ items: ids.map((videoId) => ({ id: { kind: "youtube#video", videoId } })), nextPageToken: next });
+      if (path === "videos") {
+        return jsonResponse({
+          items: params.id.split(",").map((videoId) => video(videoId, { live: "live", duration: "P0D", liveDetails: { concurrentViewers: "10" } })),
+        });
+      }
+      throw new Error(`appel inattendu : ${path}`);
+    };
+  const searchCount = () => youtubeCalls.filter((c) => c.path === "search").length;
+
+  test("cherche les directs en cours, les plus regardés d'abord, puis complète les détails", async () => {
+    youtubeReply = liveReply();
+    const response = await call("/api/youtube/live?regionCode=fr&pageToken=PAGE_2");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.items.map((item) => [item.id, item.live, item.liveViewers]),
+      [
+        [id(1), "live", "10"],
+        [id(2), "live", "10"],
+      ]
+    );
+    assert.equal(body.nextPageToken, "NEXT_L");
+
+    const [search] = youtubeCalls;
+    assert.equal(search.path, "search");
+    assert.equal(search.params.eventType, "live");
+    assert.equal(search.params.type, "video");
+    assert.equal(search.params.order, "viewCount");
+    assert.equal(search.params.regionCode, "FR");
+    assert.equal(search.params.pageToken, "PAGE_2");
+    assert.equal(search.params.q, undefined, "pas de texte : tous les directs");
+    assert.equal(search.params.maxResults, "12");
+  });
+
+  test("garde la liste une heure en base : le deuxième appel ne coûte rien à YouTube", async () => {
+    const db = fakeDb();
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    youtubeReply = liveReply();
+
+    const first = await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
+    const second = await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
+
+    assert.equal(searchCount(), 1);
+    assert.deepEqual(await second.json(), await first.json());
+    assert.deepEqual([...db.searchCache.keys()], ["live|CD|"]);
+    const { expiresAt } = db.searchCache.get("live|CD|");
+    assert.ok(Math.abs(expiresAt - (nowSeconds + 3600)) <= 5, "une heure");
+    assert.equal(db.usage.get(quotaDay()), 1);
+    assert.deepEqual(db.unexpected, []);
+  });
+
+  test("compte dans le plafond de recherches du jour", async () => {
+    const db = fakeDb();
+    db.usage.set(quotaDay(), 90);
+    youtubeReply = liveReply();
+    const response = await call("/api/youtube/live", { env: withDb(db) });
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).code, "quota_exceeded");
+    assert.equal(youtubeCalls.length, 0);
+  });
+
+  test("une page, une région : chacune a sa propre entrée dans le cache", async () => {
+    const db = fakeDb();
+    youtubeReply = liveReply();
+    await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
+    await call("/api/youtube/live?regionCode=FR", { env: withDb(db) });
+    await call("/api/youtube/live?regionCode=FR&pageToken=P2", { env: withDb(db) });
+    assert.deepEqual([...db.searchCache.keys()].sort(), ["live|CD|", "live|FR|", "live|FR|P2"]);
+  });
+
+  test("refuse un jeton de page invalide avant tout appel à YouTube", async () => {
+    const response = await call("/api/youtube/live?pageToken=mauvais%20jeton");
+    assert.equal(response.status, 400);
+    assert.equal(youtubeCalls.length, 0);
+  });
+});
+
+// ---------- recherche avec listes de lecture ----------
+
+describe("recherche : vidéos et listes de lecture", () => {
+  const PL = "PLabcdefghij1234567890";
+  const withDb = (db, extra = {}) => ({ ...ENV, NOVASTREAM_DB: db, ...extra });
+
+  const playlistSnippet = {
+    title: "Mix - Titre (extrait de la recherche)",
+    channelTitle: "Chaîne du mix",
+    channelId: "UC_mix",
+    thumbnails: { high: { url: "https://i.ytimg.com/vi/mix/hqdefault.jpg" } },
+  };
+
+  /** Recherche : une vidéo, une liste de lecture, une vidéo (dans cet ordre) ; « playlists » : 23 vidéos. */
+  function mixedReply({ playlistsFail = false } = {}) {
+    return ({ path, params }) => {
+      if (path === "search") {
+        return jsonResponse({
+          items: [
+            { id: { kind: "youtube#video", videoId: id(1) } },
+            { id: { kind: "youtube#playlist", playlistId: PL }, snippet: playlistSnippet },
+            { id: { kind: "youtube#video", videoId: id(2) } },
+          ],
+          nextPageToken: "NEXT_M",
+        });
+      }
+      if (path === "videos") return jsonResponse({ items: params.id.split(",").reverse().map((videoId) => video(videoId)) });
+      if (path === "playlists") {
+        if (playlistsFail) return youtubeError(500, "backendError");
+        return jsonResponse({
+          items: [{ id: PL, snippet: { ...playlistSnippet, title: "Mix - Titre" }, contentDetails: { itemCount: 23 } }],
+        });
+      }
+      throw new Error(`appel inattendu : ${path}`);
+    };
+  }
+
+  const paths = () => youtubeCalls.map((c) => c.path).sort();
+
+  test("scope=all : vidéos et listes mélangées, dans l'ordre de YouTube", async () => {
+    youtubeReply = mixedReply();
+    const response = await call("/api/youtube/search?q=darasa&scope=all");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.items.map((item) => [item.kind, item.id]),
+      [
+        ["video", id(1)],
+        ["playlist", PL],
+        ["video", id(2)],
+      ]
+    );
+    assert.deepEqual(body.items[1], {
+      kind: "playlist",
+      id: PL,
+      title: "Mix - Titre",
+      channelTitle: "Chaîne du mix",
+      channelId: "UC_mix",
+      thumbnailUrl: "https://i.ytimg.com/vi/mix/hqdefault.jpg",
+      itemCount: "23",
+    });
+    assert.equal(body.nextPageToken, "NEXT_M");
+
+    const search = youtubeCalls.find((c) => c.path === "search");
+    assert.equal(search.params.type, "video,playlist");
+    assert.deepEqual(paths(), ["playlists", "search", "videos"], "un seul appel pour toutes les listes");
+    assert.equal(youtubeCalls.find((c) => c.path === "playlists").params.id, PL);
+    assert.equal(youtubeCalls.find((c) => c.path === "videos").params.id, `${id(1)},${id(2)}`);
+  });
+
+  test("la catégorie n'est pas transmise à YouTube avec des listes de lecture (il la refuserait)", async () => {
+    youtubeReply = mixedReply();
+    await call("/api/youtube/search?q=darasa&scope=all&categoryId=10");
+    assert.equal(youtubeCalls.find((c) => c.path === "search").params.videoCategoryId, undefined);
+  });
+
+  test("scope=playlists : listes seules, sans appel « videos »", async () => {
+    youtubeReply = ({ path }) => {
+      if (path === "search") return jsonResponse({ items: [{ id: { kind: "youtube#playlist", playlistId: PL }, snippet: playlistSnippet }] });
+      if (path === "playlists") return jsonResponse({ items: [{ id: PL, snippet: playlistSnippet, contentDetails: { itemCount: 5 } }] });
+      throw new Error(`appel inattendu : ${path}`);
+    };
+    const body = await (await call("/api/youtube/search?q=darasa&scope=playlists")).json();
+    assert.deepEqual(
+      body.items.map((item) => [item.kind, item.itemCount]),
+      [["playlist", "5"]]
+    );
+    assert.equal(youtubeCalls[0].params.type, "playlist");
+    assert.deepEqual(paths(), ["playlists", "search"]);
+  });
+
+  test("sans liste de lecture dans les résultats, aucun appel « playlists »", async () => {
+    youtubeReply = ({ path, params }) =>
+      path === "search"
+        ? jsonResponse({ items: [{ id: { videoId: id(1) } }] })
+        : jsonResponse({ items: params.id.split(",").map((videoId) => video(videoId)) });
+    const body = await (await call("/api/youtube/search?q=nova&scope=all")).json();
+    assert.equal(body.items.length, 1);
+    assert.deepEqual(paths(), ["search", "videos"]);
+  });
+
+  test("si « playlists » échoue, la liste est servie avec ce que la recherche a donné, sans nombre de vidéos", async () => {
+    youtubeReply = mixedReply({ playlistsFail: true });
+    const response = await call("/api/youtube/search?q=darasa&scope=all");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.items.map((item) => item.id),
+      [id(1), PL, id(2)]
+    );
+    assert.equal(body.items[1].title, "Mix - Titre (extrait de la recherche)");
+    assert.equal(body.items[1].itemCount, "");
+    assert.ok(logged.every((line) => !line.includes(API_KEY)));
+  });
+
+  test("sans « scope », la recherche reste une recherche de vidéos seules, comme avant", async () => {
+    youtubeReply = ({ path, params }) =>
+      path === "search"
+        ? jsonResponse({ items: [{ id: { videoId: id(1) } }] })
+        : jsonResponse({ items: params.id.split(",").map((videoId) => video(videoId)) });
+    await call("/api/youtube/search?q=nova");
+    assert.equal(youtubeCalls[0].params.type, "video");
+  });
+
+  test("une portée inconnue est refusée avant tout appel à YouTube", async () => {
+    for (const scope of ["tout", "VIDEOS", "constructor", "__proto__", "toString"]) {
+      const response = await call(`/api/youtube/search?q=nova&scope=${scope}`);
+      assert.equal(response.status, 400, scope);
+      assert.equal((await response.json()).code, "bad_request");
+    }
+    assert.equal(youtubeCalls.length, 0);
+  });
+
+  test("chaque portée a sa propre entrée dans le cache", async () => {
+    const db = fakeDb();
+    youtubeReply = mixedReply();
+    await call("/api/youtube/search?q=Nova", { env: withDb(db) });
+    await call("/api/youtube/search?q=Nova&scope=all", { env: withDb(db) });
+    await call("/api/youtube/search?q=Nova&scope=playlists", { env: withDb(db) });
+    assert.deepEqual(
+      [...db.searchCache.keys()].sort(),
+      ["search-all|CD|||nova", "search-playlists|CD|||nova", "search|CD|||nova"].sort()
+    );
+  });
+
+  test("une recherche mélangée gardée en base garde aussi les listes de lecture", async () => {
+    const db = fakeDb();
+    youtubeReply = mixedReply();
+    const first = await (await call("/api/youtube/search?q=nova&scope=all", { env: withDb(db) })).json();
+    const callsBefore = youtubeCalls.length;
+    const second = await (await call("/api/youtube/search?q=nova&scope=all", { env: withDb(db) })).json();
+    assert.equal(youtubeCalls.length, callsBefore);
+    assert.deepEqual(second, first);
+  });
+});
+
+// ---------- une liste de lecture ----------
+
+describe("/api/youtube/playlist", () => {
+  const PL = "PLabcdefghij1234567890";
+
+  function playlistReply({ entries = [id(1), id(2)], next = "NEXT_P", infoFails = false } = {}) {
+    return ({ path, params }) => {
+      if (path === "playlistItems") {
+        return jsonResponse({
+          items: entries.map((videoId) => ({ contentDetails: videoId === null ? {} : { videoId } })),
+          nextPageToken: next,
+        });
+      }
+      if (path === "playlists") {
+        if (infoFails) return youtubeError(500, "backendError");
+        return jsonResponse({
+          items: [
+            {
+              id: PL,
+              snippet: {
+                title: "Ma liste",
+                channelTitle: "Ma chaîne",
+                channelId: "UC_channel",
+                thumbnails: { high: { url: "https://i.ytimg.com/vi/a/hqdefault.jpg" } },
+              },
+              contentDetails: { itemCount: 2 },
+            },
+          ],
+        });
+      }
+      if (path === "videos") return jsonResponse({ items: params.id.split(",").reverse().map((videoId) => video(videoId)) });
+      throw new Error(`appel inattendu : ${path}`);
+    };
+  }
+
+  test("première page : les informations de la liste, ses vidéos dans l'ordre et la page suivante", async () => {
+    youtubeReply = playlistReply();
+    const response = await call(`/api/youtube/playlist?id=${PL}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "public, max-age=300");
+    const body = await response.json();
+    assert.deepEqual(
+      body.items.map((item) => item.id),
+      [id(1), id(2)]
+    );
+    assert.equal(body.items[0].kind, "video");
+    assert.equal(body.nextPageToken, "NEXT_P");
+    assert.deepEqual(body.playlist, {
+      kind: "playlist",
+      id: PL,
+      title: "Ma liste",
+      channelTitle: "Ma chaîne",
+      channelId: "UC_channel",
+      thumbnailUrl: "https://i.ytimg.com/vi/a/hqdefault.jpg",
+      itemCount: "2",
+    });
+
+    const page = youtubeCalls.find((c) => c.path === "playlistItems");
+    assert.equal(page.params.playlistId, PL);
+    assert.equal(page.params.part, "contentDetails");
+    assert.equal(page.params.maxResults, "25");
+    assert.equal(page.params.pageToken, undefined);
+  });
+
+  test("pages suivantes : pas de nouvel appel pour les informations de la liste", async () => {
+    youtubeReply = playlistReply({ next: null });
+    const body = await (await call(`/api/youtube/playlist?id=${PL}&pageToken=PAGE_2`)).json();
+    assert.equal(body.playlist, null);
+    assert.equal(body.nextPageToken, null);
+    assert.equal(youtubeCalls.filter((c) => c.path === "playlists").length, 0);
+    assert.equal(youtubeCalls.find((c) => c.path === "playlistItems").params.pageToken, "PAGE_2");
+  });
+
+  test("ignore les entrées privées ou supprimées (sans identifiant valide) et les doublons", async () => {
+    youtubeReply = playlistReply({ entries: [id(1), null, "pas-valide", id(1), id(2)] });
+    const body = await (await call(`/api/youtube/playlist?id=${PL}`)).json();
+    assert.deepEqual(
+      body.items.map((item) => item.id),
+      [id(1), id(2)]
+    );
+    assert.equal(youtubeCalls.find((c) => c.path === "videos").params.id, `${id(1)},${id(2)}`);
+  });
+
+  test("une liste vide : aucune vidéo, aucun appel « videos »", async () => {
+    youtubeReply = playlistReply({ entries: [], next: null });
+    const body = await (await call(`/api/youtube/playlist?id=${PL}`)).json();
+    assert.deepEqual(body.items, []);
+    assert.equal(youtubeCalls.filter((c) => c.path === "videos").length, 0);
+  });
+
+  test("si les informations de la liste sont indisponibles, ses vidéos sont tout de même servies", async () => {
+    youtubeReply = playlistReply({ infoFails: true });
+    const response = await call(`/api/youtube/playlist?id=${PL}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.playlist, null);
+    assert.equal(body.items.length, 2);
+    assert.ok(logged.every((line) => !line.includes(API_KEY)));
+  });
+
+  test("une liste supprimée ou privée devient 404 not_found", async () => {
+    for (const reason of ["playlistNotFound", "playlistForbidden"]) {
+      youtubeReply = () => youtubeError(404, reason);
+      const response = await call(`/api/youtube/playlist?id=${PL}`);
+      assert.equal(response.status, 404, reason);
+      assert.equal((await response.json()).code, "not_found");
+    }
+  });
+
+  test("refuse un identifiant ou un jeton mal formé avant tout appel à YouTube", async () => {
+    const invalid = ["", "id=", "id=court", `id=${"a".repeat(65)}`, `id=${PL}%20x`, `id=${PL}&pageToken=mauvais%20jeton`];
+    for (const query of invalid) {
+      const response = await call(`/api/youtube/playlist?${query}`);
+      assert.equal(response.status, 400, query);
+      assert.equal((await response.json()).code, "bad_request");
+    }
+    assert.equal(youtubeCalls.length, 0);
+  });
+});
 
 describe("limite de débit", () => {
   test("refuse avec 429 et Retry-After quand la limite par adresse IP est dépassée", async () => {
