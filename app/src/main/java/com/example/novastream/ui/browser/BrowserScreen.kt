@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
 import com.example.novastream.ui.common.EmptyState
+import com.example.novastream.ui.common.FitText
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.displayUrl
 import com.example.novastream.util.resolveWebAddress
@@ -141,11 +142,11 @@ fun BrowserScreen(
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (field.text.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.browser_address_hint),
+                                    // Jamais coupé : la police rétrécit si la place manque.
+                                    FitText(
+                                        text = stringResource(R.string.browser_address_hint),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 innerTextField()
