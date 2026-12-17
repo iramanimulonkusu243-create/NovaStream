@@ -1,5 +1,6 @@
 package com.example.novastream.youtube
 
+import com.example.novastream.util.isValidPlaylistId
 import com.example.novastream.util.isValidVideoId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,21 +22,44 @@ class YouTubeRepository(
     /**
      * @param youtubeCategoryId identifiant de catégorie YouTube, null pour « Tous »
      * @param forceRefresh true pour un geste « tirer pour actualiser » : ignore le cache HTTP de l'appareil
+     * @param scope pour une recherche : vidéos seules, vidéos et listes de lecture mélangées, ou listes seules
      */
     suspend fun load(
         query: String,
         youtubeCategoryId: String?,
         pageToken: String? = null,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        scope: SearchScope = SearchScope.VIDEOS
     ): YouTubeFeedResult = withContext(Dispatchers.IO) {
-        val endpoint = if (query.isBlank()) "/api/youtube/feed" else "/api/youtube/search"
+        val searching = query.isNotBlank()
+        val endpoint = if (searching) "/api/youtube/search" else "/api/youtube/feed"
         val params = mutableListOf<String>()
-        if (query.isNotBlank()) params += "q=" + URLEncoder.encode(query.trim(), "UTF-8")
-        if (youtubeCategoryId != null) params += "categoryId=$youtubeCategoryId"
+        if (searching) params += "q=" + URLEncoder.encode(query.trim(), "UTF-8")
+        // YouTube n'accepte une catégorie que pour des vidéos seules.
+        if (youtubeCategoryId != null && (!searching || scope == SearchScope.VIDEOS)) params += "categoryId=$youtubeCategoryId"
+        if (searching && scope != SearchScope.VIDEOS) params += "scope=${scope.param}"
         if (!pageToken.isNullOrBlank()) params += "pageToken=" + URLEncoder.encode(pageToken, "UTF-8")
         params += "regionCode=$regionCode"
         request("$baseUrl$endpoint?${params.joinToString("&")}", useCache = !forceRefresh)
     }
+
+    /** Directs en cours, les plus regardés d'abord. */
+    suspend fun live(pageToken: String? = null, forceRefresh: Boolean = false): YouTubeFeedResult =
+        withContext(Dispatchers.IO) {
+            val params = mutableListOf<String>()
+            if (!pageToken.isNullOrBlank()) params += "pageToken=" + URLEncoder.encode(pageToken, "UTF-8")
+            params += "regionCode=$regionCode"
+            request("$baseUrl/api/youtube/live?${params.joinToString("&")}", useCache = !forceRefresh)
+        }
+
+    /** Une page des vidéos d'une liste de lecture ; la première page porte aussi les informations de la liste. */
+    suspend fun playlist(playlistId: String, pageToken: String? = null): YouTubeFeedResult =
+        withContext(Dispatchers.IO) {
+            if (!isValidPlaylistId(playlistId)) return@withContext YouTubeFeedResult(emptyList(), null, FeedError.SERVICE)
+            val params = mutableListOf("id=$playlistId")
+            if (!pageToken.isNullOrBlank()) params += "pageToken=" + URLEncoder.encode(pageToken, "UTF-8")
+            request("$baseUrl/api/youtube/playlist?${params.joinToString("&")}", useCache = true)
+        }
 
     /** Titre, chaîne, miniature… de vidéos déjà connues par leur identifiant (écran « Mes dossiers »). */
     suspend fun details(ids: List<String>): Map<String, YouTubeVideo> = withContext(Dispatchers.IO) {

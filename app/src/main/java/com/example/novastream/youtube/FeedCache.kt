@@ -4,10 +4,18 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Clé d'une liste de résultats de recherche dans [FeedCache] : catégorie choisie, sinon portée (tout / listes). */
+fun searchCacheKey(youtubeCategoryId: String?, scope: SearchScope): String =
+    if (youtubeCategoryId != null) "videos/$youtubeCategoryId" else "scope/${scope.param}"
+
+/** Une liste lue dans [FeedCache], avec l'instant où elle a été enregistrée. */
+data class CachedFeed(val result: YouTubeFeedResult, val savedAt: Long)
+
 /**
  * Dernière première page de chaque liste (catégorie ou recherche), pour afficher quelque chose tout de suite
  * et hors connexion. Les règles de l'API YouTube interdisent de garder ces données plus de 30 jours :
  * ici elles expirent après 7 jours, sont limitées à [MAX_ENTRIES] listes et purgées au démarrage de l'app.
+ * Une liste de moins d'une heure est réutilisée sans appeler le réseau (voir [isStale]).
  */
 class FeedCache(
     context: Context,
@@ -15,29 +23,35 @@ class FeedCache(
 ) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun read(query: String, categoryId: String): YouTubeFeedResult? {
+    fun read(query: String, categoryId: String): YouTubeFeedResult? = readEntry(query, categoryId)?.result
+
+    fun readEntry(query: String, categoryId: String): CachedFeed? {
         val raw = prefs.getString(key(query, categoryId), null) ?: return null
         return runCatching {
             val root = JSONObject(raw)
-            val age = now() - root.optLong("savedAt", 0L)
+            val savedAt = root.optLong("savedAt", 0L)
+            val age = now() - savedAt
             val sameList = root.optString("query") == normalize(query) && root.optString("category") == categoryId
             if (age !in 0..MAX_AGE_MS || !sameList) {
                 null
             } else {
-                val videos = parseVideoList(root.optJSONArray("items"))
-                if (videos.isEmpty()) {
+                val items = parseItemList(root.optJSONArray("items"))
+                if (items.isEmpty()) {
                     null
                 } else {
-                    YouTubeFeedResult(videos, root.optString("nextPageToken").takeIf { it.isNotBlank() })
+                    CachedFeed(
+                        YouTubeFeedResult(items, root.optString("nextPageToken").takeIf { it.isNotBlank() }),
+                        savedAt
+                    )
                 }
             }
         }.getOrNull()
     }
 
     fun write(query: String, categoryId: String, result: YouTubeFeedResult) {
-        if (result.videos.isEmpty()) return
+        if (result.items.isEmpty()) return
         val items = JSONArray()
-        result.videos.forEach { items.put(it.toJson()) }
+        result.items.forEach { items.put(it.toJsonObject()) }
         val json = JSONObject()
             .put("savedAt", now())
             .put("query", normalize(query))

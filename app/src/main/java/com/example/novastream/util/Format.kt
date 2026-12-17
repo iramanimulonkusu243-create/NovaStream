@@ -107,3 +107,8 @@ private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
 /** Un identifiant de vidéo YouTube fait toujours 11 caractères [A-Za-z0-9_-]. */
 fun isValidVideoId(value: String): Boolean = VIDEO_ID.matches(value)
+
+private val PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{12,64}$")
+
+/** Un identifiant de liste de lecture : 12 à 64 caractères [A-Za-z0-9_-] (13 pour un « Mix », 34 pour une liste classique). */
+fun isValidPlaylistId(value: String): Boolean = PLAYLIST_ID.matches(value)
