@@ -54,7 +54,12 @@ fun youTubePlaceholder(videoId: String): YouTubeVideo = YouTubeVideo(
 )
 
 /** Raisons d'échec d'un chargement. Le texte affiché est choisi par l'interface (ressources). */
-enum class FeedError { OFFLINE, SERVICE, RATE_LIMITED, QUOTA, EMPTY }
+enum class FeedError {
+    OFFLINE, SERVICE, RATE_LIMITED, QUOTA, EMPTY,
+
+    /** Le serveur répond « introuvable » (HTTP 404) : fonction pas encore installée sur le serveur, ou liste supprimée. */
+    UNAVAILABLE
+}
 
 data class YouTubeFeedResult(
     /** Vidéos et listes de lecture, dans l'ordre de YouTube. */

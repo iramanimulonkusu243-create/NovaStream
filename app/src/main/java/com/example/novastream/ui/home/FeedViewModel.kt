@@ -92,6 +92,7 @@ fun FeedError.messageRes(): Int = when (this) {
     FeedError.RATE_LIMITED -> R.string.feed_error_rate_limited
     FeedError.QUOTA -> R.string.feed_error_quota
     FeedError.EMPTY -> R.string.feed_error_empty
+    FeedError.UNAVAILABLE -> R.string.feed_error_unavailable
 }
 
 private enum class LoadMode {

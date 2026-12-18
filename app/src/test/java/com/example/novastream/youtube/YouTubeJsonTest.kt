@@ -177,6 +177,14 @@ class YouTubeJsonTest {
     }
 
     @Test
+    fun routeIntrouvableEstUneFonctionIndisponible() {
+        // Ancien serveur sans la route des directs : « Not found » sans code, ou nouveau serveur avec le code not_found.
+        assertEquals(FeedError.UNAVAILABLE, classifyError(404, """{"error":"Not found"}"""))
+        assertEquals(FeedError.UNAVAILABLE, classifyError(404, """{"error":"Not found","code":"not_found"}"""))
+        assertEquals(FeedError.UNAVAILABLE, classifyError(404, ""))
+    }
+
+    @Test
     fun autresErreursSontDesErreursDeService() {
         assertEquals(FeedError.SERVICE, classifyError(500, "<html>oups</html>"))
         assertEquals(FeedError.SERVICE, classifyError(502, ""))

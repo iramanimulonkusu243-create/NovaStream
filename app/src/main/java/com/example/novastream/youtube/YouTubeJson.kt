@@ -141,6 +141,8 @@ fun classifyError(httpCode: Int, body: String): FeedError {
     return when {
         serverCode == "quota_exceeded" -> FeedError.QUOTA
         serverCode == "rate_limited" || httpCode == 429 -> FeedError.RATE_LIMITED
+        // Route inconnue du serveur (ancienne version sans les directs ni les listes) ou liste de lecture introuvable.
+        httpCode == 404 -> FeedError.UNAVAILABLE
         else -> FeedError.SERVICE
     }
 }
