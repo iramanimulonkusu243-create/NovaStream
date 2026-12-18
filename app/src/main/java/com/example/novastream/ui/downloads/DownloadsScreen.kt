@@ -8,6 +8,8 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,14 +58,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.novastream.R
+import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.data.SavedMediaStore
 import com.example.novastream.download.DownloadEntry
 import com.example.novastream.download.DownloadState
 import com.example.novastream.download.DownloadsRepository
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.ImagePreviewDialog
+import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.ScreenHeader
 import com.example.novastream.ui.common.VideoFrameThumbnail
+import com.example.novastream.ui.library.LibraryScreen
+import com.example.novastream.ui.library.LibraryViewModel
+import com.example.novastream.youtube.YouTubeVideo
 import java.io.File
 
 /** Une ligne de l'onglet « Enregistrés » : un téléchargement terminé ou un statut WhatsApp enregistré. */
@@ -79,10 +85,17 @@ private data class SavedRow(
     val uri: String?
 )
 
+private const val TAB_AUTO = -1
+private const val TAB_ACTIVE = 0
+private const val TAB_SAVED = 1
+private const val TAB_VIDEOS = 2
+
 /**
- * Téléchargements de NovaStream : « En cours » (avec avancement) et « Enregistrés » (fichiers terminés et statuts
- * WhatsApp). Un fichier vidéo ou audio se lit dans NovaStream, une image s'affiche en grand, le reste s'ouvre avec
- * une autre application.
+ * « Mes dossiers » : l'écran unique que l'onglet du bas et l'icône Téléchargements de l'accueil ouvrent tous les deux.
+ * Trois onglets : « En cours » (téléchargements, avec avancement), « Enregistrés » (fichiers terminés et statuts
+ * WhatsApp) et « Mes vidéos » (vidéos YouTube enregistrées, vidéos du téléphone, lien direct).
+ * Un fichier vidéo ou audio se lit dans NovaStream, une image s'affiche en grand, le reste s'ouvre avec une autre
+ * application.
  *
  * Les vidéos YouTube ne se téléchargent pas ici : les règles de YouTube l'interdisent.
  */
@@ -90,8 +103,11 @@ private data class SavedRow(
 fun DownloadsScreen(
     repository: DownloadsRepository,
     savedMedia: SavedMediaStore,
+    library: LibraryViewModel,
     onPlay: (uri: String, title: String) -> Unit,
-    onBack: () -> Unit,
+    onOpenVideo: (video: YouTubeVideo, pool: List<YouTubeVideo>) -> Unit,
+    onPlayLocal: (LocalVideoEntity) -> Unit,
+    onPlayDirectLink: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -99,11 +115,13 @@ fun DownloadsScreen(
     val entries by entriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val statuses by savedMedia.items.collectAsStateWithLifecycle()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Tant que l'utilisateur n'a pas choisi d'onglet : « En cours » s'il y a des téléchargements, sinon « Enregistrés ».
+    var chosenTab by rememberSaveable { mutableIntStateOf(TAB_AUTO) }
     var preview by remember { mutableStateOf<Uri?>(null) }
     var toDelete by remember { mutableStateOf<SavedRow?>(null) }
 
     val activeRows = remember(entries) { entries.filter { it.state != DownloadState.COMPLETED } }
+    val tab = if (chosenTab != TAB_AUTO) chosenTab else if (activeRows.isNotEmpty()) TAB_ACTIVE else TAB_SAVED
     val savedRows = remember(entries, statuses) {
         val files = entries.filter { it.state == DownloadState.COMPLETED }
             .map { SavedRow("d${it.id}", it.title, it.mimeType, it.modifiedAt, it.id, null) }
@@ -142,76 +160,88 @@ fun DownloadsScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.downloads_title), onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.library_title))
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                label = {
-                    Text(
-                        if (activeRows.isEmpty()) stringResource(R.string.downloads_tab_active)
-                        else stringResource(R.string.downloads_tab_active_count, activeRows.size)
-                    )
-                }
+            NovaChip(
+                label = if (activeRows.isEmpty()) stringResource(R.string.downloads_tab_active)
+                else stringResource(R.string.downloads_tab_active_count, activeRows.size),
+                onClick = { chosenTab = TAB_ACTIVE },
+                selected = tab == TAB_ACTIVE
             )
-            FilterChip(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                label = { Text(stringResource(R.string.downloads_tab_saved)) }
+            NovaChip(
+                label = stringResource(R.string.downloads_tab_saved),
+                onClick = { chosenTab = TAB_SAVED },
+                selected = tab == TAB_SAVED
+            )
+            NovaChip(
+                label = stringResource(R.string.downloads_tab_videos),
+                onClick = { chosenTab = TAB_VIDEOS },
+                selected = tab == TAB_VIDEOS
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (tab == 0) {
-                if (activeRows.isEmpty()) {
-                    item(key = "empty_active") {
-                        EmptyState(
-                            icon = Icons.Outlined.Download,
-                            title = stringResource(R.string.downloads_active_empty_title),
-                            message = stringResource(R.string.downloads_active_empty_message)
+        if (tab == TAB_VIDEOS) {
+            LibraryScreen(
+                viewModel = library,
+                onOpenVideo = onOpenVideo,
+                onPlayLocal = onPlayLocal,
+                onPlayDirectLink = onPlayDirectLink,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (tab == TAB_ACTIVE) {
+                    if (activeRows.isEmpty()) {
+                        item(key = "empty_active") {
+                            EmptyState(
+                                icon = Icons.Outlined.Download,
+                                title = stringResource(R.string.downloads_active_empty_title),
+                                message = stringResource(R.string.downloads_active_empty_message)
+                            )
+                        }
+                    }
+                    items(activeRows, key = { "a${it.id}" }) { entry ->
+                        ActiveRow(
+                            entry = entry,
+                            onCancel = { repository.remove(entry.id) }
+                        )
+                    }
+                } else {
+                    if (savedRows.isEmpty()) {
+                        item(key = "empty_saved") {
+                            EmptyState(
+                                icon = Icons.Outlined.Folder,
+                                title = stringResource(R.string.downloads_saved_empty_title),
+                                message = stringResource(R.string.downloads_saved_empty_message)
+                            )
+                        }
+                    }
+                    items(savedRows, key = { it.key }) { row ->
+                        SavedFileRow(
+                            row = row,
+                            repository = repository,
+                            onOpen = { open(row) },
+                            onDelete = { toDelete = row }
                         )
                     }
                 }
-                items(activeRows, key = { "a${it.id}" }) { entry ->
-                    ActiveRow(
-                        entry = entry,
-                        onCancel = { repository.remove(entry.id) }
+                item(key = "youtube_note") {
+                    Text(
+                        stringResource(R.string.downloads_youtube_note),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
-            } else {
-                if (savedRows.isEmpty()) {
-                    item(key = "empty_saved") {
-                        EmptyState(
-                            icon = Icons.Outlined.Folder,
-                            title = stringResource(R.string.downloads_saved_empty_title),
-                            message = stringResource(R.string.downloads_saved_empty_message)
-                        )
-                    }
-                }
-                items(savedRows, key = { it.key }) { row ->
-                    SavedFileRow(
-                        row = row,
-                        repository = repository,
-                        onOpen = { open(row) },
-                        onDelete = { toDelete = row }
-                    )
-                }
-            }
-            item(key = "youtube_note") {
-                Text(
-                    stringResource(R.string.downloads_youtube_note),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

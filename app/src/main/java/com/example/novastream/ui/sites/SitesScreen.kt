@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import com.example.novastream.data.RecentSitesStore
 import com.example.novastream.sites.SiteCategory
 import com.example.novastream.sites.displayHost
 import com.example.novastream.sites.popularSites
+import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.ScreenHeader
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.SiteIcon
@@ -115,18 +115,18 @@ fun SitesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item(key = "favorites") {
-                FilterChip(
-                    selected = favoritesOnly,
+                NovaChip(
+                    label = stringResource(R.string.filter_favorites),
                     onClick = { favoritesOnly = !favoritesOnly },
-                    label = { Text(stringResource(R.string.filter_favorites)) },
+                    selected = favoritesOnly,
                     leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, tint = FavoriteColor) }
                 )
             }
             items(SiteCategory.entries, key = { it.name }) { option ->
-                FilterChip(
-                    selected = category == option,
+                NovaChip(
+                    label = stringResource(option.label),
                     onClick = { category = option },
-                    label = { Text(stringResource(option.label)) }
+                    selected = category == option
                 )
             }
         }

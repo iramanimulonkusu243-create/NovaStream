@@ -28,12 +28,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,11 +61,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.novastream.R
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.FitText
+import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.PlaylistCard
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.common.VideoCard
 import com.example.novastream.ui.theme.LiveColor
+import com.example.novastream.youtube.FeedError
 import com.example.novastream.youtube.SearchScope
 import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.YouTubeVideo
@@ -81,13 +81,19 @@ private val quickLinks = listOf(
     QuickLink("YouTube", "https://www.youtube.com/"),
     QuickLink("Facebook", "https://www.facebook.com/"),
     QuickLink("Snapchat", "https://www.snapchat.com/"),
-    QuickLink("YouTube Music", "https://music.youtube.com/")
+    QuickLink("Netflix", "https://www.netflix.com/")
 )
 
-/** Toutes les adresses dont l'icône est à télécharger dès la première ouverture (raccourcis de l'accueil). */
-val quickLinkUrls: List<String> = quickLinks.map { it.url }
+/**
+ * Site dont l'icône est celle du raccourci « Status » (statuts WhatsApp). Elle est téléchargée une fois depuis ce site,
+ * comme les icônes des autres raccourcis ; le raccourci, lui, ouvre l'écran des statuts de NovaStream.
+ */
+private const val WHATSAPP_ICON_URL = "https://www.whatsapp.com/"
 
-/** Vert « messagerie » du raccourci WhatsApp (icône générique : ce n'est pas le logo de WhatsApp). */
+/** Toutes les adresses dont l'icône est à télécharger dès la première ouverture (raccourcis de l'accueil). */
+val quickLinkUrls: List<String> = quickLinks.map { it.url } + WHATSAPP_ICON_URL
+
+/** Vert de la pastille de remplacement du raccourci « Status », tant que l'icône du site n'est pas téléchargée. */
 private val MessagingGreen = Color(0xFF25D366)
 
 /** Vérifie une fois par minute (tant que l'accueil est affiché) si la liste a plus d'une heure. */
@@ -199,9 +205,11 @@ fun HomeScreen(
                 }
                 if (error != null && state.items.isEmpty() && !state.loading) {
                     item(key = "error") {
+                        // « En direct » sans aucun direct : message dédié (ce n'est pas une panne).
+                        val noLive = error == FeedError.EMPTY && state.category == FeedCategory.LIVE && !state.searching
                         EmptyState(
                             icon = Icons.Outlined.CloudOff,
-                            title = stringResource(error.messageRes())
+                            title = stringResource(if (noLive) R.string.feed_error_empty_live else error.messageRes())
                         ) {
                             OutlinedButton(onClick = { viewModel.retry() }) {
                                 Text(stringResource(R.string.action_retry))
@@ -339,16 +347,18 @@ private fun CategoryChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "shorts") {
-            AssistChip(
+            // Puce d'action : elle ouvre l'onglet Shorts (selected = null : pas d'état « choisi »).
+            NovaChip(
+                label = stringResource(R.string.category_shorts),
                 onClick = onOpenShorts,
-                label = { Text(stringResource(R.string.category_shorts)) }
+                selected = null
             )
         }
         items(FeedCategory.entries.toList(), key = { it.id }) { category ->
-            FilterChip(
-                selected = category == selected,
+            NovaChip(
+                label = stringResource(category.label),
                 onClick = { onSelect(category) },
-                label = { Text(stringResource(category.label)) },
+                selected = category == selected,
                 leadingIcon = if (category == FeedCategory.LIVE) liveDot else null
             )
         }
@@ -364,24 +374,24 @@ private fun SearchFilters(state: FeedUiState, viewModel: FeedViewModel) {
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "scope_all") {
-            FilterChip(
-                selected = state.searchCategory == null && state.scope == SearchScope.ALL,
+            NovaChip(
+                label = stringResource(R.string.search_filter_all),
                 onClick = { viewModel.selectScope(SearchScope.ALL) },
-                label = { Text(stringResource(R.string.search_filter_all)) }
+                selected = state.searchCategory == null && state.scope == SearchScope.ALL
             )
         }
         item(key = "scope_playlists") {
-            FilterChip(
-                selected = state.searchCategory == null && state.scope == SearchScope.PLAYLISTS,
+            NovaChip(
+                label = stringResource(R.string.search_filter_playlists),
                 onClick = { viewModel.selectScope(SearchScope.PLAYLISTS) },
-                label = { Text(stringResource(R.string.search_filter_playlists)) }
+                selected = state.searchCategory == null && state.scope == SearchScope.PLAYLISTS
             )
         }
         items(FeedCategory.topics, key = { it.id }) { category ->
-            FilterChip(
-                selected = state.searchCategory == category,
+            NovaChip(
+                label = stringResource(category.label),
                 onClick = { viewModel.selectSearchCategory(category) },
-                label = { Text(stringResource(category.label)) }
+                selected = state.searchCategory == category
             )
         }
     }
@@ -401,7 +411,7 @@ private fun QuickLinks(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Les quatre premiers raccourcis, puis WhatsApp, puis YouTube Music (qui remplace WeScore).
+        // Les quatre premiers raccourcis, puis « Status » (statuts WhatsApp), puis Netflix.
         quickLinks.take(4).forEach { link ->
             QuickLinkTile(label = link.name, onClick = { onOpenSite(link.name, link.url) }, modifier = Modifier.weight(1f)) {
                 SiteIcon(
@@ -411,13 +421,21 @@ private fun QuickLinks(
                 )
             }
         }
-        QuickLinkTile(label = "WhatsApp", onClick = onOpenWhatsApp, modifier = Modifier.weight(1f)) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(MessagingGreen),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
+        QuickLinkTile(
+            label = stringResource(R.string.quick_link_status),
+            onClick = onOpenWhatsApp,
+            modifier = Modifier.weight(1f)
+        ) {
+            SiteIcon(
+                siteUrl = WHATSAPP_ICON_URL,
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                // Tant que l'icône n'est pas téléchargée (premier lancement hors connexion) : pastille verte générique.
+                placeholder = {
+                    Box(Modifier.fillMaxSize().background(MessagingGreen), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
+            )
         }
         quickLinks.drop(4).forEach { link ->
             QuickLinkTile(label = link.name, onClick = { onOpenSite(link.name, link.url) }, modifier = Modifier.weight(1f)) {

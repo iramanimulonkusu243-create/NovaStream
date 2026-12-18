@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -67,6 +66,7 @@ import coil.compose.AsyncImage
 import com.example.novastream.R
 import com.example.novastream.data.SavedMediaStore
 import com.example.novastream.ui.common.EmptyState
+import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.ImagePreviewDialog
 import com.example.novastream.ui.common.ScreenHeader
 import com.example.novastream.ui.common.VideoFrameThumbnail
@@ -215,15 +215,15 @@ fun StatusScreen(
             ) {
                 item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = tab == 0,
+                        NovaChip(
+                            label = stringResource(R.string.whatsapp_tab_images, images.size),
                             onClick = { tab = 0 },
-                            label = { Text(stringResource(R.string.whatsapp_tab_images, images.size)) }
+                            selected = tab == 0
                         )
-                        FilterChip(
-                            selected = tab == 1,
+                        NovaChip(
+                            label = stringResource(R.string.whatsapp_tab_videos, videos.size),
                             onClick = { tab = 1 },
-                            label = { Text(stringResource(R.string.whatsapp_tab_videos, videos.size)) }
+                            selected = tab == 1
                         )
                     }
                 }

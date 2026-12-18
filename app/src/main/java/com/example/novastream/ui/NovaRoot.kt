@@ -22,14 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -72,11 +70,12 @@ import com.example.novastream.sites.popularSites
 import com.example.novastream.ui.common.ImmersiveEffect
 import com.example.novastream.ui.common.LocalDataSaver
 import com.example.novastream.ui.common.LocalSiteIcons
+import com.example.novastream.ui.common.ShortsFilledIcon
+import com.example.novastream.ui.common.ShortsOutlinedIcon
 import com.example.novastream.ui.downloads.DownloadsScreen
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.home.HomeScreen
 import com.example.novastream.ui.home.quickLinkUrls
-import com.example.novastream.ui.library.LibraryScreen
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.ui.player.PlayerScreen
 import com.example.novastream.ui.player.PlayerSource
@@ -113,7 +112,6 @@ private object Routes {
     const val SETTINGS = "settings"
     const val SEARCH = "search"
     const val PLAYLIST = "playlist"
-    const val DOWNLOADS = "downloads"
     const val WHATSAPP = "whatsapp"
 }
 
@@ -128,8 +126,8 @@ private enum class Tab(
     val selectedIcon: ImageVector
 ) {
     HOME(Routes.HOME, R.string.tab_home, Icons.Outlined.Home, Icons.Filled.Home),
-    SHORTS(Routes.SHORTS, R.string.tab_shorts, Icons.Outlined.SmartDisplay, Icons.Filled.SmartDisplay),
-    LIBRARY(Routes.LIBRARY, R.string.tab_library, Icons.Outlined.Folder, Icons.Filled.Folder),
+    SHORTS(Routes.SHORTS, R.string.tab_shorts, ShortsOutlinedIcon, ShortsFilledIcon),
+    LIBRARY(Routes.LIBRARY, R.string.tab_library, Icons.Outlined.SaveAlt, Icons.Filled.SaveAlt),
     PROFILE(Routes.PROFILE, R.string.tab_profile, Icons.Outlined.Person, Icons.Filled.Person)
 }
 
@@ -317,7 +315,8 @@ private fun NovaNav(container: AppContainer) {
                         onOpenSites = { navigateTo(Routes.SITES) },
                         onOpenShorts = { openTab(Tab.SHORTS) },
                         onOpenSearch = { navigateTo(Routes.SEARCH) },
-                        onOpenDownloads = { navigateTo(Routes.DOWNLOADS) },
+                        // Même écran que l'onglet « Mes dossiers » de la barre du bas.
+                        onOpenDownloads = { openTab(Tab.LIBRARY) },
                         onOpenWhatsApp = { navigateTo(Routes.WHATSAPP) }
                     )
                 }
@@ -351,20 +350,12 @@ private fun NovaNav(container: AppContainer) {
                         onBack = { navController.popBackStack() }
                     )
                 }
-                composable(Routes.DOWNLOADS) {
-                    DownloadsScreen(
-                        repository = container.downloads,
-                        savedMedia = container.savedMedia,
-                        onPlay = playDownloaded,
-                        onBack = { navController.popBackStack() }
-                    )
-                }
                 composable(Routes.WHATSAPP) {
                     StatusScreen(
                         savedMedia = container.savedMedia,
                         folderStore = container.statusFolders,
                         onPlay = playDownloaded,
-                        onOpenDownloads = { navigateTo(Routes.DOWNLOADS) },
+                        onOpenDownloads = { openTab(Tab.LIBRARY) },
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -372,8 +363,11 @@ private fun NovaNav(container: AppContainer) {
                     ShortsScreen(fullscreen = fullscreen, onOpenExternal = openPhoneLink)
                 }
                 composable(Routes.LIBRARY) {
-                    LibraryScreen(
-                        viewModel = libraryViewModel,
+                    DownloadsScreen(
+                        repository = container.downloads,
+                        savedMedia = container.savedMedia,
+                        library = libraryViewModel,
+                        onPlay = playDownloaded,
                         onOpenVideo = openVideo,
                         onPlayLocal = { video ->
                             playerViewModel.open(PlayerSource.Local(video.uri, video.title))

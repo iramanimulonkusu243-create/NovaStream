@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +68,7 @@ import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.download.AuthorizedDownload
 import com.example.novastream.ui.common.ChannelAvatar
 import com.example.novastream.ui.common.EmptyState
+import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.theme.FavoriteColor
 import com.example.novastream.util.isHttpsUrl
@@ -150,20 +150,13 @@ fun LibraryScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item(key = "title") {
-            Column {
-                Text(
-                    stringResource(R.string.library_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    stringResource(R.string.library_count, saved.size + local.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        // Le titre « Mes dossiers » est celui de l'écran qui contient cet onglet (voir DownloadsScreen).
+        item(key = "count") {
+            Text(
+                stringResource(R.string.library_count, saved.size + local.size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (saved.isEmpty() && local.isEmpty()) {
@@ -207,10 +200,10 @@ fun LibraryScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LocalFilter.entries.forEach { option ->
-                        FilterChip(
-                            selected = filter == option,
+                        NovaChip(
+                            label = stringResource(option.label),
                             onClick = { filter = option },
-                            label = { Text(stringResource(option.label)) }
+                            selected = filter == option
                         )
                     }
                 }
