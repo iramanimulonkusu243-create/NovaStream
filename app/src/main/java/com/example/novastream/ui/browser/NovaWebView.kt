@@ -56,6 +56,9 @@ fun WebView.loadChecked(rawUrl: String) {
  * Navigateur intégré (WebView). Règles de sécurité : JavaScript autorisé pour que les sites fonctionnent, mais ni accès
  * aux fichiers de l'app, ni contenu mixte, ni cookies tiers, ni certificat invalide, ni http, ni liens vers d'autres
  * applications (intent:, market:…). Les téléchargements, la caméra, le micro et la position sont refusés.
+ *
+ * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
+ * Shorts l'autorise : sans cela YouTube y lance les vidéos muettes, sans le son.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -64,6 +67,7 @@ fun NovaWebView(
     state: BrowserState,
     modifier: Modifier = Modifier,
     fullscreen: FullscreenController? = null,
+    allowAutoplay: Boolean = false,
     onExternalLink: (String) -> Unit = {},
     onDownloadBlocked: () -> Unit = {}
 ) {
@@ -86,7 +90,7 @@ fun NovaWebView(
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     javaScriptCanOpenWindowsAutomatically = false
                     setSupportMultipleWindows(false)
-                    mediaPlaybackRequiresUserGesture = true
+                    mediaPlaybackRequiresUserGesture = !allowAutoplay
                     setGeolocationEnabled(false)
                     setSupportZoom(true)
                     builtInZoomControls = true
