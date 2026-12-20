@@ -1,6 +1,6 @@
 # NovaStream
 
-NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré**, **regarder les vidéos de son téléphone** et **enregistrer les statuts WhatsApp déjà regardés**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème est **clair par défaut** et se change dans **Moi, Paramètres**.
+NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré**, **regarder les vidéos de son téléphone** et **enregistrer les statuts WhatsApp déjà regardés**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème est **clair par défaut** et se change dans le menu latéral (**Thème**) ou dans **Moi, Paramètres**. Un **menu latéral** (bouton en haut à gauche, ou glissement depuis le bord gauche de l’écran) donne accès à toutes les rubriques (voir plus bas), en français ou en anglais.
 
 ## L’application
 
@@ -10,7 +10,36 @@ NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvr
 | **Lecture** (écran ouvert depuis une miniature) | lecteur YouTube intégré (qualité, sous-titres, vitesse et plein écran du lecteur officiel), photo et nom de la chaîne, vues, âge, nombre de « J’aime » (lecture seule), Enregistrer, Partager, YouTube, puis **À suivre** (les autres vidéos de la liste d’où l’on vient). En paysage, la vidéo occupe tout l’écran. |
 | **Shorts** | la page YouTube Shorts, dans le navigateur intégré, **avec le son** (la lecture automatique n’est autorisée que dans cet onglet ; ailleurs, une page ne peut pas lancer un son toute seule). Sur le premier Short du fil, **tirer l’écran vers le bas** (en partant du haut) recharge le fil ; sur les autres Shorts ce geste ramène au Short précédent, comme sur YouTube. L’icône de l’onglet est un dessin propre à NovaStream (vidéo verticale), pas le logo de YouTube Shorts. |
 | **Mes dossiers** | le même écran que l’icône Téléchargements de l’accueil, à trois onglets : **En cours**, **Enregistrés** et **Mes vidéos** (vidéos YouTube enregistrées, qui se lisent dans l’application ; vidéos du téléphone avec reprise là où on s’était arrêté ; lien direct vers un fichier vidéo (mp4, webm…) à lire ou télécharger quand on en a le droit). |
-| **Moi** | statistiques, **Paramètres (apparence : clair par défaut, sombre ou comme le téléphone)**, jeu, partage de l’application, vidage des caches (y compris les cookies du navigateur intégré), politique de confidentialité, Conditions d’utilisation de YouTube. |
+| **Moi** | statistiques, **Paramètres (apparence : clair par défaut, sombre ou comme le téléphone)**, partage de l’application, vidage des caches (y compris les cookies du navigateur intégré), politique de confidentialité, Conditions d’utilisation de YouTube. C’est aussi l’écran qu’ouvre **Mon compte** dans le menu latéral (l’application n’a pas de compte). |
+
+### Menu latéral
+
+Il s’ouvre avec le bouton à trois traits, en haut à gauche de l’accueil, de Mes dossiers et de Moi, ou en faisant glisser l’écran depuis le bord gauche sur ces trois écrans (l’onglet Shorts n’a ni bouton ni glissement, pour ne pas gêner le défilement des vidéos) ; on le ferme en touchant en dehors, en le faisant glisser vers la gauche ou avec le retour d’Android. Les rubriques apparaissent l’une après l’autre à l’ouverture, et il suit le thème clair ou sombre. Chaque rubrique a une icône vectorielle (Material Icons) et **une vraie action** :
+
+| Section | Rubrique | Ce qu’elle fait |
+| --- | --- | --- |
+| Explorer | **Accueil** | revient à l’accueil, sur « Pour vous », sans recherche en cours |
+| | **Découvrir** | accueil, catégorie **Tendances** |
+| | **Recherche** | ouvre l’écran de recherche |
+| Ma bibliothèque | **Favoris** | sites favoris (étoile du catalogue « Tous les sites ») et vidéos du téléphone favorites (étoile dans Mes vidéos) |
+| | **Enregistrés** | Mes dossiers, onglet **Mes vidéos** (vidéos YouTube enregistrées avec le marque-page) |
+| | **Historique** | vidéos ouvertes (100 au plus), recherches récentes et sites récents, avec suppression d’un élément ou de tout |
+| | **Téléchargements** | Mes dossiers : **En cours** s’il y a des téléchargements, sinon **Enregistrés** |
+| Préférences | **Notifications** | interrupteur « Suivre l’avancement » (notification de progression ou seulement à la fin) et raccourci vers les réglages Android des notifications |
+| | **Langue** | Comme le téléphone, Français ou English ; s’applique tout de suite |
+| | **Sécurité** | masquer l’aperçu et bloquer les captures d’écran, effacer l’historique des vidéos, droits de l’application (réglages Android) |
+| | **Thème** | Clair, Sombre ou Comme le téléphone ; s’applique tout de suite |
+| NovaStream | **Premium** | écran honnête « Bientôt disponible » : aucun paiement n’existe encore (voir plus bas) |
+| | **Partager** | la feuille de partage d’Android avec l’adresse de l’application sur Google Play |
+| | **Comment utiliser** | guide en sept étapes, chacune avec un bouton **Ouvrir** vers l’écran concerné (remplace « Aide et assistance ») |
+| | **À propos** | version, description, informations légales, contact (si l’e-mail est renseigné) et logiciels libres utilisés |
+| Pied du menu | **Mon compte** | ouvre l’écran **Moi** |
+
+- Il n’y avait **pas de menu latéral** avant : ni onglet « Jeux », ni « Aide et assistance ». Le seul jeu était la ligne « Mini-jeu : devine le nombre » de l’écran Moi : elle est retirée (l’écran du jeu et ses tests restent dans le code, sans accès depuis l’application).
+- **Premium** ne vend rien : pas de facturation Google Play, pas de bouton d’achat. Les règles de l’API YouTube interdisent de faire payer la lecture de vidéos YouTube ou l’accès à leurs données ; un futur Premium ne pourra donc porter que sur d’autres fonctions (idées à valider : thèmes de couleurs, verrouillage par empreinte ou code, dossier privé). Le bouton « Donner mon avis » n’apparaît que si l’e-mail de contact est renseigné.
+- **Langue** : le français et l’anglais sont fournis (`res/values/strings.xml` et `res/values-en/strings.xml`). Le choix est gardé dans les préférences et appliqué dès le démarrage de l’application. Pour ajouter une langue : créer `res/values-xx/strings.xml` (mêmes clés) et ajouter une ligne à `AppLanguage`. Le texte de confidentialité en anglais est une traduction de courtoisie ; la page web `/privacy` du serveur reste en français.
+- **Historique des vidéos** : l’application garde sur le téléphone les identifiants des 100 dernières vidéos YouTube ouvertes (rien d’autre) ; titres et miniatures sont redemandés au serveur à l’affichage. La politique de confidentialité le dit (version 4 : les utilisateurs doivent la réaccepter).
+- **Notifications** : NovaStream n’envoie aucune notification de lui-même ; seuls les téléchargements en affichent une, gérée par Android.
 
 ### Recherche
 
@@ -124,7 +153,7 @@ L’icône vient de `design/icon-master.png`. Pour la changer, remplace ce fichi
 
 ## Tests
 
-- Application : `gradle testDebugUnitTest` (formats, âge des vidéos, adresses web et règles de navigation, jeu, noms de fichiers, décodage JSON YouTube dont directs et listes de lecture, thème, « À suivre », centres d’intérêt et classement « Pour vous », historique de recherche, fraîcheur des listes). La CI les lance à chaque poussée.
+- Application : `gradle testDebugUnitTest` (formats, âge des vidéos, adresses web et règles de navigation, jeu, noms de fichiers, décodage JSON YouTube dont directs et listes de lecture, thème, langue, « À suivre », centres d’intérêt et classement « Pour vous », historique de recherche, historique des vidéos ouvertes, fraîcheur des listes). La CI les lance à chaque poussée.
 - Serveur : `cd backend && npm test`.
 
 ## Avant de publier sur Google Play
@@ -133,7 +162,7 @@ L’icône vient de `design/icon-master.png`. Pour la changer, remplace ce fichi
 2. Renseigner l’adresse e-mail de contact (voir plus haut).
 3. Le raccourci « 1XBET » (site de paris, très risqué pour Google Play) a été remplacé par **WhatsApp**. Relire la politique de Google Play sur les contenus d’autres personnes et la propriété intellectuelle avant de publier la fonction « Statuts WhatsApp » ; le raccourci « Status » affiche l’icône du site de WhatsApp (ceux de Netflix, Facebook, Snapchat… affichent la leur) : vérifier les règles de marque de chacun et la règle de Google Play sur l’usurpation d’identité, et remplacer par des icônes neutres si besoin ; remplir la déclaration « Sécurité des données » (dossier des statuts lu sur le téléphone, rien envoyé).
 4. Demander à YouTube une extension de quota (formulaire de conformité des services API) : le quota gratuit est de 10 000 unités par jour, une recherche en coûte 100 (la liste « En direct » en consomme une par heure et par région, et la recherche mixte vidéos + listes de lecture 2 unités de plus) et les photos de chaînes ajoutent 1 unité par page de résultats.
-5. Respecter les règles de l’API YouTube pour toute fonction payante : l’accès aux vidéos YouTube et à leur lecture ne peut pas être vendu, les revenus doivent venir d’autre chose.
+5. Respecter les règles de l’API YouTube pour toute fonction payante : l’accès aux vidéos YouTube et à leur lecture ne peut pas être vendu, les revenus doivent venir d’autre chose. La rubrique **Premium** du menu n’est aujourd’hui qu’un écran « Bientôt disponible » : choisir ce qu’il vendra, puis brancher Google Play Billing (compte Play Console requis) avant d’y ajouter un bouton d’achat.
 6. Créer la clé de publication (Play App Signing), puis configurer et tester le build de release (R8 / minification) : seul le build de débogage est testé aujourd’hui.
 7. Remplir la fiche Play : politique de confidentialité, questionnaire « Sécurité des données », classification du contenu.
 8. Essayer sur un vrai téléphone, avant toute publication : lecture de plusieurs vidéos (dont une qui interdit l’intégration), plein écran et rotation, navigateur intégré (Google, un site https, une page en erreur), changement de thème. Ces écrans n’ont été compilés que par la CI, jamais lancés sur un appareil.
@@ -142,7 +171,8 @@ L’icône vient de `design/icon-master.png`. Pour la changer, remplace ce fichi
 
 ```
 app/                          application Android
-  src/main/java/…/novastream/ data, util, youtube, download, sites, whatsapp, ui
+  src/main/java/…/novastream/ data, util, youtube, download, sites, whatsapp, ui (dont ui/menu : menu latéral et ses écrans)
+  src/main/res/values(-en)/   textes en français (référence) et en anglais
   src/test/                   tests JUnit
 backend/                      serveur Cloudflare Worker et ses tests
 design/icon-master.png        image d’origine de l’icône
