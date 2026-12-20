@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,25 +39,25 @@ import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.util.ExternalLinks
 
 /**
- * Onglet « Moi » : statistiques réelles de la bibliothèque, outils et informations légales.
- * Il n'y a ni compte ni connexion dans NovaStream.
+ * Onglet « Moi » (entrée « Mon compte » du menu latéral) : statistiques réelles de la bibliothèque, outils et
+ * informations légales. Il n'y a ni compte ni connexion dans NovaStream : « Mon compte » ouvre simplement cet écran.
  */
 @Composable
 fun ProfileScreen(
     savedCount: Int,
     localCount: Int,
     onOpenSettings: () -> Unit,
-    onOpenGame: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onShare: () -> Unit,
     onOpenLink: (String) -> Unit,
     onClearCaches: () -> Unit,
+    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
 
     Column(modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.profile_title))
+        ScreenHeader(title = stringResource(R.string.profile_title), onMenu = onOpenMenu)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -84,8 +83,6 @@ fun ProfileScreen(
                     onOpenSettings,
                     subtitle = stringResource(R.string.profile_settings_hint)
                 )
-                HorizontalDivider()
-                ProfileRow(Icons.Outlined.SportsEsports, stringResource(R.string.profile_game), onOpenGame)
                 HorizontalDivider()
                 ProfileRow(Icons.Outlined.Share, stringResource(R.string.profile_share), onShare)
                 HorizontalDivider()

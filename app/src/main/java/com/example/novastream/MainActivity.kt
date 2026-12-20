@@ -1,8 +1,10 @@
 package com.example.novastream
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -13,8 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.novastream.ui.NovaRoot
 import com.example.novastream.ui.theme.NovaTheme
+import com.example.novastream.util.LocaleSupport
 
 class MainActivity : ComponentActivity() {
+    /** Langue choisie dans le menu « Langue » (la langue du téléphone tant que rien n'est choisi). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleSupport.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Obligatoire avec targetSdk 36 : l'app dessine sous les barres système, les écrans gèrent les marges.
         enableEdgeToEdge()
@@ -39,6 +47,17 @@ class MainActivity : ComponentActivity() {
                 this@MainActivity.window.setBackgroundDrawable(
                     ColorDrawable(if (darkTheme) 0xFF101014.toInt() else 0xFFF4F4F6.toInt())
                 )
+                onDispose { }
+            }
+
+            // Menu Sécurité : écran masqué dans les applications récentes et captures d'écran bloquées.
+            val secureScreen by container.preferences.secureScreen.collectAsStateWithLifecycle()
+            DisposableEffect(secureScreen) {
+                if (secureScreen) {
+                    this@MainActivity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    this@MainActivity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 onDispose { }
             }
 

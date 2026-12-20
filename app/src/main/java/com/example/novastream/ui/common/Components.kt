@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,12 +26,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
 
-/** En-tête des écrans secondaires : bouton retour (facultatif) et titre. */
+/**
+ * En-tête des écrans : titre, avec à gauche le bouton retour (écrans secondaires) ou, à défaut, le bouton qui ouvre
+ * le menu latéral ([onMenu], écrans des onglets).
+ */
 @Composable
 fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -41,6 +46,14 @@ fun ScreenHeader(
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.action_back)
+                )
+            }
+        } else if (onMenu != null) {
+            IconButton(onClick = onMenu) {
+                Icon(
+                    Icons.Filled.Menu,
+                    contentDescription = stringResource(R.string.menu_open),
+                    tint = MaterialTheme.colorScheme.onBackground
                 )
             }
         } else {

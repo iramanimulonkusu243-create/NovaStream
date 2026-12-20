@@ -63,12 +63,21 @@ object AuthorizedDownload {
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
 
-    fun enqueue(context: Context, prepared: Prepared): Outcome {
+    /**
+     * Lance le téléchargement. [showProgress] (menu Notifications) : vrai = une notification suit l'avancement puis
+     * prévient à la fin ; faux = seulement la notification de fin.
+     */
+    fun enqueue(context: Context, prepared: Prepared, showProgress: Boolean = true): Outcome {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val visibility = if (showProgress) {
+            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+        } else {
+            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_ONLY_COMPLETION
+        }
         val request = DownloadManager.Request(prepared.uri)
             .setTitle(prepared.fileName)
             .setDescription(context.getString(R.string.download_notification_description))
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setNotificationVisibility(visibility)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "NovaStream/${prepared.fileName}")

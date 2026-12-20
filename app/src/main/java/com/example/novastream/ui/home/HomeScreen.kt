@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
@@ -114,6 +115,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenWhatsApp: () -> Unit,
+    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -156,7 +158,8 @@ fun HomeScreen(
             downloadBadge = downloadBadge,
             onOpenSearch = onOpenSearch,
             onClearQuery = viewModel::clearQuery,
-            onOpenDownloads = onOpenDownloads
+            onOpenDownloads = onOpenDownloads,
+            onOpenMenu = onOpenMenu
         )
         if (state.searching) {
             SearchFilters(state = state, viewModel = viewModel)
@@ -259,7 +262,8 @@ private fun HomeTopBar(
     downloadBadge: Int,
     onOpenSearch: () -> Unit,
     onClearQuery: () -> Unit,
-    onOpenDownloads: () -> Unit
+    onOpenDownloads: () -> Unit,
+    onOpenMenu: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
@@ -270,7 +274,10 @@ private fun HomeTopBar(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
             }
         } else {
-            Spacer(Modifier.width(12.dp))
+            // Bouton du menu latéral, en haut à gauche (pendant une recherche, la flèche retour prend sa place).
+            IconButton(onClick = onOpenMenu) {
+                Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu_open))
+            }
         }
         Row(
             modifier = Modifier.weight(1f).height(42.dp)

@@ -15,9 +15,11 @@ import com.example.novastream.data.NovaDatabase
 import com.example.novastream.data.RecentSitesStore
 import com.example.novastream.data.SavedMediaStore
 import com.example.novastream.data.SearchHistoryStore
+import com.example.novastream.data.WatchHistoryStore
 import com.example.novastream.download.DownloadsRepository
 import com.example.novastream.sites.SiteIconStore
 import com.example.novastream.util.BrowsingData
+import com.example.novastream.util.LocaleSupport
 import com.example.novastream.whatsapp.StatusFolderStore
 import com.example.novastream.youtube.FeedCache
 import com.example.novastream.youtube.ForYouLoader
@@ -32,6 +34,11 @@ import java.io.IOException
 class NovaApp : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
+
+    /** Les textes lus par l'application elle-même (téléchargements, notifications…) suivent la langue choisie dans le menu. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleSupport.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -85,6 +92,9 @@ class AppContainer(context: Context) {
     val searchHistory = SearchHistoryStore(appContext)
     val interests = InterestStore(appContext, enabled = { preferences.personalization.value })
     val forYouLoader = ForYouLoader(youTubeRepository, feedCache, interests, searchHistory)
+
+    /** Vidéos YouTube ouvertes dans l'app (identifiants seulement) : écran Historique du menu. */
+    val watchHistory = WatchHistoryStore(appContext)
 
     /** Icônes des sites, téléchargées une fois pour s'afficher hors connexion. */
     val siteIcons: SiteIconStore by lazy { SiteIconStore(appContext) }

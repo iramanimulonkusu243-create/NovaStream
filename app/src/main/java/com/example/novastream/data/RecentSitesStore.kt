@@ -33,14 +33,25 @@ class RecentSitesStore(context: Context) {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return read()
         val updated = (listOf(RecentSite(title.ifBlank { url }, url)) + read().filterNot { it.url == url })
             .take(MAX_ITEMS)
-        val array = JSONArray()
-        updated.forEach { site -> array.put(JSONObject().put("title", site.title).put("url", site.url)) }
-        prefs.edit().putString(KEY_ENTRIES, array.toString()).apply()
+        write(updated)
+        return updated
+    }
+
+    /** Retire un site de la liste (écran Historique du menu) ; renvoie la liste à jour. */
+    fun remove(url: String): List<RecentSite> {
+        val updated = read().filterNot { it.url == url }
+        write(updated)
         return updated
     }
 
     fun clear() {
         prefs.edit().remove(KEY_ENTRIES).apply()
+    }
+
+    private fun write(sites: List<RecentSite>) {
+        val array = JSONArray()
+        sites.forEach { site -> array.put(JSONObject().put("title", site.title).put("url", site.url)) }
+        prefs.edit().putString(KEY_ENTRIES, array.toString()).apply()
     }
 
     private companion object {

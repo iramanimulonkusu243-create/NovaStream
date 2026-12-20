@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.novastream.NovaApp
 import com.example.novastream.R
 import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.download.AuthorizedDownload
@@ -110,7 +111,9 @@ fun LibraryScreen(
     }
 
     fun startDownload(prepared: AuthorizedDownload.Prepared) {
-        when (AuthorizedDownload.enqueue(context, prepared)) {
+        // Menu Notifications : avancement puis fin du téléchargement, ou seulement la fin.
+        val showProgress = (context.applicationContext as NovaApp).container.preferences.downloadProgressNotification.value
+        when (AuthorizedDownload.enqueue(context, prepared, showProgress)) {
             is AuthorizedDownload.Outcome.Queued -> {
                 toast(R.string.download_queued)
                 linkText = ""

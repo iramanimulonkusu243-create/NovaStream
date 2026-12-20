@@ -40,10 +40,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,10 +83,15 @@ private data class SavedRow(
     val uri: String?
 )
 
-private const val TAB_AUTO = -1
-private const val TAB_ACTIVE = 0
-private const val TAB_SAVED = 1
-private const val TAB_VIDEOS = 2
+/**
+ * Onglets de « Mes dossiers ». [DOWNLOADS_TAB_AUTO] : aucun onglet choisi, « En cours » s'ouvre s'il y a des
+ * téléchargements, sinon « Enregistrés ». L'onglet choisi est tenu par l'écran parent, pour que les entrées
+ * « Enregistrés » et « Téléchargements » du menu latéral puissent ouvrir chacune le bon onglet.
+ */
+const val DOWNLOADS_TAB_AUTO = -1
+const val DOWNLOADS_TAB_ACTIVE = 0
+const val DOWNLOADS_TAB_SAVED = 1
+const val DOWNLOADS_TAB_VIDEOS = 2
 
 /**
  * « Mes dossiers » : l'écran unique que l'onglet du bas et l'icône Téléchargements de l'accueil ouvrent tous les deux.
@@ -108,6 +111,9 @@ fun DownloadsScreen(
     onOpenVideo: (video: YouTubeVideo, pool: List<YouTubeVideo>) -> Unit,
     onPlayLocal: (LocalVideoEntity) -> Unit,
     onPlayDirectLink: (String) -> Unit,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -115,13 +121,13 @@ fun DownloadsScreen(
     val entries by entriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val statuses by savedMedia.items.collectAsStateWithLifecycle()
 
-    // Tant que l'utilisateur n'a pas choisi d'onglet : « En cours » s'il y a des téléchargements, sinon « Enregistrés ».
-    var chosenTab by rememberSaveable { mutableIntStateOf(TAB_AUTO) }
     var preview by remember { mutableStateOf<Uri?>(null) }
     var toDelete by remember { mutableStateOf<SavedRow?>(null) }
 
     val activeRows = remember(entries) { entries.filter { it.state != DownloadState.COMPLETED } }
-    val tab = if (chosenTab != TAB_AUTO) chosenTab else if (activeRows.isNotEmpty()) TAB_ACTIVE else TAB_SAVED
+    // Tant que personne n'a choisi d'onglet : « En cours » s'il y a des téléchargements, sinon « Enregistrés ».
+    val tab = if (selectedTab != DOWNLOADS_TAB_AUTO) selectedTab
+    else if (activeRows.isNotEmpty()) DOWNLOADS_TAB_ACTIVE else DOWNLOADS_TAB_SAVED
     val savedRows = remember(entries, statuses) {
         val files = entries.filter { it.state == DownloadState.COMPLETED }
             .map { SavedRow("d${it.id}", it.title, it.mimeType, it.modifiedAt, it.id, null) }
@@ -160,7 +166,7 @@ fun DownloadsScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.library_title))
+        ScreenHeader(title = stringResource(R.string.library_title), onMenu = onOpenMenu)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -169,22 +175,22 @@ fun DownloadsScreen(
             NovaChip(
                 label = if (activeRows.isEmpty()) stringResource(R.string.downloads_tab_active)
                 else stringResource(R.string.downloads_tab_active_count, activeRows.size),
-                onClick = { chosenTab = TAB_ACTIVE },
-                selected = tab == TAB_ACTIVE
+                onClick = { onSelectTab(DOWNLOADS_TAB_ACTIVE) },
+                selected = tab == DOWNLOADS_TAB_ACTIVE
             )
             NovaChip(
                 label = stringResource(R.string.downloads_tab_saved),
-                onClick = { chosenTab = TAB_SAVED },
-                selected = tab == TAB_SAVED
+                onClick = { onSelectTab(DOWNLOADS_TAB_SAVED) },
+                selected = tab == DOWNLOADS_TAB_SAVED
             )
             NovaChip(
                 label = stringResource(R.string.downloads_tab_videos),
-                onClick = { chosenTab = TAB_VIDEOS },
-                selected = tab == TAB_VIDEOS
+                onClick = { onSelectTab(DOWNLOADS_TAB_VIDEOS) },
+                selected = tab == DOWNLOADS_TAB_VIDEOS
             )
         }
 
-        if (tab == TAB_VIDEOS) {
+        if (tab == DOWNLOADS_TAB_VIDEOS) {
             LibraryScreen(
                 viewModel = library,
                 onOpenVideo = onOpenVideo,
@@ -198,7 +204,7 @@ fun DownloadsScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (tab == TAB_ACTIVE) {
+                if (tab == DOWNLOADS_TAB_ACTIVE) {
                     if (activeRows.isEmpty()) {
                         item(key = "empty_active") {
                             EmptyState(

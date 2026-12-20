@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaStream</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_search">Search</string>
+    <string name="action_save">Save video</string>
+    <string name="action_unsave">Remove from saved videos</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_favorite">Favorite</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="error_cannot_open">Couldn’t open this link: no compatible app was found.</string>
+
+    <!-- Bottom bar -->
+    <string name="tab_home">Home</string>
+    <string name="tab_shorts">Shorts</string>
+    <string name="tab_library">My folders</string>
+    <string name="tab_profile">Me</string>
+
+    <!-- Home -->
+    <string name="search_placeholder">Search or enter a URL</string>
+    <string name="category_shorts">Shorts</string>
+    <string name="category_for_you">For you</string>
+    <string name="category_trending">Trending</string>
+    <string name="category_live">Live</string>
+    <string name="category_music">Music</string>
+    <string name="category_news">News</string>
+    <string name="category_entertainment">Entertainment</string>
+    <string name="category_sport">Sports</string>
+    <string name="category_tech">Technology</string>
+    <string name="category_films">Movies</string>
+    <string name="category_education">Education</string>
+    <string name="quick_links_more">More</string>
+    <string name="quick_link_status">Status</string>
+    <string name="feed_results_for">Results for “%1$s”</string>
+    <string name="feed_clear_search">Clear</string>
+    <string name="feed_stale_banner">Last saved list: couldn’t refresh it right now.</string>
+    <string name="feed_more_results">See more results</string>
+    <string name="feed_error_offline">No Internet connection. Check your network and try again.</string>
+    <string name="feed_error_service">The service is temporarily unavailable. Try again in a moment.</string>
+    <string name="feed_error_rate_limited">Too many requests in a short time. Wait a minute, then try again.</string>
+    <string name="feed_error_quota">Today’s search limit has been reached. It resets every day: try again later.</string>
+    <string name="feed_error_empty">No videos found.</string>
+    <string name="feed_error_empty_live">No live streams right now. Try again a little later.</string>
+    <string name="feed_error_unavailable">This content isn’t available right now. Try again later.</string>
+    <string name="video_untitled">Untitled video</string>
+    <string name="channel_unknown">Unknown channel</string>
+    <plurals name="video_views">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+    <string name="live_badge">LIVE</string>
+    <string name="live_upcoming">Scheduled</string>
+    <plurals name="live_viewers">
+        <item quantity="one">%1$s viewer</item>
+        <item quantity="other">%1$s viewers</item>
+    </plurals>
+    <plurals name="playlist_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="playlist_subtitle">%1$s · Playlist</string>
+    <string name="playlist_title">Playlist</string>
+    <string name="playlist_play_all">Play all</string>
+    <string name="age_now">just now</string>
+    <plurals name="age_minutes">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="age_hours">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="age_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="age_weeks">
+        <item quantity="one">%d week ago</item>
+        <item quantity="other">%d weeks ago</item>
+    </plurals>
+    <plurals name="age_months">
+        <item quantity="one">%d month ago</item>
+        <item quantity="other">%d months ago</item>
+    </plurals>
+    <plurals name="age_years">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <string name="youtube_attribution">Videos provided by YouTube. NovaStream is not affiliated with YouTube.</string>
+
+    <!-- Download -->
+    <string name="download_notification_description">NovaStream download</string>
+    <string name="download_queued">Download started: the file will go to Downloads/NovaStream.</string>
+    <string name="download_permission_denied">Permission denied: the file can’t be saved.</string>
+    <string name="download_failed">Couldn’t start the download. Check the link.</string>
+
+    <!-- Search screen -->
+    <string name="search_enter">ENTER</string>
+    <string name="search_history_title">Search history</string>
+    <string name="search_history_clear">Clear search history</string>
+    <string name="search_history_hint">Press and hold a search to delete it.</string>
+    <string name="search_trending_title">Trending now</string>
+    <string name="search_empty_hint">Type a word, a channel name or a website address.</string>
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_playlists">Playlists</string>
+
+    <!-- Downloads screen -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_tab_active">In progress</string>
+    <string name="downloads_tab_active_count">In progress (%1$d)</string>
+    <string name="downloads_tab_saved">Saved</string>
+    <string name="downloads_tab_videos">My videos</string>
+    <string name="downloads_active_empty_title">No downloads in progress</string>
+    <string name="downloads_active_empty_message">To download a file, paste a direct link in the “My videos” tab: it appears here, with its progress.</string>
+    <string name="downloads_saved_empty_title">Nothing saved yet</string>
+    <string name="downloads_saved_empty_message">Your downloaded files and saved WhatsApp statuses appear here.</string>
+    <string name="downloads_youtube_note">YouTube videos can’t be downloaded in NovaStream: YouTube’s rules forbid it. You can save them with the bookmark to find them again in the “My videos” tab.</string>
+    <string name="downloads_delete_title">Delete this file?</string>
+    <string name="downloads_delete_message">“%1$s” will be deleted from your phone.</string>
+    <string name="downloads_delete_confirm">Delete</string>
+    <string name="downloads_untitled">Unnamed file</string>
+    <string name="downloads_state_pending">Waiting…</string>
+    <string name="downloads_state_paused">Paused</string>
+    <string name="downloads_state_failed">Download failed</string>
+    <string name="downloads_state_progress">%1$s of %2$s</string>
+    <string name="downloads_cancel">Cancel download</string>
+    <string name="downloads_file_missing">This file no longer exists on the phone.</string>
+
+    <!-- WhatsApp statuses -->
+    <string name="whatsapp_title">WhatsApp statuses</string>
+    <string name="whatsapp_intro">Save to your gallery the WhatsApp statuses you have already viewed. NovaStream doesn’t connect to your WhatsApp account: it only reads the folder where WhatsApp keeps viewed statuses on your phone.</string>
+    <string name="whatsapp_setup_title">Allow the statuses folder</string>
+    <string name="whatsapp_step_1">1. In WhatsApp, open the status you want to keep: WhatsApp then stores it on your phone.</string>
+    <string name="whatsapp_step_2">2. Come back here and tap your app below.</string>
+    <string name="whatsapp_step_3">3. In Android’s window, tap “Use this folder”, then confirm. NovaStream will only have access to this folder, to read it.</string>
+    <string name="whatsapp_choose_standard">WhatsApp</string>
+    <string name="whatsapp_choose_business">WhatsApp Business</string>
+    <string name="whatsapp_wrong_folder">That isn’t the statuses folder. Choose WhatsApp’s “.Statuses” folder, then tap “Use this folder”.</string>
+    <string name="whatsapp_tab_images">Images (%1$d)</string>
+    <string name="whatsapp_tab_videos">Videos (%1$d)</string>
+    <string name="whatsapp_empty_title">No statuses yet</string>
+    <string name="whatsapp_empty_message">Watch some statuses in WhatsApp, then come back here: they will appear in this list.</string>
+    <string name="whatsapp_inaccessible_title">Folder not accessible</string>
+    <string name="whatsapp_inaccessible_message">NovaStream no longer has permission to read the statuses folder. Choose it again.</string>
+    <string name="whatsapp_choose_again">Choose the folder</string>
+    <string name="whatsapp_refresh">Refresh</string>
+    <string name="whatsapp_open_app">Open WhatsApp</string>
+    <string name="whatsapp_not_installed">WhatsApp isn’t installed on this phone.</string>
+    <string name="whatsapp_see_saved">See my saved statuses</string>
+    <string name="whatsapp_change_folder">Change folder</string>
+    <string name="whatsapp_save">Save this status to the gallery</string>
+    <string name="whatsapp_saved_marker">Status already saved</string>
+    <string name="whatsapp_saved">Status saved to your gallery (NovaStream folder)</string>
+    <string name="whatsapp_already_saved">This status is already saved.</string>
+    <string name="whatsapp_save_failed">Couldn’t save this status.</string>
+    <string name="whatsapp_permission_denied">Permission denied: this status can’t be saved.</string>
+    <string name="whatsapp_disclaimer">NovaStream is not affiliated with WhatsApp and is not endorsed by WhatsApp or Meta. Only save statuses you have the right to use, and respect the privacy of their authors.</string>
+
+    <!-- My folders -->
+    <string name="library_title">My folders</string>
+    <string name="library_count">%1$d video(s) in your library</string>
+    <string name="library_empty_title">Nothing here yet</string>
+    <string name="library_empty_message">Save videos from the home screen with the bookmark, or add videos from your phone.</string>
+    <string name="library_saved_section">Saved YouTube videos</string>
+    <string name="library_local_section">Videos on the phone</string>
+    <string name="library_import">Add a video from the phone</string>
+    <string name="library_local_empty">No videos to show in this list.</string>
+    <string name="library_storage_note">Videos on the phone stay on your phone: NovaStream only keeps the file’s address, the title and the playback position. YouTube videos play in NovaStream, with YouTube’s player.</string>
+    <string name="filter_all">All</string>
+    <string name="filter_favorites">Favorites</string>
+    <string name="filter_history">History</string>
+    <string name="local_video_default_title">Video</string>
+    <string name="local_video_subtitle">On this phone</string>
+    <string name="local_resume_at">Resume at %1$s</string>
+    <string name="link_card_title">Direct link to a video</string>
+    <string name="link_card_hint">Paste the https address of a video file (mp4, webm…) that you have the right to use. It isn’t meant for YouTube links.</string>
+    <string name="link_placeholder">https://example.com/video.mp4</string>
+    <string name="link_invalid_https">Enter a valid address that starts with https://</string>
+    <string name="link_play">Play</string>
+    <string name="link_download">Download</string>
+
+    <!-- Player -->
+    <string name="player_title">Playback</string>
+    <string name="player_error_local">Couldn’t play this video. The file may have been moved or deleted.</string>
+    <string name="player_error_remote">Couldn’t play this link. Check that it leads directly to a video file and that you’re connected to the Internet.</string>
+    <string name="player_remove_from_library">Remove from library</string>
+    <string name="player_session_lost">Playback was interrupted. Start the video again from My folders.</string>
+
+    <!-- Playing a YouTube video in the app -->
+    <string name="watch_title">Playback</string>
+    <string name="watch_save">Save</string>
+    <string name="watch_saved">Saved</string>
+    <string name="watch_share">Share</string>
+    <string name="watch_on_youtube">YouTube</string>
+    <string name="watch_open_in_youtube">Watch on YouTube</string>
+    <string name="watch_up_next">Up next</string>
+    <string name="watch_likes">Likes</string>
+    <string name="watch_error_title">Couldn’t play this video here</string>
+    <string name="watch_offline_title">No Internet connection</string>
+    <string name="watch_offline_message">YouTube videos can’t be played offline. Connect to Wi-Fi or mobile data, then try again.</string>
+    <string name="watch_error_message">YouTube doesn’t always allow playback in apps, or the connection failed. You can try again or watch it on YouTube.</string>
+
+    <!-- Shorts -->
+    <string name="shorts_title">Shorts</string>
+
+    <!-- Built-in browser -->
+    <string name="browser_close">Close the browser</string>
+    <string name="browser_back">Previous page</string>
+    <string name="browser_forward">Next page</string>
+    <string name="browser_home">Google home</string>
+    <string name="browser_reload">Reload the page</string>
+    <string name="browser_stop">Stop loading</string>
+    <string name="browser_address_hint">Search Google or enter an address</string>
+    <string name="browser_error_network_title">Couldn’t display this page</string>
+    <string name="browser_error_network_message">Check your Internet connection, then try again.</string>
+    <string name="browser_error_security_title">Connection not secure</string>
+    <string name="browser_error_security_message">This site’s certificate isn’t valid. NovaStream refuses to open it to protect your data.</string>
+    <string name="browser_download_unsupported">File downloads aren’t available in the built-in browser.</string>
+
+    <!-- Popular sites -->
+    <string name="sites_title">Popular sites</string>
+    <string name="sites_search_placeholder">Search for a site</string>
+    <string name="sites_recent">Recent</string>
+    <string name="sites_all">All sites</string>
+    <string name="sites_none">No sites found.</string>
+    <string name="sites_add_favorite">Add to favorites</string>
+    <string name="sites_remove_favorite">Remove from favorites</string>
+    <string name="site_category_all">All</string>
+    <string name="site_category_social">Social networks</string>
+    <string name="site_category_communication">Communication</string>
+    <string name="site_category_search">Search</string>
+    <string name="site_category_video">Video and music</string>
+    <string name="site_category_ai">Artificial intelligence</string>
+    <string name="site_category_news">News</string>
+    <string name="site_category_shopping">Shopping</string>
+    <string name="site_category_tools">Tools</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Me</string>
+    <string name="profile_stat_saved">Saved videos</string>
+    <string name="profile_stat_local">Videos on the phone</string>
+    <string name="profile_section_app">App</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_settings_hint">Appearance, data saver, “For you” videos</string>
+    <string name="profile_game">Mini-game: guess the number</string>
+    <string name="profile_share">Share NovaStream</string>
+    <string name="profile_clear_cache">Clear cache</string>
+    <string name="profile_clear_cache_hint">Deletes the saved video lists and thumbnails (they will be downloaded again), the recent sites and the built-in browser’s cookies</string>
+    <string name="profile_cache_cleared">Cache cleared</string>
+    <string name="profile_section_legal">Legal information</string>
+    <string name="profile_privacy">Privacy policy</string>
+    <string name="profile_youtube_terms">YouTube Terms of Service</string>
+    <string name="profile_google_privacy">Google Privacy Policy</string>
+    <string name="profile_google_permissions">My Google account access</string>
+    <string name="profile_google_permissions_hint">To remove the access granted by older versions</string>
+    <string name="profile_version">NovaStream %1$s</string>
+    <string name="profile_disclaimer">NovaStream is not affiliated with YouTube and is not endorsed by YouTube or Google. YouTube is a trademark of Google LLC.</string>
+    <string name="share_text">I watch my videos with NovaStream! https://play.google.com/store/apps/details?id=%1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_light_hint">Default theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_dark_hint">Dark background, easier on the eyes in the evening</string>
+    <string name="settings_theme_system">Same as the phone</string>
+    <string name="settings_theme_system_hint">Follows your phone’s light or dark setting</string>
+    <string name="settings_data_section">Data</string>
+    <string name="settings_data_saver">Save data</string>
+    <string name="settings_data_saver_hint">Lighter thumbnails and channel photos: less mobile data used.</string>
+    <string name="settings_for_you_section">For you</string>
+    <string name="settings_personalization">Videos based on my interests</string>
+    <string name="settings_personalization_hint">NovaStream remembers, on your phone only, the topics you search for, watch and save, to suggest videos you’ll like. When turned off, you only see trending videos.</string>
+    <string name="settings_clear_personal_hint">Deletes what NovaStream has learned about your tastes, as well as your recent searches.</string>
+    <string name="settings_clear_personal">Clear my interests and searches</string>
+    <string name="settings_personal_data_cleared">Interests and searches cleared</string>
+
+    <!-- Mini-game -->
+    <string name="game_title">Guess the number</string>
+    <string name="game_intro">I’ve picked a number between 1 and %1$d. It’s up to you to guess it!</string>
+    <string name="game_input_label">Your number</string>
+    <string name="game_guess">Submit</string>
+    <string name="game_replay">Play again</string>
+    <string name="game_invalid">Enter a number between 1 and %1$d.</string>
+    <string name="game_too_low">Too low!</string>
+    <string name="game_too_high">Too high!</string>
+    <string name="game_attempts">Attempts: %1$d</string>
+    <plurals name="game_won">
+        <item quantity="one">Well done! Found in %d attempt.</item>
+        <item quantity="other">Well done! Found in %d attempts.</item>
+    </plurals>
+
+    <!-- Side menu -->
+    <string name="menu_open">Open the menu</string>
+    <string name="menu_section_explore">Explore</string>
+    <string name="menu_section_library">My library</string>
+    <string name="menu_section_preferences">Preferences</string>
+    <string name="menu_section_app">NovaStream</string>
+    <string name="menu_home">Home</string>
+    <string name="menu_discover">Discover</string>
+    <string name="menu_search">Search</string>
+    <string name="menu_favorites">Favorites</string>
+    <string name="menu_saved">Saved</string>
+    <string name="menu_history">History</string>
+    <string name="menu_downloads">Downloads</string>
+    <string name="menu_notifications">Notifications</string>
+    <string name="menu_language">Language</string>
+    <string name="menu_security">Security</string>
+    <string name="menu_theme">Theme</string>
+    <string name="menu_premium">Premium</string>
+    <string name="menu_share">Share</string>
+    <string name="menu_how_to_use">How to use</string>
+    <string name="menu_about">About</string>
+    <string name="menu_account">My account</string>
+    <string name="menu_account_hint">Profile, settings and privacy</string>
+    <string name="menu_badge_soon">Soon</string>
+
+    <!-- Language -->
+    <string name="language_title">Language</string>
+    <string name="language_system">Same as the phone</string>
+    <string name="language_system_hint">Follows your phone’s language (French if it isn’t offered)</string>
+
+    <!-- Favorites -->
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_sites_section">Favorite sites</string>
+    <string name="favorites_sites_empty">Tap the star of a site in “Popular sites” to find it here.</string>
+    <string name="favorites_browse_sites">Browse sites</string>
+    <string name="favorites_videos_section">Favorite videos on the phone</string>
+    <string name="favorites_videos_empty">Tap the star of a video on your phone, in the “My videos” tab of My folders, to find it here.</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_tab_videos">Videos</string>
+    <string name="history_tab_searches">Searches</string>
+    <string name="history_tab_sites">Sites</string>
+    <string name="history_clear_all">Clear all</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="history_remove_item">Remove from history</string>
+    <string name="history_videos_empty_title">No videos watched</string>
+    <string name="history_videos_empty_message">The YouTube videos you open in NovaStream appear here.</string>
+    <string name="history_videos_note">NovaStream keeps on your phone only the IDs of the last 100 videos opened. Their titles and thumbnails are requested again from YouTube when displayed.</string>
+    <string name="history_videos_offline">Couldn’t load the titles right now. Check your Internet connection.</string>
+    <string name="history_searches_empty">No recent searches.</string>
+    <string name="history_sites_empty">No sites opened recently.</string>
+
+    <!-- Notifications -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_intro">NovaStream doesn’t send any notifications on its own: no ads, no reminders. Only the downloads you start show one, managed by Android.</string>
+    <string name="notifications_downloads_section">Downloads</string>
+    <string name="notifications_progress">Follow progress</string>
+    <string name="notifications_progress_hint">A notification shows how the download is going, then lets you know when it’s done. When turned off, you’re only notified when it’s done. This applies to future downloads.</string>
+    <string name="notifications_system_settings">Android notification settings</string>
+    <string name="notifications_system_settings_hint">Allow, mute or customize NovaStream’s notifications</string>
+
+    <!-- Security -->
+    <string name="security_title">Security</string>
+    <string name="security_intro">NovaStream has no account or password: what it remembers stays on your phone. Here’s how to control it.</string>
+    <string name="security_screen_section">Screen</string>
+    <string name="security_secure_screen">Hide the preview and block screenshots</string>
+    <string name="security_secure_screen_hint">NovaStream no longer appears in the list of recent apps, and its screen can no longer be captured or recorded.</string>
+    <string name="security_data_section">Data on this phone</string>
+    <string name="security_clear_history">Clear my video history</string>
+    <string name="security_clear_history_hint">Deletes the list of YouTube videos opened in NovaStream.</string>
+    <string name="security_history_cleared">Video history cleared</string>
+    <string name="security_access_section">Access</string>
+    <string name="security_permissions">App permissions</string>
+    <string name="security_permissions_hint">See what NovaStream can do on your phone, and change it</string>
+
+    <!-- Premium -->
+    <string name="premium_title">NovaStream Premium</string>
+    <string name="premium_badge">Coming soon</string>
+    <string name="premium_intro">NovaStream is free today. Premium will be an option to support the app and get extra tools.</string>
+    <string name="premium_plan">Your current plan: %1$s</string>
+    <string name="premium_plan_free">Free</string>
+    <string name="premium_free_title">Always free</string>
+    <string name="premium_free_body">Watching YouTube videos will stay free: YouTube’s rules forbid charging for it. Premium will only cover extra tools.</string>
+    <string name="premium_ideas_title">What we’re considering</string>
+    <string name="premium_idea_themes">More colors and themes</string>
+    <string name="premium_idea_lock">Locking NovaStream with a fingerprint or a code</string>
+    <string name="premium_idea_private">A private folder for your files</string>
+    <string name="premium_ideas_note">These are only ideas: none of this is available yet, or paid.</string>
+    <string name="premium_share">Tell people about NovaStream</string>
+    <string name="premium_feedback">Share my thoughts on Premium</string>
+    <string name="premium_feedback_subject">My thoughts on NovaStream Premium</string>
+
+    <!-- How to use -->
+    <string name="howto_title">How to use</string>
+    <string name="howto_intro">The essentials of NovaStream in a few taps. Tap “Open” to try.</string>
+    <string name="howto_open">Open</string>
+    <string name="howto_menu_title">The menu</string>
+    <string name="howto_menu_text">Tap the three-line icon at the top left, or swipe the screen to the right: home, favorites, history, theme, language…</string>
+    <string name="howto_watch_title">Watch videos</string>
+    <string name="howto_watch_text">On the home screen, tap a video: it plays in NovaStream. The bookmark saves it so you can find it in My folders.</string>
+    <string name="howto_search_title">Search or open a site</string>
+    <string name="howto_search_text">Tap the search bar, then type a word to search for videos, or a website address to open it in the built-in browser.</string>
+    <string name="howto_shorts_title">Short videos</string>
+    <string name="howto_shorts_text">The Shorts tab shows short videos. At the start of the list, pull the screen down to refresh it.</string>
+    <string name="howto_files_title">Find your files</string>
+    <string name="howto_files_text">My folders brings together your downloads, your saved videos and those on your phone.</string>
+    <string name="howto_status_title">WhatsApp statuses</string>
+    <string name="howto_status_text">Save to your gallery the WhatsApp statuses you have already viewed.</string>
+    <string name="howto_settings_title">Set up the app</string>
+    <string name="howto_settings_text">Choose a light or dark theme, save your data and manage the “For you” videos.</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_description">Watch YouTube videos, browse the Web, find your files and save your WhatsApp statuses, all in one app.</string>
+    <string name="about_contact">Contact us</string>
+    <string name="about_contact_hint">Write to %1$s</string>
+    <string name="about_libraries_section">Open-source software used</string>
+    <string name="about_libraries_note">NovaStream builds on these open-source projects, released under their respective licenses.</string>
+
+    <!-- Acceptance at first launch -->
+    <string name="consent_title">Welcome to NovaStream</string>
+    <string name="consent_agreement">By tapping “I accept”, you agree to be bound by the YouTube Terms of Service and by the privacy policy below.</string>
+    <string name="consent_accept">I accept</string>
+    <string name="consent_quit">Quit</string>
+
+    <!-- Privacy policy (courtesy translation: the French text is the reference, served on the /privacy page) -->
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_intro">NovaStream lets you discover and watch YouTube videos, browse the Web, watch the videos on your phone and save the WhatsApp statuses you have already viewed. Here, in plain terms, is which data is used and why.</string>
+    <string name="privacy_youtube_title">YouTube services</string>
+    <string name="privacy_youtube_body">NovaStream uses YouTube API Services. By using NovaStream, you agree to be bound by the YouTube Terms of Service. The Google Privacy Policy applies to data received from YouTube.</string>
+    <string name="privacy_server_title">What is sent to our server</string>
+    <string name="privacy_server_body">When you open the home screen or run a search, the app sends our server the chosen category, the searched text and the region for popular videos. For “For you”, it may request the popular videos of a few categories you’re interested in: the server sees those category numbers, but it has no account or history about you. To display your saved videos or a playlist, it also sends it their IDs. Video lists are refreshed every hour. The server queries YouTube on your behalf and returns the results; it keeps the most requested searches in memory for a few hours to save YouTube’s quota. Our server is hosted at Cloudflare: like any host, it sees your IP address. NovaStream uses it only to limit the number of requests (protection against abuse) and doesn’t keep it.</string>
+    <string name="privacy_player_title">YouTube player and built-in browser</string>
+    <string name="privacy_player_body">YouTube videos play in NovaStream through YouTube’s official embedded player. When you start one, YouTube receives the usual information about a playback (for example your IP address, information about your phone and the video watched), may use cookies and may show ads, as described in the Google Privacy Policy. The built-in browser displays the sites you choose: they receive the usual information a browser sends and may store cookies on your phone. NovaStream doesn’t pass the pages you visit to anyone and doesn’t read or record what you type on those sites, passwords included. Signing in to a Google account is not possible in the built-in browser.</string>
+    <string name="privacy_none_title">What NovaStream doesn’t collect</string>
+    <string name="privacy_none_body">NovaStream has no account or sign-in. The app doesn’t ask for your name, your email address, your location or your phone number, and uses no advertising ID or audience-measurement tool. This version of NovaStream shows no ads; YouTube videos may nevertheless contain ads served by YouTube.</string>
+    <string name="privacy_device_title">What stays on your phone</string>
+    <string name="privacy_device_body">The app keeps on your phone: the IDs of the YouTube videos you save; the videos from your phone added to the library (file address, title, favorite, playback position); your favorite and recent sites; your appearance choice and settings; your recent searches, as well as the interests the app infers from them (categories and channels of the videos you open, save or find by searching) to suggest videos you’ll like; the history of the YouTube videos you open (their IDs only, 100 at most: titles and thumbnails are requested again from YouTube when displayed); the list of WhatsApp statuses you have saved; a copy of the latest video lists (7 days at most) and of the thumbnails and channel photos already shown (25 days at most) so you can see them without a network; the icons of popular sites, downloaded only once; and the cookies and data that the sites visited in the built-in browser store there. All of this stays on your phone: the server only receives what is described above, at the time of each request. In Settings, you can turn off “For you” and clear your interests and recent searches; in the History menu, you can remove a video, a search or a site, or clear everything; “Clear cache” (Me tab) deletes the temporary copies, the recent sites and the built-in browser’s data; uninstalling the app deletes everything else.</string>
+    <string name="privacy_whatsapp_title">WhatsApp statuses</string>
+    <string name="privacy_whatsapp_body">The “WhatsApp statuses” feature is optional. If you use it, Android asks you to allow NovaStream to read a single folder: WhatsApp’s “.Statuses” folder, where WhatsApp keeps the statuses you have viewed. NovaStream only reads the images and videos there to show them to you; it doesn’t send them anywhere and doesn’t connect to your WhatsApp account. When you tap the save button, the status is copied to Pictures/NovaStream or Movies/NovaStream on your phone. You can remove access at any time with “Change folder”.</string>
+    <string name="privacy_third_title">Third-party services</string>
+    <string name="privacy_third_body">Video thumbnails and channel photos are loaded from YouTube’s image servers. Site icons are downloaded only once, at first launch, from a Google service, which receives the site’s domain name. YouTube videos are played by YouTube’s player and the sites you open are displayed in the built-in browser: their own privacy policies then apply. When you play a direct link, the app connects to the site that hosts it. NovaStream doesn’t sell your data and doesn’t share it with any advertiser.</string>
+    <string name="privacy_revoke_title">Remove Google access</string>
+    <string name="privacy_revoke_body">Older versions of NovaStream allowed signing in with a Google account. If you did, you can remove NovaStream’s access at any time in your Google account’s security settings.</string>
+    <string name="privacy_revoke_link">Manage my Google account access</string>
+    <string name="privacy_age_title">Minimum age</string>
+    <string name="privacy_age_body">NovaStream is intended for people aged 13 or over, like YouTube.</string>
+    <string name="privacy_changes_title">Changes</string>
+    <string name="privacy_changes_body">If this policy changes, the app will ask you to accept it again.</string>
+    <string name="privacy_contact_title">Contact</string>
+    <string name="privacy_contact_body">For any question or data deletion request: %1$s</string>
+</resources>

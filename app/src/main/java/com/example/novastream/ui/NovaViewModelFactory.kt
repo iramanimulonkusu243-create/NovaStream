@@ -6,6 +6,7 @@ import com.example.novastream.AppContainer
 import com.example.novastream.ui.browser.BrowserViewModel
 import com.example.novastream.ui.home.FeedViewModel
 import com.example.novastream.ui.library.LibraryViewModel
+import com.example.novastream.ui.menu.HistoryViewModel
 import com.example.novastream.ui.player.PlayerViewModel
 import com.example.novastream.ui.playlist.PlaylistViewModel
 import com.example.novastream.ui.watch.WatchViewModel
@@ -33,6 +34,12 @@ class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvi
                 localDao = container.database.localVideoDao(),
                 repository = container.youTubeRepository,
                 contentResolver = container.appContext.contentResolver
+            ) as T
+
+        modelClass.isAssignableFrom(HistoryViewModel::class.java) ->
+            HistoryViewModel(
+                store = container.watchHistory,
+                repository = container.youTubeRepository
             ) as T
 
         modelClass.isAssignableFrom(PlayerViewModel::class.java) -> PlayerViewModel() as T

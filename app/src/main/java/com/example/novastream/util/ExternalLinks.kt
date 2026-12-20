@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 
 /**
  * Adresses de référence et ouvertures vers l'extérieur de l'app. Les sites Web s'ouvrent dans le navigateur
@@ -35,6 +37,47 @@ object ExternalLinks {
 
     /** Adresse publique de la vidéo, pour la partager. */
     fun youTubeWatchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
+
+    /** Ouvre la page d'Android qui montre les autorisations et les réglages de NovaStream (menu Sécurité). */
+    fun openAppSettings(context: Context): Boolean = try {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (ignored: ActivityNotFoundException) {
+        false
+    }
+
+    /**
+     * Ouvre la page d'Android pour les notifications de NovaStream (menu Notifications). Avant Android 8, cette page
+     * n'existe pas : on ouvre alors les réglages généraux de l'application.
+     */
+    fun openNotificationSettings(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return openAppSettings(context)
+        return try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (ignored: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    /** Ouvre l'application de messagerie du téléphone avec un nouveau message vers [address] (sujet prérempli). */
+    fun composeEmail(context: Context, address: String, subject: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                .putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
+                .putExtra(Intent.EXTRA_SUBJECT, subject)
+            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (ignored: ActivityNotFoundException) {
+            false
+        }
+    }
 
     fun shareText(context: Context, text: String, chooserTitle: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
