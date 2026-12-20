@@ -28,12 +28,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * Catégories proposées sur l'accueil. [youtubeCategoryId] est l'identifiant de catégorie de l'API YouTube
- * (null pour « Pour vous », « Tendances » et « En direct », qui ne sont pas des catégories YouTube).
+ * (null pour « Pour vous » et « Tendances », qui ne sont pas des catégories YouTube).
  */
 enum class FeedCategory(val id: String, val youtubeCategoryId: String?, @StringRes val label: Int) {
     FOR_YOU("for_you", null, R.string.category_for_you),
     TRENDING("all", null, R.string.category_trending),
-    LIVE("live", null, R.string.category_live),
     MUSIC("music", "10", R.string.category_music),
     NEWS("news", "25", R.string.category_news),
     ENTERTAINMENT("entertainment", "24", R.string.category_entertainment),
@@ -46,7 +45,7 @@ enum class FeedCategory(val id: String, val youtubeCategoryId: String?, @StringR
     val isTopic: Boolean get() = youtubeCategoryId != null
 
     companion object {
-        /** Les catégories qui filtrent une recherche (les trois premières entrées n'en sont pas). */
+        /** Les catégories qui filtrent une recherche (les deux premières entrées n'en sont pas). */
         val topics: List<FeedCategory> = entries.filter { it.isTopic }
     }
 }
@@ -79,10 +78,10 @@ data class FeedUiState(
     val effectiveScope: SearchScope get() = if (searchCategory != null) SearchScope.VIDEOS else scope
 
     /**
-     * Le fil de l'accueil charge la suite en défilant (peu coûteux en quota). Les recherches et les directs demandent
-     * un clic : chaque page de recherche YouTube coûte 100 unités de quota, partagées entre tous les utilisateurs.
+     * Le fil de l'accueil charge la suite en défilant (peu coûteux en quota). Les recherches demandent un clic :
+     * chaque page de recherche YouTube coûte 100 unités de quota, partagées entre tous les utilisateurs.
      */
-    val autoLoadMore: Boolean get() = !searching && category != FeedCategory.LIVE
+    val autoLoadMore: Boolean get() = !searching
 }
 
 @StringRes
@@ -231,7 +230,6 @@ class FeedViewModel(
             val loaded = forYou.load(forceRefresh)
             Fetched(loaded.feed, loaded.trending)
         }
-        request.category == FeedCategory.LIVE -> Fetched(repository.live(null, forceRefresh), null)
         else -> {
             val result = repository.load("", request.category.youtubeCategoryId, null, forceRefresh)
             Fetched(result, if (request.category == FeedCategory.TRENDING) result.videos else null)
@@ -340,7 +338,6 @@ class FeedViewModel(
                     pageToken = token,
                     scope = current.effectiveScope
                 )
-                current.category == FeedCategory.LIVE -> repository.live(token)
                 // « Pour vous » continue avec la suite des tendances.
                 current.category == FeedCategory.FOR_YOU || current.category == FeedCategory.TRENDING ->
                     repository.load("", null, token)

@@ -140,7 +140,6 @@ fun rankForYou(
         return category + channel +
             (if (video.id in trendingIds) 0.6 else 0.0) +
             (if (video.id in searchIds) 2.0 else 0.0) +
-            (if (video.live == LiveStatus.LIVE) 0.3 else 0.0) +
             freshnessBonus(video.publishedAt, nowMillis) -
             (if (video.id in watchedIds) 2.5 else 0.0) +
             1.2 * hourlyJitter(hourSeed, video.id)
@@ -170,7 +169,7 @@ const val FOR_YOU_LIMIT = 60
 
 /**
  * Compose « Pour vous » : vidéos issues des recherches récentes de l'utilisateur ([fromSearches]), des catégories qu'il
- * aime ([byCategory]) et des tendances ([trending]), sans doublons ni directs programmés, classées par [rankForYou].
+ * aime ([byCategory]) et des tendances ([trending]), sans doublons, classées par [rankForYou].
  */
 fun blendForYou(
     trending: List<YouTubeVideo>,
@@ -181,9 +180,7 @@ fun blendForYou(
     nowMillis: Long,
     limit: Int = FOR_YOU_LIMIT
 ): List<YouTubeVideo> {
-    val candidates = (fromSearches + byCategory.flatten() + trending)
-        .filter { it.live != LiveStatus.UPCOMING }
-        .distinctBy { it.id }
+    val candidates = (fromSearches + byCategory.flatten() + trending).distinctBy { it.id }
     return rankForYou(
         videos = candidates,
         profile = profile,

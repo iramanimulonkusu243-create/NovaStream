@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -67,8 +66,6 @@ import com.example.novastream.ui.common.PlaylistCard
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.common.VideoCard
-import com.example.novastream.ui.theme.LiveColor
-import com.example.novastream.youtube.FeedError
 import com.example.novastream.youtube.SearchScope
 import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.YouTubeVideo
@@ -208,11 +205,9 @@ fun HomeScreen(
                 }
                 if (error != null && state.items.isEmpty() && !state.loading) {
                     item(key = "error") {
-                        // « En direct » sans aucun direct : message dédié (ce n'est pas une panne).
-                        val noLive = error == FeedError.EMPTY && state.category == FeedCategory.LIVE && !state.searching
                         EmptyState(
                             icon = Icons.Outlined.CloudOff,
-                            title = stringResource(if (noLive) R.string.feed_error_empty_live else error.messageRes())
+                            title = stringResource(error.messageRes())
                         ) {
                             OutlinedButton(onClick = { viewModel.retry() }) {
                                 Text(stringResource(R.string.action_retry))
@@ -338,16 +333,13 @@ private fun HomeTopBar(
     }
 }
 
-/** Raccourci vers Shorts, puis les catégories : « Pour vous », « Tendances », « En direct », musique… */
+/** Raccourci vers Shorts, puis les catégories : « Pour vous », « Tendances », musique… */
 @Composable
 private fun CategoryChips(
     selected: FeedCategory,
     onSelect: (FeedCategory) -> Unit,
     onOpenShorts: () -> Unit
 ) {
-    val liveDot: @Composable () -> Unit = {
-        Box(Modifier.size(8.dp).background(LiveColor, CircleShape))
-    }
     LazyRow(
         modifier = Modifier.padding(top = 6.dp),
         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -365,8 +357,7 @@ private fun CategoryChips(
             NovaChip(
                 label = stringResource(category.label),
                 onClick = { onSelect(category) },
-                selected = category == selected,
-                leadingIcon = if (category == FeedCategory.LIVE) liveDot else null
+                selected = category == selected
             )
         }
     }

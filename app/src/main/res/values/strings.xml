@@ -26,7 +26,6 @@
     <string name="category_shorts">Shorts</string>
     <string name="category_for_you">Pour vous</string>
     <string name="category_trending">Tendances</string>
-    <string name="category_live">En direct</string>
     <string name="category_music">Musique</string>
     <string name="category_news">Actualités</string>
     <string name="category_entertainment">Divertissement</string>
@@ -45,19 +44,12 @@
     <string name="feed_error_rate_limited">Trop de demandes en peu de temps. Patiente une minute puis réessaie.</string>
     <string name="feed_error_quota">La limite de recherches du jour est atteinte. Elle se renouvelle chaque jour : réessaie plus tard.</string>
     <string name="feed_error_empty">Aucune vidéo trouvée.</string>
-    <string name="feed_error_empty_live">Aucun direct en cours pour le moment. Réessaie un peu plus tard.</string>
     <string name="feed_error_unavailable">Ce contenu n’est pas disponible pour le moment. Réessaie plus tard.</string>
     <string name="video_untitled">Vidéo sans titre</string>
     <string name="channel_unknown">Chaîne inconnue</string>
     <plurals name="video_views">
         <item quantity="one">%1$s vue</item>
         <item quantity="other">%1$s vues</item>
-    </plurals>
-    <string name="live_badge">EN DIRECT</string>
-    <string name="live_upcoming">Programmé</string>
-    <plurals name="live_viewers">
-        <item quantity="one">%1$s spectateur</item>
-        <item quantity="other">%1$s spectateurs</item>
     </plurals>
     <plurals name="playlist_videos">
         <item quantity="one">%d vidéo</item>
@@ -266,14 +258,14 @@
     <string name="settings_title">Paramètres</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_theme_light">Clair</string>
-    <string name="settings_theme_light_hint">Thème par défaut</string>
+    <string name="settings_theme_light_hint">Toujours le fond clair</string>
     <string name="settings_theme_dark">Sombre</string>
     <string name="settings_theme_dark_hint">Fond sombre, plus doux pour les yeux le soir</string>
     <string name="settings_theme_system">Comme le téléphone</string>
-    <string name="settings_theme_system_hint">Suit le réglage clair ou sombre de ton téléphone</string>
+    <string name="settings_theme_system_hint">Suit le réglage clair ou sombre de ton téléphone (par défaut)</string>
     <string name="settings_data_section">Données</string>
     <string name="settings_data_saver">Économiser les données</string>
-    <string name="settings_data_saver_hint">Miniatures et photos de chaînes plus légères : moins de données mobiles utilisées.</string>
+    <string name="settings_data_saver_hint">Miniatures et photos de chaînes plus légères, au lieu de la haute définition : moins de données mobiles utilisées.</string>
     <string name="settings_for_you_section">Pour vous</string>
     <string name="settings_personalization">Vidéos selon mes centres d’intérêt</string>
     <string name="settings_personalization_hint">NovaStream retient, sur ton téléphone seulement, les sujets que tu cherches, regardes et enregistres, pour te proposer des vidéos qui te plaisent. Désactivé, tu ne vois que les tendances.</string>

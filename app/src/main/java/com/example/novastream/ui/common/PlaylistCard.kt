@@ -30,6 +30,7 @@ import coil.compose.AsyncImage
 import com.example.novastream.R
 import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.lighterThumbnail
+import com.example.novastream.youtube.videoIdFromThumbnailUrl
 
 /**
  * Carte d'une liste de lecture dans les résultats de recherche : la miniature est surmontée de deux bandes plus
@@ -45,6 +46,8 @@ fun PlaylistCard(
     val thumbnail = remember(playlist.thumbnailUrl, dataSaver) {
         if (dataSaver) lighterThumbnail(playlist.thumbnailUrl) else playlist.thumbnailUrl
     }
+    // La miniature d'une liste est celle de sa première vidéo : on la retrouve pour l'afficher en haute définition.
+    val thumbnailVideoId = remember(playlist.thumbnailUrl) { videoIdFromThumbnailUrl(playlist.thumbnailUrl) }
     val stackColor = MaterialTheme.colorScheme.outline
 
     Column(
@@ -69,7 +72,9 @@ fun PlaylistCard(
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                if (thumbnail.isNotBlank()) {
+                if (thumbnailVideoId != null) {
+                    VideoThumbnail(videoId = thumbnailVideoId, modifier = Modifier.fillMaxSize())
+                } else if (thumbnail.isNotBlank()) {
                     AsyncImage(
                         model = thumbnail,
                         contentDescription = null,

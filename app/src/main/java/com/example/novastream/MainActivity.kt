@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as NovaApp).container
         setContent {
-            // Thème clair par défaut ; l'utilisateur peut choisir sombre ou « comme le téléphone » dans Paramètres.
+            // Par défaut, le thème du téléphone (clair ou sombre) ; l'utilisateur peut forcer clair ou sombre dans Paramètres.
             val themeMode by container.preferences.themeMode.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDark(isSystemInDarkTheme())
 

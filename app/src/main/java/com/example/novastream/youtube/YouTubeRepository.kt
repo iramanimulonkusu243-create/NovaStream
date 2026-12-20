@@ -43,15 +43,6 @@ class YouTubeRepository(
         request("$baseUrl$endpoint?${params.joinToString("&")}", useCache = !forceRefresh)
     }
 
-    /** Directs en cours, les plus regardés d'abord. */
-    suspend fun live(pageToken: String? = null, forceRefresh: Boolean = false): YouTubeFeedResult =
-        withContext(Dispatchers.IO) {
-            val params = mutableListOf<String>()
-            if (!pageToken.isNullOrBlank()) params += "pageToken=" + URLEncoder.encode(pageToken, "UTF-8")
-            params += "regionCode=$regionCode"
-            request("$baseUrl/api/youtube/live?${params.joinToString("&")}", useCache = !forceRefresh)
-        }
-
     /** Une page des vidéos d'une liste de lecture ; la première page porte aussi les informations de la liste. */
     suspend fun playlist(playlistId: String, pageToken: String? = null): YouTubeFeedResult =
         withContext(Dispatchers.IO) {

@@ -8,11 +8,24 @@ import org.junit.Test
 class ThemeModeTest {
 
     @Test
-    fun leThemeClairEstLeDefaut() {
-        assertEquals(ThemeMode.LIGHT, ThemeMode.Default)
-        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorage(null))
-        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorage(""))
-        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorage("violet"))
+    fun leThemeDuTelephoneEstLeDefaut() {
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.Default)
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorage(null))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorage(""))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorage("violet"))
+    }
+
+    @Test
+    fun unChoixDejaEnregistreEstConserve() {
+        // Les personnes qui avaient choisi « Clair » ou « Sombre » gardent leur choix après la mise à jour.
+        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorage("light"))
+        assertEquals(ThemeMode.DARK, ThemeMode.fromStorage("dark"))
+    }
+
+    @Test
+    fun parDefautLApplicationSuitLeModeSombreDuTelephone() {
+        assertTrue(ThemeMode.Default.isDark(systemInDarkTheme = true))
+        assertFalse(ThemeMode.Default.isDark(systemInDarkTheme = false))
     }
 
     @Test

@@ -92,32 +92,11 @@ class YouTubeItemsJsonTest {
         assertEquals(items, parseItemList(JSONArray(array.toString())))
     }
 
-    // ---------- directs et catégorie ----------
+    // ---------- catégorie ----------
 
     @Test
-    fun unDirectEnCoursAvecSesSpectateurs() {
-        val parsed = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","live":"live","liveViewers":"2473","categoryId":"20"""")))!!
-        assertEquals(LiveStatus.LIVE, parsed.live)
-        assertEquals(2473L, parsed.liveViewers)
-        assertEquals("20", parsed.categoryId)
-        assertEquals("", parsed.scheduledStart)
-    }
-
-    @Test
-    fun unDirectProgrammeAUneHeureDeDebutEtPasDeSpectateurs() {
-        val parsed = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","live":"upcoming","scheduledStart":"2026-12-20T18:00:00Z","liveViewers":"9"""")))!!
-        assertEquals(LiveStatus.UPCOMING, parsed.live)
-        assertEquals("2026-12-20T18:00:00Z", parsed.scheduledStart)
-        assertNull(parsed.liveViewers)
-    }
-
-    @Test
-    fun uneVideoOrdinaireNEstPasEnDirect() {
-        for (value in listOf("", "none", "LIVE", "completed")) {
-            val parsed = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","live":"$value","liveViewers":"5"""")))!!
-            assertEquals(value, LiveStatus.NONE, parsed.live)
-            assertNull(value, parsed.liveViewers)
-        }
+    fun laCategorieEstLue() {
+        assertEquals("20", parseVideo(JSONObject(video("aaaaaaaaaaa", ""","categoryId":"20"""")))!!.categoryId)
     }
 
     @Test
@@ -129,17 +108,22 @@ class YouTubeItemsJsonTest {
     }
 
     @Test
-    fun unDirectEcritEtRelu() {
-        val live = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","live":"live","liveViewers":"12","categoryId":"20"""")))!!
-        assertEquals(live, parseVideo(JSONObject(live.toJson().toString())))
-        val upcoming = parseVideo(JSONObject(video("bbbbbbbbbbb", ""","live":"upcoming","scheduledStart":"2026-12-20T18:00:00Z"""")))!!
-        assertEquals(upcoming, parseVideo(JSONObject(upcoming.toJson().toString())))
+    fun uneVideoEcriteEtRelueResteIdentique() {
+        val parsed = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","categoryId":"20"""")))!!
+        assertEquals(parsed, parseVideo(JSONObject(parsed.toJson().toString())))
     }
 
     @Test
-    fun unAncienCacheSansCesChampsResteLisible() {
+    fun unAncienCacheSansCategorieResteLisible() {
         val parsed = parseVideo(JSONObject("""{"id":"dQw4w9WgXcQ","title":"Ancien","viewCount":"1"}"""))!!
-        assertEquals(LiveStatus.NONE, parsed.live)
         assertEquals("", parsed.categoryId)
+    }
+
+    @Test
+    fun lesChampsDeDirectDesAnciensCachesSontIgnores() {
+        // L'onglet « En direct » n'existe plus : un ancien cache ou un ancien serveur qui envoie encore ces champs reste lisible.
+        val parsed = parseVideo(JSONObject(video("aaaaaaaaaaa", ""","live":"live","liveViewers":"2473","scheduledStart":"2026-12-20T18:00:00Z","categoryId":"20"""")))!!
+        assertEquals("aaaaaaaaaaa", parsed.id)
+        assertEquals("20", parsed.categoryId)
     }
 }

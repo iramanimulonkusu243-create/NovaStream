@@ -34,6 +34,12 @@ fun ThemeDialog(
         text = {
             Column(Modifier.selectableGroup()) {
                 ChoiceRow(
+                    selected = current == ThemeMode.SYSTEM,
+                    title = stringResource(R.string.settings_theme_system),
+                    hint = stringResource(R.string.settings_theme_system_hint),
+                    onClick = { onSelect(ThemeMode.SYSTEM) }
+                )
+                ChoiceRow(
                     selected = current == ThemeMode.LIGHT,
                     title = stringResource(R.string.settings_theme_light),
                     hint = stringResource(R.string.settings_theme_light_hint),
@@ -44,12 +50,6 @@ fun ThemeDialog(
                     title = stringResource(R.string.settings_theme_dark),
                     hint = stringResource(R.string.settings_theme_dark_hint),
                     onClick = { onSelect(ThemeMode.DARK) }
-                )
-                ChoiceRow(
-                    selected = current == ThemeMode.SYSTEM,
-                    title = stringResource(R.string.settings_theme_system),
-                    hint = stringResource(R.string.settings_theme_system_hint),
-                    onClick = { onSelect(ThemeMode.SYSTEM) }
                 )
             }
         },

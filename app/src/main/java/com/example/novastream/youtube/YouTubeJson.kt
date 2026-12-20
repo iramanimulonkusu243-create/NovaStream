@@ -21,24 +21,10 @@ private val CATEGORY_ID = Regex("^[0-9]{1,3}$")
 /** Identifiant de catégorie YouTube (1 à 3 chiffres), sinon vide. */
 private fun String.asCategoryId(): String = if (CATEGORY_ID.matches(this)) this else ""
 
-/** « live » et « upcoming » sont les seules valeurs du Worker ; tout le reste est une vidéo ordinaire. */
-internal fun parseLiveStatus(value: String): LiveStatus = when (value) {
-    "live" -> LiveStatus.LIVE
-    "upcoming" -> LiveStatus.UPCOMING
-    else -> LiveStatus.NONE
-}
-
-private fun LiveStatus.wire(): String = when (this) {
-    LiveStatus.LIVE -> "live"
-    LiveStatus.UPCOMING -> "upcoming"
-    LiveStatus.NONE -> ""
-}
-
 /** Retourne null si l'identifiant n'est pas un identifiant YouTube valide. */
 fun parseVideo(item: JSONObject): YouTubeVideo? {
     val id = item.text("id")
     if (!isValidVideoId(id)) return null
-    val live = parseLiveStatus(item.text("live"))
     return YouTubeVideo(
         id = id,
         title = item.text("title"),
@@ -50,10 +36,7 @@ fun parseVideo(item: JSONObject): YouTubeVideo? {
         publishedAt = item.text("publishedAt"),
         channelThumbnailUrl = item.httpsUrl("channelThumbnailUrl"),
         likeCount = item.text("likeCount").toLongOrNull()?.takeIf { it >= 0 },
-        categoryId = item.text("categoryId").asCategoryId(),
-        live = live,
-        liveViewers = if (live == LiveStatus.LIVE) item.text("liveViewers").toLongOrNull()?.takeIf { it >= 0 } else null,
-        scheduledStart = if (live == LiveStatus.UPCOMING) item.text("scheduledStart") else ""
+        categoryId = item.text("categoryId").asCategoryId()
     )
 }
 
@@ -88,9 +71,6 @@ fun YouTubeVideo.toJson(): JSONObject = JSONObject()
     .put("durationSeconds", durationSeconds)
     .put("publishedAt", publishedAt)
     .put("categoryId", categoryId)
-    .put("live", live.wire())
-    .apply { liveViewers?.let { put("liveViewers", it) } }
-    .put("scheduledStart", scheduledStart)
 
 fun YouTubePlaylist.toJson(): JSONObject = JSONObject()
     .put("kind", "playlist")
@@ -141,7 +121,7 @@ fun classifyError(httpCode: Int, body: String): FeedError {
     return when {
         serverCode == "quota_exceeded" -> FeedError.QUOTA
         serverCode == "rate_limited" || httpCode == 429 -> FeedError.RATE_LIMITED
-        // Route inconnue du serveur (ancienne version sans les directs ni les listes) ou liste de lecture introuvable.
+        // Route inconnue du serveur (ancienne version sans les listes de lecture) ou liste de lecture introuvable.
         httpCode == 404 -> FeedError.UNAVAILABLE
         else -> FeedError.SERVICE
     }

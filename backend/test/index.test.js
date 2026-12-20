@@ -50,18 +50,16 @@ const id = (n) => `vid${String(n).padStart(8, "0")}`; // 11 caractères, comme u
 
 function video(
   videoId,
-  { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel", categoryId, live, liveDetails } = {}
+  { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel", categoryId } = {}
 ) {
   return {
     id: videoId,
-    ...(liveDetails ? { liveStreamingDetails: liveDetails } : {}),
     snippet: {
       title: `Titre ${videoId}`,
       channelTitle: "Ma chaîne",
       channelId,
       publishedAt: "2026-01-02T03:04:05Z",
       ...(categoryId ? { categoryId } : {}),
-      ...(live ? { liveBroadcastContent: live } : {}),
       thumbnails: {
         default: { url: `https://i.ytimg.com/vi/${videoId}/default.jpg` },
         medium: { url: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` },
@@ -280,9 +278,6 @@ describe("/api/youtube/feed", () => {
       durationSeconds: "3723",
       publishedAt: "2026-01-02T03:04:05Z",
       categoryId: "",
-      live: "",
-      liveViewers: "",
-      scheduledStart: "",
     });
     assert.equal(body.items[1].durationSeconds, "45");
     assert.equal(body.items[1].viewCount, "7");
@@ -291,7 +286,7 @@ describe("/api/youtube/feed", () => {
     assert.equal(channelCalls.length, 1);
     const [{ path, params }] = youtubeCalls;
     assert.equal(path, "videos");
-    assert.equal(params.part, "snippet,contentDetails,statistics,liveStreamingDetails");
+    assert.equal(params.part, "snippet,contentDetails,statistics");
     assert.equal(params.chart, "mostPopular");
     assert.equal(params.maxResults, "12");
     assert.equal(params.videoCategoryId, "10");
@@ -800,39 +795,22 @@ describe("nombre de « J'aime »", () => {
 
 // ---------- protection contre les abus ----------
 
-// ---------- directs et catégorie ----------
+// ---------- catégorie ----------
 
-describe("catégorie et vidéos en direct", () => {
-  test("transmet la catégorie, et l'état « en direct » avec le nombre de spectateurs", async () => {
-    youtubeReply = () =>
-      jsonResponse({
-        items: [
-          video(id(1), { categoryId: "10" }),
-          video(id(2), {
-            live: "live",
-            duration: "P0D",
-            liveDetails: { concurrentViewers: "2473", scheduledStartTime: "2026-12-14T10:00:00Z" },
-          }),
-          video(id(3), { live: "upcoming", duration: "P0D", liveDetails: { scheduledStartTime: "2026-12-20T18:00:00Z" } }),
-          video(id(4), { live: "none" }),
-        ],
-      });
+describe("catégorie des vidéos", () => {
+  test("transmet la catégorie de chaque vidéo (l'application s'en sert pour apprendre les centres d'intérêt)", async () => {
+    youtubeReply = () => jsonResponse({ items: [video(id(1), { categoryId: "10" }), video(id(2))] });
     const { items } = await (await call("/api/youtube/feed")).json();
     assert.equal(items[0].categoryId, "10");
-    assert.equal(items[0].live, "");
-    // Un direct : spectateurs, mais pas d'heure de début (déjà commencé).
-    assert.deepEqual([items[1].live, items[1].liveViewers, items[1].scheduledStart], ["live", "2473", ""]);
-    assert.equal(items[1].durationSeconds, "0");
-    // Un direct programmé : heure de début, pas de spectateurs.
-    assert.deepEqual([items[2].live, items[2].liveViewers, items[2].scheduledStart], ["upcoming", "", "2026-12-20T18:00:00Z"]);
-    // « none » (vidéo ordinaire ou direct terminé) : rien à signaler.
-    assert.deepEqual([items[3].live, items[3].liveViewers, items[3].scheduledStart], ["", "", ""]);
+    assert.equal(items[1].categoryId, "");
   });
 
-  test("un direct dont le nombre de spectateurs est masqué reste un direct", async () => {
-    youtubeReply = () => jsonResponse({ items: [video(id(1), { live: "live", liveDetails: {} })] });
+  test("n'expose plus aucun champ de direct : l'onglet « En direct » n'existe plus", async () => {
+    youtubeReply = () => jsonResponse({ items: [video(id(1))] });
     const { items } = await (await call("/api/youtube/feed")).json();
-    assert.deepEqual([items[0].live, items[0].liveViewers], ["live", ""]);
+    for (const field of ["live", "liveViewers", "scheduledStart"]) assert.equal(field in items[0], false, field);
+    const response = await call("/api/youtube/live");
+    assert.equal(response.status, 404);
   });
 
   test("une catégorie sans liste populaire donne une liste vide, pas une erreur", async () => {
@@ -852,89 +830,6 @@ describe("catégorie et vidéos en direct", () => {
       params.regionCode === "CD" ? youtubeError(404, "videoChartNotFound") : jsonResponse({ items: [video(id(1))] });
     const body = await (await call("/api/youtube/feed?categoryId=29&regionCode=CD")).json();
     assert.equal(body.items.length, 1);
-  });
-});
-
-describe("/api/youtube/live", () => {
-  const withDb = (db, extra = {}) => ({ ...ENV, NOVASTREAM_DB: db, ...extra });
-  const liveReply =
-    (ids = [id(1), id(2)], next = "NEXT_L") =>
-    ({ path, params }) => {
-      if (path === "search") return jsonResponse({ items: ids.map((videoId) => ({ id: { kind: "youtube#video", videoId } })), nextPageToken: next });
-      if (path === "videos") {
-        return jsonResponse({
-          items: params.id.split(",").map((videoId) => video(videoId, { live: "live", duration: "P0D", liveDetails: { concurrentViewers: "10" } })),
-        });
-      }
-      throw new Error(`appel inattendu : ${path}`);
-    };
-  const searchCount = () => youtubeCalls.filter((c) => c.path === "search").length;
-
-  test("cherche les directs en cours, les plus regardés d'abord, puis complète les détails", async () => {
-    youtubeReply = liveReply();
-    const response = await call("/api/youtube/live?regionCode=fr&pageToken=PAGE_2");
-    assert.equal(response.status, 200);
-    const body = await response.json();
-    assert.deepEqual(
-      body.items.map((item) => [item.id, item.live, item.liveViewers]),
-      [
-        [id(1), "live", "10"],
-        [id(2), "live", "10"],
-      ]
-    );
-    assert.equal(body.nextPageToken, "NEXT_L");
-
-    const [search] = youtubeCalls;
-    assert.equal(search.path, "search");
-    assert.equal(search.params.eventType, "live");
-    assert.equal(search.params.type, "video");
-    assert.equal(search.params.order, "viewCount");
-    assert.equal(search.params.regionCode, "FR");
-    assert.equal(search.params.pageToken, "PAGE_2");
-    assert.equal(search.params.q, undefined, "pas de texte : tous les directs");
-    assert.equal(search.params.maxResults, "12");
-  });
-
-  test("garde la liste une heure en base : le deuxième appel ne coûte rien à YouTube", async () => {
-    const db = fakeDb();
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    youtubeReply = liveReply();
-
-    const first = await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
-    const second = await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
-
-    assert.equal(searchCount(), 1);
-    assert.deepEqual(await second.json(), await first.json());
-    assert.deepEqual([...db.searchCache.keys()], ["live|CD|"]);
-    const { expiresAt } = db.searchCache.get("live|CD|");
-    assert.ok(Math.abs(expiresAt - (nowSeconds + 3600)) <= 5, "une heure");
-    assert.equal(db.usage.get(quotaDay()), 1);
-    assert.deepEqual(db.unexpected, []);
-  });
-
-  test("compte dans le plafond de recherches du jour", async () => {
-    const db = fakeDb();
-    db.usage.set(quotaDay(), 90);
-    youtubeReply = liveReply();
-    const response = await call("/api/youtube/live", { env: withDb(db) });
-    assert.equal(response.status, 429);
-    assert.equal((await response.json()).code, "quota_exceeded");
-    assert.equal(youtubeCalls.length, 0);
-  });
-
-  test("une page, une région : chacune a sa propre entrée dans le cache", async () => {
-    const db = fakeDb();
-    youtubeReply = liveReply();
-    await call("/api/youtube/live?regionCode=CD", { env: withDb(db) });
-    await call("/api/youtube/live?regionCode=FR", { env: withDb(db) });
-    await call("/api/youtube/live?regionCode=FR&pageToken=P2", { env: withDb(db) });
-    assert.deepEqual([...db.searchCache.keys()].sort(), ["live|CD|", "live|FR|", "live|FR|P2"]);
-  });
-
-  test("refuse un jeton de page invalide avant tout appel à YouTube", async () => {
-    const response = await call("/api/youtube/live?pageToken=mauvais%20jeton");
-    assert.equal(response.status, 400);
-    assert.equal(youtubeCalls.length, 0);
   });
 });
 

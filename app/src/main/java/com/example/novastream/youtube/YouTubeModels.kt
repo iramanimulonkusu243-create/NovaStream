@@ -5,9 +5,6 @@ sealed interface FeedItem {
     val id: String
 }
 
-/** Une vidéo ordinaire, un direct en cours ou un direct programmé. */
-enum class LiveStatus { NONE, LIVE, UPCOMING }
-
 data class YouTubeVideo(
     override val id: String,
     val title: String,
@@ -22,12 +19,7 @@ data class YouTubeVideo(
     /** Nombre de « J'aime » ; null quand la chaîne le masque ou qu'il est inconnu. */
     val likeCount: Long? = null,
     /** Catégorie YouTube (10 = musique, 17 = sport…) ; vide si inconnue. Sert à retenir ce qui intéresse l'utilisateur. */
-    val categoryId: String = "",
-    val live: LiveStatus = LiveStatus.NONE,
-    /** Spectateurs d'un direct en cours ; null si inconnu ou masqué par la chaîne. */
-    val liveViewers: Long? = null,
-    /** Début prévu d'un direct programmé (date ISO 8601) ; vide sinon. */
-    val scheduledStart: String = ""
+    val categoryId: String = ""
 ) : FeedItem
 
 /** Une liste de lecture trouvée par une recherche. Ses vidéos se chargent à l'ouverture (écran « Liste de lecture »). */
@@ -85,6 +77,34 @@ fun youTubeThumbnail(videoId: String): String = "https://i.ytimg.com/vi/$videoId
 
 /** Miniature à afficher : celle de l'API, sinon la miniature publique. */
 fun YouTubeVideo.displayThumbnail(): String = thumbnailUrl.ifBlank { youTubeThumbnail(id) }
+
+/**
+ * Adresses de la miniature d'une vidéo à essayer dans l'ordre, de la plus nette à la plus sûre : 1280 × 720 en WebP
+ * (16:9, sans bandes noires, environ moitié moins lourde qu'un JPEG), puis 640 × 480, puis 480 × 360 (qui existe
+ * toujours). Les deux dernières ont des bandes noires en haut et en bas : l'affichage les rogne (recadrage 16:9).
+ *
+ * - [compact] (petites vignettes des listes : 112 dp de large) : une seule adresse, 480 × 360, qui suffit à cette taille
+ *   et évite de télécharger une grande image pour une vignette ;
+ * - [dataSaver] (économie de données) : une seule adresse, 320 × 180.
+ */
+fun thumbnailCandidates(videoId: String, dataSaver: Boolean = false, compact: Boolean = false): List<String> = when {
+    dataSaver -> listOf("https://i.ytimg.com/vi/$videoId/mqdefault.jpg")
+    compact -> listOf("https://i.ytimg.com/vi/$videoId/hqdefault.jpg")
+    else -> listOf(
+        "https://i.ytimg.com/vi_webp/$videoId/maxresdefault.webp",
+        "https://i.ytimg.com/vi/$videoId/sddefault.jpg",
+        "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+    )
+}
+
+private val YTIMG_VIDEO_ID = Regex("^https://i\\.ytimg\\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/")
+
+/**
+ * Identifiant de la vidéo d'une miniature publique de YouTube (« https://i.ytimg.com/vi/ID/hqdefault.jpg »), ou null.
+ * Une liste de lecture n'a pas de miniature à elle : YouTube lui donne celle de sa première vidéo, que l'on peut
+ * alors afficher en haute définition comme une vidéo.
+ */
+fun videoIdFromThumbnailUrl(url: String): String? = YTIMG_VIDEO_ID.find(url)?.groupValues?.get(1)
 
 private val YTIMG_LARGE = Regex("(/vi/[^/]+)/(?:hq|sd|maxres)default")
 

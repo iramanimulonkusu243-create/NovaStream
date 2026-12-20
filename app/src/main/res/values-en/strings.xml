@@ -26,7 +26,6 @@
     <string name="category_shorts">Shorts</string>
     <string name="category_for_you">For you</string>
     <string name="category_trending">Trending</string>
-    <string name="category_live">Live</string>
     <string name="category_music">Music</string>
     <string name="category_news">News</string>
     <string name="category_entertainment">Entertainment</string>
@@ -45,19 +44,12 @@
     <string name="feed_error_rate_limited">Too many requests in a short time. Wait a minute, then try again.</string>
     <string name="feed_error_quota">Today’s search limit has been reached. It resets every day: try again later.</string>
     <string name="feed_error_empty">No videos found.</string>
-    <string name="feed_error_empty_live">No live streams right now. Try again a little later.</string>
     <string name="feed_error_unavailable">This content isn’t available right now. Try again later.</string>
     <string name="video_untitled">Untitled video</string>
     <string name="channel_unknown">Unknown channel</string>
     <plurals name="video_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
-    </plurals>
-    <string name="live_badge">LIVE</string>
-    <string name="live_upcoming">Scheduled</string>
-    <plurals name="live_viewers">
-        <item quantity="one">%1$s viewer</item>
-        <item quantity="other">%1$s viewers</item>
     </plurals>
     <plurals name="playlist_videos">
         <item quantity="one">%d video</item>
@@ -266,14 +258,14 @@
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_light_hint">Default theme</string>
+    <string name="settings_theme_light_hint">Always the light background</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_dark_hint">Dark background, easier on the eyes in the evening</string>
     <string name="settings_theme_system">Same as the phone</string>
-    <string name="settings_theme_system_hint">Follows your phone’s light or dark setting</string>
+    <string name="settings_theme_system_hint">Follows your phone’s light or dark setting (default)</string>
     <string name="settings_data_section">Data</string>
     <string name="settings_data_saver">Save data</string>
-    <string name="settings_data_saver_hint">Lighter thumbnails and channel photos: less mobile data used.</string>
+    <string name="settings_data_saver_hint">Lighter thumbnails and channel photos instead of high definition: less mobile data used.</string>
     <string name="settings_for_you_section">For you</string>
     <string name="settings_personalization">Videos based on my interests</string>
     <string name="settings_personalization_hint">NovaStream remembers, on your phone only, the topics you search for, watch and save, to suggest videos you’ll like. When turned off, you only see trending videos.</string>

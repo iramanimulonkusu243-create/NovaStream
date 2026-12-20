@@ -14,9 +14,8 @@ class InterestsTest {
         id: String,
         category: String = "",
         channel: String = "UC_$id",
-        published: String = "2020-01-01T00:00:00Z",
-        live: LiveStatus = LiveStatus.NONE
-    ) = youTubePlaceholder(id.padEnd(11, '_')).copy(categoryId = category, channelId = channel, publishedAt = published, live = live)
+        published: String = "2020-01-01T00:00:00Z"
+    ) = youTubePlaceholder(id.padEnd(11, '_')).copy(categoryId = category, channelId = channel, publishedAt = published)
 
     // ---------- profil ----------
 
@@ -167,20 +166,21 @@ class InterestsTest {
     // ---------- composition ----------
 
     @Test
-    fun laCompositionSupprimeLesDoublonsEtLesDirectsProgrammes() {
+    fun laCompositionSupprimeLesDoublons() {
         val shared = video("partage", category = "10")
-        val upcoming = video("bientot", live = LiveStatus.UPCOMING)
         val result = blendForYou(
             trending = listOf(shared, video("t1")),
-            byCategory = listOf(listOf(shared, upcoming)),
+            byCategory = listOf(listOf(shared, video("c1"))),
             fromSearches = listOf(video("s1")),
             profile = InterestProfile(),
             watchedIds = emptySet(),
             nowMillis = t0
         )
         assertEquals(result.map { it.id }.distinct(), result.map { it.id })
-        assertFalse(result.any { it.live == LiveStatus.UPCOMING })
-        assertEquals(setOf(shared.id, "t1".padEnd(11, '_'), "s1".padEnd(11, '_')), result.map { it.id }.toSet())
+        assertEquals(
+            setOf(shared.id, "t1".padEnd(11, '_'), "c1".padEnd(11, '_'), "s1".padEnd(11, '_')),
+            result.map { it.id }.toSet()
+        )
     }
 
     @Test

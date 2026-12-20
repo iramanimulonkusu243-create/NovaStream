@@ -6,7 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Thème clair (par défaut) et thème sombre, au choix de l'utilisateur dans Paramètres (voir data/ThemeMode.kt).
+// Thème clair et thème sombre : par défaut celui du téléphone, sinon au choix de l'utilisateur (voir data/ThemeMode.kt).
 // Tous les écrans utilisent MaterialTheme.colorScheme : plus de couleurs fixes, donc plus de texte blanc sur fond blanc.
 
 private val LightColors = lightColorScheme(
@@ -44,10 +44,7 @@ private val DarkColors = darkColorScheme(
 /** Couleur des étoiles « favori ». */
 val FavoriteColor = Color(0xFFE0A52B)
 
-/** Rouge des badges « EN DIRECT » (identique sur fond clair et sombre : le texte est toujours blanc dessus). */
-val LiveColor = Color(0xFFE62117)
-
-/** [darkTheme] vient du réglage de l'utilisateur ([com.example.novastream.data.ThemeMode.isDark]), jamais du téléphone seul. */
+/** [darkTheme] vient du réglage de l'application ([com.example.novastream.data.ThemeMode.isDark]), qui suit le téléphone par défaut. */
 @Composable
 fun NovaTheme(
     darkTheme: Boolean,

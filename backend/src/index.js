@@ -7,14 +7,13 @@ import { renderPrivacyPage } from "./privacy.js";
 
 const FEED_CACHE_SECONDS = 300; // même durée côté application (Cache-Control) et dans le cache Cloudflare
 const SEARCH_CACHE_SECONDS = 6 * 60 * 60; // résultats de recherche gardés quelques heures (≤ 30 jours exigés par YouTube)
-const LIVE_CACHE_SECONDS = 60 * 60; // la liste des directs coûte une recherche (100 unités) : refaite au plus une fois par heure
 const USAGE_RETENTION_DAYS = 7;
 const DEFAULT_REGION = "CD";
 const FALLBACK_REGION = "US"; // région de repli quand « mostPopular » est vide pour le pays demandé
 const MAX_RESULTS = 12;
 const MAX_IDS = 50;
 const PLAYLIST_PAGE_SIZE = 25; // vidéos d'une liste de lecture par page (même coût, 1 unité, quelle que soit la taille)
-const VIDEO_PARTS = "snippet,contentDetails,statistics,liveStreamingDetails"; // « videos.list » : 1 unité, quelles que soient les parties
+const VIDEO_PARTS = "snippet,contentDetails,statistics"; // « videos.list » : 1 unité, quelles que soient les parties
 
 // Une recherche YouTube coûte 100 unités sur un quota gratuit de 10 000 par jour, soit 100 recherches par jour au total.
 // On s'arrête à 90 pour garder de la marge aux autres appels (vidéos populaires, détails).
@@ -94,24 +93,14 @@ export function parseYouTubeDuration(duration) {
   );
 }
 
-/** « live » (en direct), « upcoming » (programmé) ou chaîne vide pour une vidéo ordinaire ou un direct terminé. */
-function liveState(video) {
-  const state = video.snippet?.liveBroadcastContent;
-  return state === "live" || state === "upcoming" ? state : "";
-}
-
 function mapVideo(video, avatars = new Map()) {
   const thumbnails = video.snippet?.thumbnails || {};
   const channelId = video.snippet?.channelId || "";
-  const live = liveState(video);
   return {
     kind: "video",
     id: video.id || "",
     // Catégorie YouTube (musique, sport…) : l'application s'en sert pour retenir ce qui intéresse l'utilisateur, sur son téléphone.
     categoryId: video.snippet?.categoryId || "",
-    live,
-    liveViewers: live === "live" ? String(video.liveStreamingDetails?.concurrentViewers ?? "") : "",
-    scheduledStart: live === "upcoming" ? video.liveStreamingDetails?.scheduledStartTime || "" : "",
     title: video.snippet?.title || "",
     channelTitle: video.snippet?.channelTitle || "",
     channelId,
@@ -206,7 +195,7 @@ async function mapVideos(videos, env) {
   return videos.map((video) => mapVideo(video, avatars));
 }
 
-/** Détails (durée, vues, direct…) de vidéos connues par leur identifiant, dans l'ordre demandé. */
+/** Détails (durée, vues…) de vidéos connues par leur identifiant, dans l'ordre demandé. */
 async function fetchVideoDetails(ids, env) {
   if (ids.length === 0) return [];
   const details = await youtubeApi("videos", { part: VIDEO_PARTS, id: ids.join(",") }, env);
@@ -338,7 +327,7 @@ async function loadSearch(params, env) {
   return { items: await detailedResults(searchData.items || [], env), nextPageToken: searchData.nextPageToken || null };
 }
 
-/** Résultats bruts d'une recherche → vidéos (durée, vues, direct…) et listes de lecture (nombre de vidéos), même ordre. */
+/** Résultats bruts d'une recherche → vidéos (durée, vues…) et listes de lecture (nombre de vidéos), même ordre. */
 async function detailedResults(searchItems, env) {
   const results = [];
   for (const item of searchItems) {
@@ -351,24 +340,6 @@ async function detailedResults(searchItems, env) {
   ]);
   const byId = new Map([...videos, ...playlists].map((entry) => [entry.id, entry]));
   return results.map((result) => byId.get(result.id)).filter(Boolean);
-}
-
-/** Directs en cours, les plus regardés d'abord (« search.list » avec eventType=live : 100 unités, d'où le cache d'une heure). */
-async function loadLive(params, env) {
-  const searchData = await youtubeApi(
-    "search",
-    {
-      part: "snippet",
-      maxResults: MAX_RESULTS,
-      pageToken: params.pageToken,
-      regionCode: params.regionCode,
-      type: "video",
-      eventType: "live",
-      order: "viewCount",
-    },
-    env
-  );
-  return { items: await detailedResults(searchData.items || [], env), nextPageToken: searchData.nextPageToken || null };
 }
 
 /** Une page d'une liste de lecture : ses vidéos (au format de l'application) et, à la première page, ses informations. */
@@ -529,12 +500,6 @@ async function getSearch(url, env, ctx) {
   return cachedSearch(env, ctx, cacheKey, SEARCH_CACHE_SECONDS, () => loadSearch(params, env));
 }
 
-async function getLive(url, env, ctx) {
-  const params = readListParams(url, false);
-  const cacheKey = ["live", params.regionCode, params.pageToken || ""].join("|");
-  return cachedSearch(env, ctx, cacheKey, LIVE_CACHE_SECONDS, () => loadLive(params, env));
-}
-
 // =====================================================
 // PROTECTION CONTRE LES ABUS
 // =====================================================
@@ -561,7 +526,6 @@ const API_ROUTES = new Map([
   ["/api/youtube/search", (url, env, ctx) => getSearch(url, env, ctx)],
   ["/api/youtube/videos", (url, env) => getVideosByIds(url, env)],
   ["/api/youtube/playlist", (url, env) => getPlaylist(url, env)],
-  ["/api/youtube/live", (url, env, ctx) => getLive(url, env, ctx)],
 ]);
 
 export default {

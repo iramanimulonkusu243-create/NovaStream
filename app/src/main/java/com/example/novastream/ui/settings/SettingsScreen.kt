@@ -34,7 +34,7 @@ import com.example.novastream.ui.common.ScreenHeader
 import com.example.novastream.ui.common.SectionTitle
 
 /**
- * Paramètres : apparence (clair par défaut, sombre, ou comme le téléphone), économie de données (miniatures plus
+ * Paramètres : apparence (comme le téléphone par défaut, clair ou sombre), économie de données (miniatures plus
  * légères) et « Pour vous » (vidéos choisies d'après ce que l'utilisateur cherche et regarde, sur son téléphone).
  */
 @Composable
@@ -64,6 +64,13 @@ fun SettingsScreen(
             ) {
                 Column(Modifier.selectableGroup()) {
                     ThemeOption(
+                        selected = themeMode == ThemeMode.SYSTEM,
+                        title = R.string.settings_theme_system,
+                        hint = R.string.settings_theme_system_hint,
+                        onSelect = { onThemeModeChange(ThemeMode.SYSTEM) }
+                    )
+                    HorizontalDivider()
+                    ThemeOption(
                         selected = themeMode == ThemeMode.LIGHT,
                         title = R.string.settings_theme_light,
                         hint = R.string.settings_theme_light_hint,
@@ -75,13 +82,6 @@ fun SettingsScreen(
                         title = R.string.settings_theme_dark,
                         hint = R.string.settings_theme_dark_hint,
                         onSelect = { onThemeModeChange(ThemeMode.DARK) }
-                    )
-                    HorizontalDivider()
-                    ThemeOption(
-                        selected = themeMode == ThemeMode.SYSTEM,
-                        title = R.string.settings_theme_system,
-                        hint = R.string.settings_theme_system_hint,
-                        onSelect = { onThemeModeChange(ThemeMode.SYSTEM) }
                     )
                 }
             }

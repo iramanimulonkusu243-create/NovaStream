@@ -54,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,12 +61,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.example.novastream.NovaApp
 import com.example.novastream.R
 import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.download.AuthorizedDownload
 import com.example.novastream.ui.common.ChannelAvatar
+import com.example.novastream.ui.common.VideoThumbnail
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.NovaChip
 import com.example.novastream.ui.common.SectionTitle
@@ -75,9 +74,7 @@ import com.example.novastream.ui.theme.FavoriteColor
 import com.example.novastream.util.isHttpsUrl
 import com.example.novastream.util.resumeLabel
 import com.example.novastream.youtube.YouTubeVideo
-import com.example.novastream.youtube.displayThumbnail
 import com.example.novastream.youtube.youTubePlaceholder
-import com.example.novastream.youtube.youTubeThumbnail
 import kotlinx.coroutines.launch
 
 private enum class LocalFilter(@StringRes val label: Int) {
@@ -311,11 +308,10 @@ private fun SavedVideoRow(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen)
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = video?.displayThumbnail() ?: youTubeThumbnail(videoId),
-                contentDescription = null,
+            VideoThumbnail(
+                videoId = videoId,
                 modifier = Modifier.width(112.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)),
-                contentScale = ContentScale.Crop
+                compact = true
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(

@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Réglages simples de l'app : acceptation de la politique de confidentialité, apparence (thème clair par défaut),
- * langue, économie de données (activée par défaut), personnalisation de « Pour vous » (activée par défaut),
+ * Réglages simples de l'app : acceptation de la politique de confidentialité, apparence (comme le téléphone par défaut),
+ * langue (comme le téléphone par défaut), économie de données (désactivée par défaut : miniatures en haute
+ * définition), personnalisation de « Pour vous » (activée par défaut),
  * notifications de téléchargement et masquage de l'écran (menu Notifications et Sécurité).
  */
 class AppPreferences(context: Context) {
@@ -23,7 +24,7 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_THEME_MODE, mode.storageValue).apply()
     }
 
-    private val _dataSaver = MutableStateFlow(prefs.getBoolean(KEY_DATA_SAVER, true))
+    private val _dataSaver = MutableStateFlow(prefs.getBoolean(KEY_DATA_SAVER, false))
 
     /** Économie de données : miniatures et photos de chaînes plus légères. */
     val dataSaver: StateFlow<Boolean> = _dataSaver.asStateFlow()

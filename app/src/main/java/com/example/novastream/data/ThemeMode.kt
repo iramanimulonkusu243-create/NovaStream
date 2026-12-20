@@ -1,6 +1,6 @@
 package com.example.novastream.data
 
-/** Apparence choisie dans Paramètres. Clair par défaut ; « Système » suit le réglage du téléphone. */
+/** Apparence choisie dans Paramètres. Par défaut, « Système » : l'application suit le réglage clair ou sombre du téléphone. */
 enum class ThemeMode(val storageValue: String) {
     LIGHT("light"),
     DARK("dark"),
@@ -14,9 +14,9 @@ enum class ThemeMode(val storageValue: String) {
     }
 
     companion object {
-        val Default = LIGHT
+        val Default = SYSTEM
 
-        /** Valeur enregistrée → mode ; une valeur absente ou inconnue donne le thème clair par défaut. */
+        /** Valeur enregistrée → mode ; une valeur absente ou inconnue donne le thème du téléphone (par défaut). */
         fun fromStorage(value: String?): ThemeMode = entries.firstOrNull { it.storageValue == value } ?: Default
     }
 }
