@@ -112,6 +112,7 @@ import com.example.novastream.ui.search.SearchScreen
 import com.example.novastream.ui.settings.SettingsScreen
 import com.example.novastream.ui.shorts.ShortsScreen
 import com.example.novastream.ui.sites.SitesScreen
+import com.example.novastream.ui.watch.CommentsController
 import com.example.novastream.ui.watch.WatchScreen
 import com.example.novastream.ui.watch.WatchViewModel
 import com.example.novastream.ui.whatsapp.StatusScreen
@@ -119,7 +120,6 @@ import com.example.novastream.util.ExternalLinks
 import com.example.novastream.util.findActivity
 import com.example.novastream.util.resolveWebAddress
 import com.example.novastream.youtube.YouTubeVideo
-import com.example.novastream.youtube.suggestionsFor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -288,6 +288,11 @@ private fun NovaNav(container: AppContainer) {
         container.interests.recordWatch(video)
         container.watchHistory.add(video.id)
         watchViewModel.openSuggestion(video)
+    }
+    // « Autres vidéos » du lecteur YouTube : la vidéo choisie se lit dans NovaStream, sans passer par le site de YouTube.
+    val openVideoById: (String) -> Unit = { videoId ->
+        container.watchHistory.add(videoId)
+        watchViewModel.openById(videoId) { resolved -> container.interests.recordWatch(resolved) }
     }
     // Enregistrer une vidéo révèle un centre d'intérêt (la retirer n'en efface aucun).
     val toggleSaved: (YouTubeVideo) -> Unit = { video ->
@@ -666,15 +671,25 @@ private fun NovaNav(container: AppContainer) {
                             // Rien à lire (l'app a été relancée par le système) : retour à l'écran précédent.
                             LaunchedEffect(Unit) { navController.popBackStack() }
                         } else {
-                            val pool = watchViewModel.pool
-                            val suggestions = remember(video.id, pool) { suggestionsFor(video, pool) }
+                            val comments = CommentsController(
+                                state = watchViewModel.comments,
+                                replies = watchViewModel.replies,
+                                onOrderChange = watchViewModel::setCommentsOrder,
+                                onRetry = watchViewModel::retryComments,
+                                onLoadMore = watchViewModel::loadMoreComments,
+                                onToggleReplies = watchViewModel::toggleReplies,
+                                onLoadMoreReplies = watchViewModel::loadMoreReplies
+                            )
                             WatchScreen(
                                 video = video,
-                                suggestions = suggestions,
+                                suggestions = watchViewModel.suggestions,
+                                comments = comments,
                                 savedIds = savedIds,
                                 fullscreen = fullscreen,
                                 onToggleSaved = toggleSaved,
                                 onOpenSuggestion = openSuggestion,
+                                onOpenVideoById = openVideoById,
+                                onOpenPage = openBrowser,
                                 onOpenOnYouTube = openOnYouTube,
                                 onShare = shareVideo,
                                 onBack = { navController.popBackStack() }

@@ -1,6 +1,7 @@
 package com.example.novastream.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +61,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.novastream.R
+import com.example.novastream.ui.common.CollapsingHeader
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.FitText
 import com.example.novastream.ui.common.NovaChip
@@ -66,6 +69,11 @@ import com.example.novastream.ui.common.PlaylistCard
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.common.VideoCard
+import com.example.novastream.ui.common.WHATSAPP_ICON_OVERRIDE
+import com.example.novastream.ui.common.WHATSAPP_PACKAGES
+import com.example.novastream.ui.common.oneCentimeter
+import com.example.novastream.ui.common.rememberAppIcon
+import com.example.novastream.ui.common.rememberCollapsingHeaderState
 import com.example.novastream.youtube.SearchScope
 import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.YouTubeVideo
@@ -83,8 +91,9 @@ private val quickLinks = listOf(
 )
 
 /**
- * Site dont l'icône est celle du raccourci « Status » (statuts WhatsApp). Elle est téléchargée une fois depuis ce site,
- * comme les icônes des autres raccourcis ; le raccourci, lui, ouvre l'écran des statuts de NovaStream.
+ * Raccourci « Status » (statuts WhatsApp) : on affiche d'abord l'icône de WhatsApp telle que le téléphone la montre (celle
+ * de l'application installée, jamais redessinée par NovaStream). Sans WhatsApp installé, repli sur l'icône de ce site,
+ * téléchargée une fois comme celles des autres raccourcis. Le raccourci ouvre l'écran des statuts de NovaStream.
  */
 private const val WHATSAPP_ICON_URL = "https://www.whatsapp.com/"
 
@@ -130,7 +139,7 @@ fun HomeScreen(
             viewModel.refreshIfStale()
             while (true) {
                 delay(STALE_CHECK_INTERVAL_MS)
-                if (listState.firstVisibleItemIndex <= 1) viewModel.refreshIfStale()
+                if (listState.firstVisibleItemIndex <= 2) viewModel.refreshIfStale()
             }
         }
     }
@@ -149,23 +158,42 @@ fun HomeScreen(
 
     val error = state.error
 
-    Column(modifier.fillMaxSize()) {
-        HomeTopBar(
-            query = state.query,
-            downloadBadge = downloadBadge,
-            onOpenSearch = onOpenSearch,
-            onClearQuery = viewModel::clearQuery,
-            onOpenDownloads = onOpenDownloads,
-            onOpenMenu = onOpenMenu
-        )
-        if (state.searching) {
-            SearchFilters(state = state, viewModel = viewModel)
-        } else {
-            CategoryChips(
-                selected = state.category,
-                onSelect = viewModel::selectCategory,
-                onOpenShorts = onOpenShorts
-            )
+    // L'en-tête (recherche, catégories, raccourcis) défile avec les vidéos jusqu'à disparaître, et redescend dès qu'on
+    // remonte, même au milieu de la liste. Une nouvelle recherche ou une autre catégorie le remet en place.
+    val header = rememberCollapsingHeaderState()
+    LaunchedEffect(state.searching, state.category, state.query) { header.expand() }
+    val gapBelowShortcuts = oneCentimeter()
+
+    Column(modifier.fillMaxSize().nestedScroll(header.connection)) {
+        CollapsingHeader(header) {
+            Column {
+                HomeTopBar(
+                    query = state.query,
+                    downloadBadge = downloadBadge,
+                    onOpenSearch = onOpenSearch,
+                    onClearQuery = viewModel::clearQuery,
+                    onOpenDownloads = onOpenDownloads,
+                    onOpenMenu = onOpenMenu
+                )
+                if (state.searching) {
+                    SearchFilters(state = state, viewModel = viewModel)
+                    Spacer(Modifier.height(6.dp))
+                } else {
+                    CategoryChips(
+                        selected = state.category,
+                        onSelect = viewModel::selectCategory,
+                        onOpenShorts = onOpenShorts
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    QuickLinks(
+                        onOpenSite = onOpenSite,
+                        onOpenSites = onOpenSites,
+                        onOpenWhatsApp = onOpenWhatsApp
+                    )
+                    // Au moins 1 cm (mesuré sur l'écran) entre les raccourcis et la fin de l'en-tête.
+                    Spacer(Modifier.height(gapBelowShortcuts))
+                }
+            }
         }
 
         PullToRefreshBox(
@@ -179,15 +207,8 @@ fun HomeScreen(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 if (!state.searching) {
-                    item(key = "quick_links") {
+                    item(key = "section_title") {
                         Column {
-                            Spacer(Modifier.height(10.dp))
-                            QuickLinks(
-                                onOpenSite = onOpenSite,
-                                onOpenSites = onOpenSites,
-                                onOpenWhatsApp = onOpenWhatsApp
-                            )
-                            Spacer(Modifier.height(14.dp))
                             SectionTitle(
                                 stringResource(state.category.label),
                                 Modifier.padding(horizontal = 16.dp)
@@ -419,21 +440,31 @@ private fun QuickLinks(
                 )
             }
         }
+        val whatsAppIcon = rememberAppIcon(WHATSAPP_PACKAGES, WHATSAPP_ICON_OVERRIDE)
         QuickLinkTile(
             label = stringResource(R.string.quick_link_status),
             onClick = onOpenWhatsApp,
             modifier = Modifier.weight(1f)
         ) {
-            SiteIcon(
-                siteUrl = WHATSAPP_ICON_URL,
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
-                // Tant que l'icône n'est pas téléchargée (premier lancement hors connexion) : pastille verte générique.
-                placeholder = {
-                    Box(Modifier.fillMaxSize().background(MessagingGreen), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            if (whatsAppIcon != null) {
+                // L'icône de WhatsApp telle que le téléphone l'affiche : le libellé « Status » est écrit dessous.
+                Image(
+                    bitmap = whatsAppIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                )
+            } else {
+                SiteIcon(
+                    siteUrl = WHATSAPP_ICON_URL,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                    // Tant que l'icône n'est pas téléchargée (premier lancement hors connexion) : pastille verte générique.
+                    placeholder = {
+                        Box(Modifier.fillMaxSize().background(MessagingGreen), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
                     }
-                }
-            )
+                )
+            }
         }
         quickLinks.drop(4).forEach { link ->
             QuickLinkTile(label = link.name, onClick = { onOpenSite(link.name, link.url) }, modifier = Modifier.weight(1f)) {

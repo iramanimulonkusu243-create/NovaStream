@@ -19,7 +19,15 @@ data class YouTubeVideo(
     /** Nombre de « J'aime » ; null quand la chaîne le masque ou qu'il est inconnu. */
     val likeCount: Long? = null,
     /** Catégorie YouTube (10 = musique, 17 = sport…) ; vide si inconnue. Sert à retenir ce qui intéresse l'utilisateur. */
-    val categoryId: String = ""
+    val categoryId: String = "",
+    /** Langue de la vidéo (« fr », « en »…), en minuscules et sans région ; vide si inconnue. Sert à proposer des vidéos liées. */
+    val language: String = "",
+    /** Pays de la chaîne (code à deux lettres, en majuscules) ; vide si inconnu. Sert à proposer des vidéos liées. */
+    val channelCountry: String = "",
+    /** Mots-clés de la vidéo (artiste, album, genre…), 8 au plus. Servent à proposer des vidéos liées. */
+    val tags: List<String> = emptyList(),
+    /** Nombre de commentaires ; null quand ils sont désactivés ou inconnus. */
+    val commentCount: Long? = null
 ) : FeedItem
 
 /** Une liste de lecture trouvée par une recherche. Ses vidéos se chargent à l'ouverture (écran « Liste de lecture »). */
@@ -44,6 +52,39 @@ fun youTubePlaceholder(videoId: String): YouTubeVideo = YouTubeVideo(
     durationSeconds = 0L,
     publishedAt = ""
 )
+
+/**
+ * Un commentaire (ou une réponse) d'une vidéo YouTube. Le texte est brut : le serveur ne renvoie jamais de HTML.
+ * Les commentaires ne sont gardés qu'en mémoire, le temps de l'affichage : jamais écrits sur le téléphone.
+ */
+data class YouTubeComment(
+    val id: String,
+    val author: String,
+    /** Photo (https) de l'auteur ; vide si inconnue : l'interface affiche alors son initiale. */
+    val authorImageUrl: String,
+    val text: String,
+    val likeCount: Long,
+    val publishedAt: String,
+    /** Nombre total de réponses (toujours 0 pour une réponse). */
+    val replyCount: Long = 0L,
+    /** Premières réponses reçues avec le commentaire ; les autres se chargent à la demande. */
+    val replies: List<YouTubeComment> = emptyList()
+)
+
+/** Une page de commentaires (ou de réponses). */
+data class CommentsPage(
+    val items: List<YouTubeComment>,
+    val nextPageToken: String?,
+    /** Vrai quand la chaîne a désactivé les commentaires de la vidéo : ce n'est pas une panne. */
+    val disabled: Boolean = false,
+    val error: FeedError? = null
+)
+
+/** Ordre des commentaires : les plus populaires d'abord, ou les plus récents. */
+enum class CommentOrder(val param: String) {
+    TOP("relevance"),
+    NEWEST("time")
+}
 
 /** Raisons d'échec d'un chargement. Le texte affiché est choisi par l'interface (ressources). */
 enum class FeedError {

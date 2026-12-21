@@ -50,7 +50,7 @@ const id = (n) => `vid${String(n).padStart(8, "0")}`; // 11 caractères, comme u
 
 function video(
   videoId,
-  { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel", categoryId } = {}
+  { duration = "PT1H2M3S", views = "12345", likes = "321", channelId = "UC_channel", categoryId, language, tags, comments } = {}
 ) {
   return {
     id: videoId,
@@ -60,6 +60,8 @@ function video(
       channelId,
       publishedAt: "2026-01-02T03:04:05Z",
       ...(categoryId ? { categoryId } : {}),
+      ...(language ? { defaultAudioLanguage: language } : {}),
+      ...(tags ? { tags } : {}),
       thumbnails: {
         default: { url: `https://i.ytimg.com/vi/${videoId}/default.jpg` },
         medium: { url: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` },
@@ -67,7 +69,11 @@ function video(
       },
     },
     contentDetails: { duration },
-    statistics: { viewCount: views, ...(likes === null ? {} : { likeCount: likes }) },
+    statistics: {
+      viewCount: views,
+      ...(likes === null ? {} : { likeCount: likes }),
+      ...(comments ? { commentCount: comments } : {}),
+    },
   };
 }
 
@@ -77,8 +83,8 @@ function channel(channelId, thumbnails = {
   default: { url: avatarUrl(channelId, 88) },
   medium: { url: avatarUrl(channelId, 240) },
   high: { url: avatarUrl(channelId, 800) },
-}) {
-  return { id: channelId, snippet: { title: `Chaîne ${channelId}`, thumbnails } };
+}, country) {
+  return { id: channelId, snippet: { title: `Chaîne ${channelId}`, thumbnails, ...(country ? { country } : {}) } };
 }
 
 const jsonResponse = (data, status = 200) =>
@@ -278,6 +284,10 @@ describe("/api/youtube/feed", () => {
       durationSeconds: "3723",
       publishedAt: "2026-01-02T03:04:05Z",
       categoryId: "",
+      channelCountry: "",
+      language: "",
+      tags: [],
+      commentCount: "",
     });
     assert.equal(body.items[1].durationSeconds, "45");
     assert.equal(body.items[1].viewCount, "7");
@@ -711,7 +721,7 @@ describe("photos des chaînes", () => {
       body.items.map((item) => item.channelThumbnailUrl),
       ["", ""]
     );
-    assert.ok(logged.some((line) => line.includes("Channel avatars unavailable")));
+    assert.ok(logged.some((line) => line.includes("Channel info unavailable")));
   });
 
   test("une réponse « channels » illisible ou en panne réseau ne casse rien et ne divulgue pas la clé", async () => {
@@ -830,6 +840,188 @@ describe("catégorie des vidéos", () => {
       params.regionCode === "CD" ? youtubeError(404, "videoChartNotFound") : jsonResponse({ items: [video(id(1))] });
     const body = await (await call("/api/youtube/feed?categoryId=29&regionCode=CD")).json();
     assert.equal(body.items.length, 1);
+  });
+});
+
+// ---------- rapprochement des vidéos (langue, pays, mots-clés) ----------
+
+describe("informations pour rapprocher les vidéos", () => {
+  test("transmet la langue, les mots-clés, le pays de la chaîne et le nombre de commentaires", async () => {
+    youtubeReply = () =>
+      jsonResponse({
+        items: [video(id(1), { language: "fr", tags: ["Fally Ipupa", " rumba ", "Fally Ipupa", "", 42], comments: "1234" })],
+      });
+    channelsReply = () => jsonResponse({ items: [channel("UC_channel", undefined, "CD")] });
+    const { items } = await (await call("/api/youtube/feed")).json();
+    assert.equal(items[0].language, "fr");
+    assert.deepEqual(items[0].tags, ["Fally Ipupa", "rumba"]);
+    assert.equal(items[0].channelCountry, "CD");
+    assert.equal(items[0].commentCount, "1234");
+    assert.equal(items[0].channelThumbnailUrl, avatarUrl("UC_channel"));
+  });
+
+  test("n'invente rien : langue invalide, pays invalide et trop de mots-clés sont ramenés à des valeurs sûres", async () => {
+    const tags = Array.from({ length: 30 }, (_, n) => `mot${n}`);
+    youtubeReply = () => jsonResponse({ items: [video(id(1), { language: "<script>", tags })] });
+    channelsReply = () => jsonResponse({ items: [channel("UC_channel", undefined, "congo")] });
+    const { items } = await (await call("/api/youtube/feed")).json();
+    assert.equal(items[0].language, "");
+    assert.equal(items[0].channelCountry, "");
+    assert.equal(items[0].tags.length, 8);
+  });
+
+  test("une chaîne avec pays mais sans photo reste connue par son pays", async () => {
+    youtubeReply = () => jsonResponse({ items: [video(id(1))] });
+    channelsReply = () => jsonResponse({ items: [channel("UC_channel", {}, "BI")] });
+    const { items } = await (await call("/api/youtube/feed")).json();
+    assert.equal(items[0].channelCountry, "BI");
+    assert.equal(items[0].channelThumbnailUrl, "");
+  });
+});
+
+// ---------- commentaires ----------
+
+const commentSnippet = (n, extra = {}) => ({
+  authorDisplayName: `@auteur${n}`,
+  authorProfileImageUrl: `https://yt3.ggpht.com/auteur${n}=s48-c-k-c0x00ffffff-no-rj`,
+  textDisplay: `Commentaire ${n}`,
+  likeCount: n * 10,
+  publishedAt: "2026-12-01T10:00:00Z",
+  ...extra,
+});
+
+const thread = (n, { replies = [], total = replies.length } = {}) => ({
+  id: `Ugx_thread_${n}_AaABAg`,
+  snippet: { topLevelComment: { id: `Ugx_thread_${n}_AaABAg`, snippet: commentSnippet(n) }, totalReplyCount: total },
+  ...(replies.length ? { replies: { comments: replies } } : {}),
+});
+
+describe("/api/youtube/comments", () => {
+  test("renvoie les commentaires populaires au format de l'application (texte brut, 20 par page)", async () => {
+    const reply = { id: "Ugx_thread_1_AaABAg.9abc", snippet: commentSnippet(7) };
+    youtubeReply = () =>
+      jsonResponse({ items: [thread(1, { replies: [reply], total: 5 }), thread(2)], nextPageToken: "NEXT_COMMENTS" });
+
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "public, max-age=300");
+    const body = await response.json();
+    assert.equal(body.nextPageToken, "NEXT_COMMENTS");
+    assert.equal(body.disabled, false);
+    assert.deepEqual(body.items[0], {
+      id: "Ugx_thread_1_AaABAg",
+      author: "@auteur1",
+      authorImageUrl: "https://yt3.ggpht.com/auteur1=s48-c-k-c0x00ffffff-no-rj",
+      text: "Commentaire 1",
+      likeCount: "10",
+      publishedAt: "2026-12-01T10:00:00Z",
+      replyCount: "5",
+      replies: [
+        {
+          id: "Ugx_thread_1_AaABAg.9abc",
+          author: "@auteur7",
+          authorImageUrl: "https://yt3.ggpht.com/auteur7=s48-c-k-c0x00ffffff-no-rj",
+          text: "Commentaire 7",
+          likeCount: "70",
+          publishedAt: "2026-12-01T10:00:00Z",
+        },
+      ],
+    });
+    assert.deepEqual(body.items[1].replies, []);
+    assert.equal(body.items[1].replyCount, "0");
+
+    assert.equal(youtubeCalls.length, 1);
+    const [{ path, params }] = youtubeCalls;
+    assert.equal(path, "commentThreads");
+    assert.equal(params.part, "snippet,replies");
+    assert.equal(params.videoId, id(1));
+    assert.equal(params.order, "relevance");
+    assert.equal(params.maxResults, "20");
+    assert.equal(params.textFormat, "plainText");
+    assert.equal(params.key, API_KEY);
+    assert.equal(channelCalls.length, 0);
+  });
+
+  test("les commentaires récents et la page suivante sont demandés tels quels à YouTube", async () => {
+    youtubeReply = () => jsonResponse({ items: [thread(1)] });
+    const token = "Z2V0X25ld2VzdF9maXJzdC0tQ2dnSWdBUVZGN2ZST0NJVENJVGc2cV9hLWtJTURGUUFBQUFBZEFBQUFBQkFB".repeat(2);
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}&order=time&pageToken=${token}`);
+    assert.equal(response.status, 200);
+    assert.equal(youtubeCalls[0].params.order, "time");
+    assert.equal(youtubeCalls[0].params.pageToken, token);
+    assert.equal((await response.json()).nextPageToken, null);
+  });
+
+  test("des commentaires désactivés donnent une liste vide marquée « disabled », pas une erreur", async () => {
+    youtubeReply = () => youtubeError(403, "commentsDisabled", "The video identified by the videoId parameter has disabled comments.");
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { items: [], nextPageToken: null, disabled: true });
+  });
+
+  test("une vidéo introuvable donne 404", async () => {
+    youtubeReply = () => youtubeError(404, "videoNotFound");
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}`);
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).code, "not_found");
+  });
+
+  test("le quota épuisé est signalé comme pour les autres routes", async () => {
+    youtubeReply = () => youtubeError(403, "quotaExceeded");
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}`);
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).code, "quota_exceeded");
+  });
+
+  test("refuse un identifiant, un tri ou un jeton invalides sans interroger YouTube", async () => {
+    for (const query of [
+      "",
+      "videoId=trop-court",
+      `videoId=${id(1)}&order=hasard`,
+      `videoId=${id(1)}&pageToken=a b`,
+      `videoId=${id(1)}&pageToken=${"x".repeat(401)}`,
+    ]) {
+      const response = await call(`/api/youtube/comments?${query}`);
+      assert.equal(response.status, 400, query);
+    }
+    assert.equal(youtubeCalls.length, 0);
+  });
+
+  test("ne divulgue pas la clé d'API en cas d'erreur de YouTube", async () => {
+    youtubeReply = () => youtubeError(500, "backendError", "Backend failure");
+    const response = await call(`/api/youtube/comments?videoId=${id(1)}`);
+    assert.equal(response.status, 502);
+    assert.ok(!(await response.text()).includes(API_KEY));
+    assert.ok(logged.length > 0);
+    assert.ok(logged.every((line) => !line.includes(API_KEY)));
+  });
+});
+
+describe("/api/youtube/replies", () => {
+  test("renvoie les réponses d'un commentaire, 50 par page", async () => {
+    youtubeReply = () =>
+      jsonResponse({
+        items: [{ id: "Ugx_thread_1_AaABAg.9abc", snippet: commentSnippet(3) }, { id: "", snippet: commentSnippet(4) }],
+        nextPageToken: "MORE_REPLIES",
+      });
+    const response = await call("/api/youtube/replies?parentId=Ugx_thread_1_AaABAg");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].text, "Commentaire 3");
+    assert.equal(body.nextPageToken, "MORE_REPLIES");
+    const [{ path, params }] = youtubeCalls;
+    assert.equal(path, "comments");
+    assert.equal(params.parentId, "Ugx_thread_1_AaABAg");
+    assert.equal(params.maxResults, "50");
+    assert.equal(params.textFormat, "plainText");
+  });
+
+  test("refuse un identifiant de commentaire invalide", async () => {
+    for (const query of ["", "parentId=court", "parentId=Ugx%20avec%20espaces%20xxxx", "parentId=Ugx_thread_1_AaABAg&pageToken=!"]) {
+      assert.equal((await call(`/api/youtube/replies?${query}`)).status, 400, query);
+    }
+    assert.equal(youtubeCalls.length, 0);
   });
 });
 

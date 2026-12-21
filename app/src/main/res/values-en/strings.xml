@@ -5,6 +5,7 @@
     <!-- Common actions -->
     <string name="action_back">Back</string>
     <string name="action_retry">Try again</string>
+    <string name="action_scroll_top">Back to top</string>
     <string name="action_clear">Clear</string>
     <string name="action_search">Search</string>
     <string name="action_save">Save video</string>
@@ -196,6 +197,25 @@
     <string name="watch_offline_title">No Internet connection</string>
     <string name="watch_offline_message">YouTube videos can’t be played offline. Connect to Wi-Fi or mobile data, then try again.</string>
     <string name="watch_error_message">YouTube doesn’t always allow playback in apps, or the connection failed. You can try again or watch it on YouTube.</string>
+
+    <!-- Video comments -->
+    <string name="comments_title">Comments</string>
+    <string name="comments_open">Open comments</string>
+    <string name="comments_sort_top">Top</string>
+    <string name="comments_sort_new">Newest</string>
+    <string name="comments_empty">No comments yet.</string>
+    <string name="comments_disabled">Comments are turned off for this video.</string>
+    <string name="comments_unavailable">Comments are not available right now.</string>
+    <string name="comments_error_quota">YouTube’s daily limit has been reached. It resets every day: try again later.</string>
+    <plurals name="comments_replies">
+        <item quantity="one">%d reply</item>
+        <item quantity="other">%d replies</item>
+    </plurals>
+    <string name="comments_hide_replies">Hide replies</string>
+    <string name="comments_more_replies">Show more replies</string>
+    <string name="comments_read_more">Read more</string>
+    <string name="comments_read_less">Show less</string>
+    <string name="comments_note">Comments come from YouTube. Writing or replying needs a Google account, which NovaStream does not handle.</string>
 
     <!-- Shorts -->
     <string name="shorts_title">Shorts</string>

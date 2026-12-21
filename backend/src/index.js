@@ -12,6 +12,10 @@ const DEFAULT_REGION = "CD";
 const FALLBACK_REGION = "US"; // région de repli quand « mostPopular » est vide pour le pays demandé
 const MAX_RESULTS = 12;
 const MAX_IDS = 50;
+const COMMENT_PAGE_SIZE = 20; // commentaires par page (1 unité de quota, quelle que soit la taille)
+const REPLIES_PAGE_SIZE = 50;
+const MAX_TAGS = 8; // mots-clés gardés par vidéo (l'application s'en sert pour rapprocher des vidéos)
+const COMMENT_ORDERS = { relevance: "relevance", time: "time" }; // Populaires / Récents
 const PLAYLIST_PAGE_SIZE = 25; // vidéos d'une liste de lecture par page (même coût, 1 unité, quelle que soit la taille)
 const VIDEO_PARTS = "snippet,contentDetails,statistics"; // « videos.list » : 1 unité, quelles que soient les parties
 
@@ -23,6 +27,9 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const PAGE_TOKEN = /^[A-Za-z0-9_-]{1,100}$/;
 const CATEGORY_ID = /^[0-9]{1,3}$/;
 const REGION_CODE = /^[A-Z]{2}$/;
+const COMMENT_ID = /^[A-Za-z0-9_.-]{10,100}$/; // « Ugx…4AaABAg » ; une réponse y ajoute « .identifiant »
+const COMMENT_PAGE_TOKEN = /^[A-Za-z0-9_=-]{1,400}$/; // les jetons de commentaires sont plus longs que ceux des vidéos
+const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{12,64}$/; // 13 pour un « Mix », 34 pour une liste classique ; jamais 11 (une vidéo)
 
 /**
@@ -93,9 +100,24 @@ export function parseYouTubeDuration(duration) {
   );
 }
 
-function mapVideo(video, avatars = new Map()) {
+/** Langue de la vidéo (« fr », « en-US »…), vide si YouTube ne la donne pas ou si elle n'a pas la forme d'un code de langue. */
+function videoLanguage(video) {
+  const language = video.snippet?.defaultAudioLanguage || video.snippet?.defaultLanguage || "";
+  return typeof language === "string" && LANGUAGE_TAG.test(language) ? language : "";
+}
+
+/** Quelques mots-clés de la vidéo (artiste, album, genre…), courts et sans doublon. */
+function videoTags(video) {
+  const tags = video.snippet?.tags;
+  if (!Array.isArray(tags)) return [];
+  const clean = tags.filter((tag) => typeof tag === "string").map((tag) => tag.trim().slice(0, 40)).filter(Boolean);
+  return [...new Set(clean)].slice(0, MAX_TAGS);
+}
+
+function mapVideo(video, channels = new Map()) {
   const thumbnails = video.snippet?.thumbnails || {};
   const channelId = video.snippet?.channelId || "";
+  const channel = channels.get(channelId);
   return {
     kind: "video",
     id: video.id || "",
@@ -104,11 +126,17 @@ function mapVideo(video, avatars = new Map()) {
     title: video.snippet?.title || "",
     channelTitle: video.snippet?.channelTitle || "",
     channelId,
-    channelThumbnailUrl: avatars.get(channelId) || "",
+    channelThumbnailUrl: channel?.avatarUrl || "",
+    // Pays déclaré par la chaîne (code à deux lettres) : sert à proposer des vidéos du même pays.
+    channelCountry: channel?.country || "",
+    language: videoLanguage(video),
+    tags: videoTags(video),
     thumbnailUrl: thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || "",
     viewCount: video.statistics?.viewCount || "0",
     // Absent quand la chaîne masque les « J'aime » : chaîne vide, l'application n'affiche alors rien.
     likeCount: video.statistics?.likeCount || "",
+    // Absent quand les commentaires sont désactivés.
+    commentCount: video.statistics?.commentCount || "",
     durationSeconds: String(parseYouTubeDuration(video.contentDetails?.duration || "")),
     publishedAt: video.snippet?.publishedAt || "",
   };
@@ -125,6 +153,14 @@ function upstreamError(status, data) {
   // Aucune liste « populaires » pour cette catégorie : pas une panne (voir fetchPopular).
   if (reasons.includes("videoChartNotFound")) {
     return new ApiError(404, "chart_not_found", "No chart for this category");
+  }
+  // Commentaires désactivés par la chaîne : pas une panne (voir getComments).
+  if (reasons.includes("commentsDisabled")) {
+    return new ApiError(404, "comments_disabled", "Comments are disabled for this video");
+  }
+  // Vidéo supprimée, privée ou inexistante.
+  if (["videoNotFound", "commentThreadNotFound", "commentNotFound"].some((reason) => reasons.includes(reason))) {
+    return new ApiError(404, "not_found", "Video or comment not found");
   }
   // Liste de lecture supprimée, privée ou inexistante.
   if (["playlistNotFound", "playlistForbidden", "playlistItemsNotAccessible"].some((reason) => reasons.includes(reason))) {
@@ -166,33 +202,40 @@ function channelAvatarUrl(channel) {
   return typeof url === "string" && url.startsWith("https://") ? url : "";
 }
 
+/** Pays déclaré par une chaîne (code à deux lettres), vide s'il est absent. */
+function channelCountry(channel) {
+  const country = channel?.snippet?.country;
+  return typeof country === "string" && REGION_CODE.test(country) ? country : "";
+}
+
 /**
- * Photos de profil des chaînes d'une liste de vidéos : un seul appel « channels.list » (1 unité de quota)
+ * Photo de profil et pays des chaînes d'une liste de vidéos : un seul appel « channels.list » (1 unité de quota)
  * pour au plus 50 chaînes. Jamais bloquant : sans photo, l'application affiche l'initiale de la chaîne.
  */
-async function fetchChannelAvatars(channelIds, env) {
+async function fetchChannelInfo(channelIds, env) {
   const ids = [...new Set(channelIds.filter(Boolean))].slice(0, MAX_IDS);
-  const avatars = new Map();
-  if (ids.length === 0) return avatars;
+  const channels = new Map();
+  if (ids.length === 0) return channels;
   try {
     const data = await youtubeApi("channels", { part: "snippet", id: ids.join(","), maxResults: MAX_IDS }, env);
     for (const channel of data.items || []) {
-      const url = channelAvatarUrl(channel);
-      if (channel.id && url) avatars.set(channel.id, url);
+      const avatarUrl = channelAvatarUrl(channel);
+      const country = channelCountry(channel);
+      if (channel.id && (avatarUrl || country)) channels.set(channel.id, { avatarUrl, country });
     }
   } catch (error) {
-    console.error("Channel avatars unavailable:", error?.message);
+    console.error("Channel info unavailable:", error?.message);
   }
-  return avatars;
+  return channels;
 }
 
-/** Vidéos au format de l'application, avec la photo de leur chaîne. */
+/** Vidéos au format de l'application, avec la photo et le pays de leur chaîne. */
 async function mapVideos(videos, env) {
-  const avatars = await fetchChannelAvatars(
+  const channels = await fetchChannelInfo(
     videos.map((video) => video.snippet?.channelId),
     env
   );
-  return videos.map((video) => mapVideo(video, avatars));
+  return videos.map((video) => mapVideo(video, channels));
 }
 
 /** Détails (durée, vues…) de vidéos connues par leur identifiant, dans l'ordre demandé. */
@@ -386,6 +429,81 @@ async function getVideosByIds(url, env) {
   return publicJson(JSON.stringify({ items: await fetchVideoDetails(ids, env), nextPageToken: null }));
 }
 
+/** Un commentaire au format de l'application (texte brut : jamais de HTML). */
+function mapComment(comment) {
+  const snippet = comment?.snippet || {};
+  const image = snippet.authorProfileImageUrl;
+  return {
+    id: comment?.id || "",
+    author: snippet.authorDisplayName || "",
+    authorImageUrl: typeof image === "string" && image.startsWith("https://") ? image : "",
+    text: snippet.textDisplay || snippet.textOriginal || "",
+    likeCount: String(snippet.likeCount ?? 0),
+    publishedAt: snippet.publishedAt || "",
+  };
+}
+
+/** Un fil de commentaires : le commentaire principal, son nombre de réponses et les premières réponses. */
+function mapCommentThread(thread) {
+  const replies = (thread?.replies?.comments || []).map(mapComment).filter((reply) => reply.id);
+  return {
+    ...mapComment(thread?.snippet?.topLevelComment),
+    replyCount: String(thread?.snippet?.totalReplyCount ?? replies.length),
+    replies,
+  };
+}
+
+/**
+ * Commentaires d'une vidéo, 20 par page (« commentThreads.list » : 1 unité). `order` : « relevance » (populaires, par
+ * défaut) ou « time » (récents). Commentaires désactivés par la chaîne : liste vide avec `disabled: true`, pas une erreur.
+ */
+async function getComments(url, env) {
+  const videoId = url.searchParams.get("videoId") || "";
+  const order = url.searchParams.get("order") || "relevance";
+  const pageToken = url.searchParams.get("pageToken");
+  if (!VIDEO_ID.test(videoId)) throw new ApiError(400, "bad_request", "Invalid videoId");
+  if (!Object.hasOwn(COMMENT_ORDERS, order)) throw new ApiError(400, "bad_request", "Invalid order");
+  if (pageToken && !COMMENT_PAGE_TOKEN.test(pageToken)) throw new ApiError(400, "bad_request", "Invalid pageToken");
+
+  try {
+    const data = await youtubeApi(
+      "commentThreads",
+      {
+        part: "snippet,replies",
+        videoId,
+        order: COMMENT_ORDERS[order],
+        maxResults: COMMENT_PAGE_SIZE,
+        pageToken: pageToken || undefined,
+        textFormat: "plainText",
+      },
+      env
+    );
+    const items = (data.items || []).map(mapCommentThread).filter((thread) => thread.id);
+    return publicJson(JSON.stringify({ items, nextPageToken: data.nextPageToken || null, disabled: false }));
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "comments_disabled") {
+      return publicJson(JSON.stringify({ items: [], nextPageToken: null, disabled: true }));
+    }
+    throw error;
+  }
+}
+
+/** Les réponses d'un commentaire (« comments.list » : 1 unité), les plus anciennes d'abord, 50 par page. */
+async function getReplies(url, env) {
+  const parentId = url.searchParams.get("parentId") || "";
+  const pageToken = url.searchParams.get("pageToken");
+  if (!COMMENT_ID.test(parentId)) throw new ApiError(400, "bad_request", "Invalid parentId");
+  if (pageToken && !COMMENT_PAGE_TOKEN.test(pageToken)) throw new ApiError(400, "bad_request", "Invalid pageToken");
+
+  const data = await youtubeApi(
+    "comments",
+    { part: "snippet", parentId, maxResults: REPLIES_PAGE_SIZE, pageToken: pageToken || undefined, textFormat: "plainText" },
+    env
+  );
+  const items = (data.items || []).map(mapComment).filter((reply) => reply.id);
+  return publicJson(JSON.stringify({ items, nextPageToken: data.nextPageToken || null, disabled: false }));
+}
+
 // =====================================================
 // RECHERCHE : CACHE ET PLAFOND JOURNALIER (D1)
 // =====================================================
@@ -526,6 +644,8 @@ const API_ROUTES = new Map([
   ["/api/youtube/search", (url, env, ctx) => getSearch(url, env, ctx)],
   ["/api/youtube/videos", (url, env) => getVideosByIds(url, env)],
   ["/api/youtube/playlist", (url, env) => getPlaylist(url, env)],
+  ["/api/youtube/comments", (url, env) => getComments(url, env)],
+  ["/api/youtube/replies", (url, env) => getReplies(url, env)],
 ]);
 
 export default {

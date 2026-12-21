@@ -59,6 +59,8 @@ fun WebView.loadChecked(rawUrl: String) {
  *
  * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
  * Shorts l'autorise : sans cela YouTube y lance les vidéos muettes, sans le son.
+ * [unmuteMedia] : onglet Shorts seulement, retire le mode muet des vidéos de la page (voir [UNMUTE_MEDIA_SCRIPT]) : même avec
+ * la lecture automatique permise, YouTube démarre ses Shorts muets tant qu'on n'a pas touché au haut-parleur.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -68,6 +70,7 @@ fun NovaWebView(
     modifier: Modifier = Modifier,
     fullscreen: FullscreenController? = null,
     allowAutoplay: Boolean = false,
+    unmuteMedia: Boolean = false,
     onExternalLink: (String) -> Unit = {},
     onDownloadBlocked: () -> Unit = {}
 ) {
@@ -131,6 +134,7 @@ fun NovaWebView(
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
                         if (url != null) state.url = url
+                        if (unmuteMedia) view?.evaluateJavascript(UNMUTE_MEDIA_SCRIPT, null)
                         state.canGoBack = view?.canGoBack() == true
                         state.canGoForward = view?.canGoForward() == true
                     }

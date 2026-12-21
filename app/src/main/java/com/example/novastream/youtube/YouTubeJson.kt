@@ -21,6 +21,32 @@ private val CATEGORY_ID = Regex("^[0-9]{1,3}$")
 /** Identifiant de catégorie YouTube (1 à 3 chiffres), sinon vide. */
 private fun String.asCategoryId(): String = if (CATEGORY_ID.matches(this)) this else ""
 
+private val LANGUAGE_TAG = Regex("^([A-Za-z]{2,3})(?:-[A-Za-z0-9]{2,8}){0,2}$")
+
+/** Langue sans région, en minuscules (« fr-CD » devient « fr »), sinon vide. */
+private fun String.asLanguage(): String = LANGUAGE_TAG.matchEntire(this)?.groupValues?.get(1)?.lowercase().orEmpty()
+
+private val COUNTRY_CODE = Regex("^[A-Za-z]{2}$")
+
+/** Code de pays à deux lettres, en majuscules, sinon vide. */
+private fun String.asCountry(): String = if (COUNTRY_CODE.matches(this)) uppercase() else ""
+
+private const val MAX_TAGS = 8
+private const val MAX_TAG_LENGTH = 40
+
+/** Mots-clés : sans vide ni doublon, courts, 8 au plus. */
+private fun JSONArray?.asTags(): List<String> {
+    if (this == null) return emptyList()
+    val tags = LinkedHashSet<String>()
+    for (index in 0 until length()) {
+        if (isNull(index)) continue
+        val tag = optString(index).trim().take(MAX_TAG_LENGTH)
+        if (tag.isNotEmpty()) tags.add(tag)
+        if (tags.size >= MAX_TAGS) break
+    }
+    return tags.toList()
+}
+
 /** Retourne null si l'identifiant n'est pas un identifiant YouTube valide. */
 fun parseVideo(item: JSONObject): YouTubeVideo? {
     val id = item.text("id")
@@ -36,7 +62,11 @@ fun parseVideo(item: JSONObject): YouTubeVideo? {
         publishedAt = item.text("publishedAt"),
         channelThumbnailUrl = item.httpsUrl("channelThumbnailUrl"),
         likeCount = item.text("likeCount").toLongOrNull()?.takeIf { it >= 0 },
-        categoryId = item.text("categoryId").asCategoryId()
+        categoryId = item.text("categoryId").asCategoryId(),
+        language = item.text("language").asLanguage(),
+        channelCountry = item.text("channelCountry").asCountry(),
+        tags = item.optJSONArray("tags").asTags(),
+        commentCount = item.text("commentCount").toLongOrNull()?.takeIf { it >= 0 }
     )
 }
 
@@ -71,6 +101,10 @@ fun YouTubeVideo.toJson(): JSONObject = JSONObject()
     .put("durationSeconds", durationSeconds)
     .put("publishedAt", publishedAt)
     .put("categoryId", categoryId)
+    .put("language", language)
+    .put("channelCountry", channelCountry)
+    .put("tags", JSONArray().also { array -> tags.forEach { array.put(it) } })
+    .apply { commentCount?.let { put("commentCount", it) } }
 
 fun YouTubePlaylist.toJson(): JSONObject = JSONObject()
     .put("kind", "playlist")
@@ -112,6 +146,48 @@ fun parseFeedBody(body: String): YouTubeFeedResult {
         items = parseItemList(root.optJSONArray("items")),
         nextPageToken = root.text("nextPageToken").takeIf { it.isNotBlank() },
         playlist = root.optJSONObject("playlist")?.let { parsePlaylist(it) }
+    )
+}
+
+/** Retourne null si le commentaire n'a pas d'identifiant. */
+fun parseComment(item: JSONObject): YouTubeComment? {
+    val id = item.text("id")
+    if (id.isEmpty()) return null
+    val replies = parseCommentList(item.optJSONArray("replies"))
+    return YouTubeComment(
+        id = id,
+        author = item.text("author"),
+        authorImageUrl = item.httpsUrl("authorImageUrl"),
+        text = item.text("text"),
+        likeCount = item.number("likeCount").coerceAtLeast(0L),
+        publishedAt = item.text("publishedAt"),
+        replyCount = item.number("replyCount").coerceAtLeast(replies.size.toLong()),
+        replies = replies
+    )
+}
+
+/** Liste de commentaires sans doublons ; les entrées invalides sont ignorées. */
+private fun parseCommentList(array: JSONArray?): List<YouTubeComment> {
+    if (array == null) return emptyList()
+    val comments = ArrayList<YouTubeComment>(array.length())
+    for (index in 0 until array.length()) {
+        val entry = array.optJSONObject(index) ?: continue
+        val comment = parseComment(entry) ?: continue
+        comments.add(comment)
+    }
+    return comments.distinctBy { it.id }
+}
+
+/**
+ * Corps de réponse de /api/youtube/comments et /api/youtube/replies :
+ * {"items":[…],"nextPageToken":"…","disabled":false}. Lance JSONException si le JSON est invalide.
+ */
+fun parseCommentsBody(body: String): CommentsPage {
+    val root = JSONObject(body)
+    return CommentsPage(
+        items = parseCommentList(root.optJSONArray("items")),
+        nextPageToken = root.text("nextPageToken").takeIf { it.isNotBlank() },
+        disabled = root.optBoolean("disabled", false)
     )
 }
 

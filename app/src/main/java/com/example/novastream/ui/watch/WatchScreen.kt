@@ -37,11 +37,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +65,7 @@ import com.example.novastream.R
 import com.example.novastream.ui.common.ChannelAvatar
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.ui.common.ScreenHeader
+import com.example.novastream.ui.common.ScrollToTopButton
 import com.example.novastream.ui.common.SectionTitle
 import com.example.novastream.ui.common.VideoCard
 import com.example.novastream.ui.common.videoSubtitle
@@ -74,6 +79,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.Ful
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Au bout de ce délai sans lecteur prêt (hors ligne, YouTube injoignable), on propose de réessayer. */
 private const val PLAYER_TIMEOUT_MS = 20_000L
@@ -83,16 +89,23 @@ private const val PLAYER_TIMEOUT_MS = 20_000L
  * ses propres commandes (qualité, sous-titres, vitesse, plein écran) et ses éventuelles publicités. NovaStream
  * ne dessine rien par-dessus, ne télécharge pas la vidéo et ne la lit pas en arrière-plan (règles de l'API YouTube).
  *
- * En paysage, le lecteur occupe tout l'écran ; en portrait, il est suivi des informations de la vidéo et de « À suivre ».
+ * En paysage, le lecteur occupe tout l'écran ; en portrait, il est suivi des informations de la vidéo, des commentaires
+ * et de « À suivre » (vidéos liées à celle-ci), avec un bouton « revenir en haut » quand on a fait défiler la liste.
+ *
+ * Les liens touchés DANS le lecteur (« Autres vidéos », chaîne, publicité) restent dans l'application : une autre vidéo
+ * se lit ici ([onOpenVideoById]), une page Web s'ouvre dans le navigateur intégré ([onOpenPage]).
  */
 @Composable
 fun WatchScreen(
     video: YouTubeVideo,
     suggestions: List<YouTubeVideo>,
+    comments: CommentsController,
     savedIds: Set<String>,
     fullscreen: FullscreenController,
     onToggleSaved: (YouTubeVideo) -> Unit,
     onOpenSuggestion: (YouTubeVideo) -> Unit,
+    onOpenVideoById: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenOnYouTube: (String) -> Unit,
     onShare: (YouTubeVideo) -> Unit,
     onBack: () -> Unit,
@@ -102,6 +115,15 @@ fun WatchScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Le bouton « revenir en haut » apparaît dès qu'on a dépassé les informations et les actions de la vidéo.
+    val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    var showComments by rememberSaveable { mutableStateOf(false) }
+
+    // Les rappels du lecteur sont créés une seule fois : ils lisent toujours la vidéo et les actions les plus récentes.
+    val latestVideoId by rememberUpdatedState(video.id)
+    val latestOpenVideoById by rememberUpdatedState(onOpenVideoById)
+    val latestOpenPage by rememberUpdatedState(onOpenPage)
 
     var attempt by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
@@ -116,6 +138,9 @@ fun WatchScreen(
         player?.loadVideo(video.id, 0f)
         listState.scrollToItem(0)
     }
+
+    // Une autre vidéo s'ouvre (« Autres vidéos », suggestion) : la fenêtre des commentaires de la précédente se ferme.
+    LaunchedEffect(video.id) { showComments = false }
 
     LaunchedEffect(attempt) {
         offline = !isOnline(context)
@@ -181,11 +206,23 @@ fun WatchScreen(
                                         .ccLoadPolicy(0)
                                         .fullscreen(1)
                                         .build()
+                                    // « Autres vidéos », chaîne, publicité : ces liens restent dans NovaStream (voir PlayerWebView.kt).
+                                    val keepLinksInApp = {
+                                        keepPlayerLinksInApp(
+                                            root = this,
+                                            currentVideoId = { latestVideoId },
+                                            onOpenVideo = { id -> latestOpenVideoById(id) },
+                                            onOpenPage = { url -> latestOpenPage(url) }
+                                        )
+                                    }
+                                    keepLinksInApp()
                                     initialize(
                                         object : AbstractYouTubePlayerListener() {
                                             override fun onReady(youTubePlayer: YouTubePlayer) {
                                                 ready = true
                                                 player = youTubePlayer
+                                                // Au cas où le WebView n'existait pas encore à la création de la vue.
+                                                keepLinksInApp()
                                             }
 
                                             override fun onError(
@@ -216,63 +253,84 @@ fun WatchScreen(
         }
 
         if (!landscape) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                item(key = "info") { VideoInfo(video) }
-                item(key = "actions") {
-                    val saved = video.id in savedIds
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        ActionButton(
-                            icon = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            label = stringResource(if (saved) R.string.watch_saved else R.string.watch_save),
-                            onClick = { onToggleSaved(video) },
-                            modifier = Modifier.weight(1f)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    item(key = "info") { VideoInfo(video) }
+                    item(key = "actions") {
+                        val saved = video.id in savedIds
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            ActionButton(
+                                icon = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                label = stringResource(if (saved) R.string.watch_saved else R.string.watch_save),
+                                onClick = { onToggleSaved(video) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ActionButton(
+                                icon = Icons.Outlined.Share,
+                                label = stringResource(R.string.watch_share),
+                                onClick = { onShare(video) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ActionButton(
+                                icon = Icons.Outlined.SmartDisplay,
+                                label = stringResource(R.string.watch_on_youtube),
+                                onClick = { onOpenOnYouTube(video.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    item(key = "comments") {
+                        CommentsCard(
+                            commentCount = video.commentCount,
+                            controller = comments,
+                            onOpen = { showComments = true }
                         )
-                        ActionButton(
-                            icon = Icons.Outlined.Share,
-                            label = stringResource(R.string.watch_share),
-                            onClick = { onShare(video) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ActionButton(
-                            icon = Icons.Outlined.SmartDisplay,
-                            label = stringResource(R.string.watch_on_youtube),
-                            onClick = { onOpenOnYouTube(video.id) },
-                            modifier = Modifier.weight(1f)
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        item(key = "next_title") {
+                            SectionTitle(
+                                stringResource(R.string.watch_up_next),
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                            )
+                        }
+                        items(suggestions, key = { it.id }) { suggestion ->
+                            VideoCard(
+                                video = suggestion,
+                                saved = suggestion.id in savedIds,
+                                onOpen = { onOpenSuggestion(suggestion) },
+                                onToggleSaved = { onToggleSaved(suggestion) }
+                            )
+                        }
+                    }
+                    item(key = "attribution") {
+                        Text(
+                            stringResource(R.string.youtube_attribution),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
-                if (suggestions.isNotEmpty()) {
-                    item(key = "next_title") {
-                        SectionTitle(
-                            stringResource(R.string.watch_up_next),
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-                        )
-                    }
-                    items(suggestions, key = { it.id }) { suggestion ->
-                        VideoCard(
-                            video = suggestion,
-                            saved = suggestion.id in savedIds,
-                            onOpen = { onOpenSuggestion(suggestion) },
-                            onToggleSaved = { onToggleSaved(suggestion) }
-                        )
-                    }
-                }
-                item(key = "attribution") {
-                    Text(
-                        stringResource(R.string.youtube_attribution),
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                ScrollToTopButton(
+                    visible = showScrollTop,
+                    onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                )
+            }
+            if (showComments) {
+                CommentsSheet(
+                    commentCount = video.commentCount,
+                    controller = comments,
+                    onDismiss = { showComments = false }
+                )
             }
         }
     }

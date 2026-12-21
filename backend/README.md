@@ -19,9 +19,11 @@ Il n’y a **plus de connexion Google** : l’application fonctionne sans compte
 | `/api/youtube/search?q=&scope=&categoryId=&regionCode=&pageToken=` | recherche, 12 résultats par page ; `scope` vaut `videos` (par défaut), `all` (vidéos et listes de lecture mélangées) ou `playlists` ; `categoryId` ne s’applique qu’à `videos` | 5 minutes, et 6 heures en base |
 | `/api/youtube/playlist?id=&pageToken=` | une page (25 vidéos) d’une liste de lecture ; la première page renvoie aussi `playlist` (titre, chaîne, nombre de vidéos) | 5 minutes |
 | `/api/youtube/videos?ids=a,b,c` | détails de 1 à 50 vidéos (pour « mes vidéos enregistrées ») | 5 minutes |
+| `/api/youtube/comments?videoId=&order=&pageToken=` | une page (20 fils) de commentaires d’une vidéo, avec leurs premières réponses ; `order` vaut `relevance` (populaires, par défaut) ou `time` (récents) | 5 minutes |
+| `/api/youtube/replies?parentId=&pageToken=` | une page (50) de réponses à un commentaire | 5 minutes |
 | `/oauth/*` | ancienne connexion Google, supprimée : répond `410` | non |
 
-Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` (recherche), `ids` et `id` (liste de lecture) ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
+Seules les requêtes `GET` sont acceptées. Les paramètres sont tous facultatifs sauf `q` (recherche), `ids`, `id` (liste de lecture), `videoId` et `parentId` (commentaires) ; `regionCode` vaut `CD` par défaut, avec repli sur `US` quand YouTube n’a pas de liste pour le pays demandé.
 
 Chaque vidéo renvoyée a la forme :
 
@@ -32,13 +34,26 @@ Chaque vidéo renvoyée a la forme :
   "channelThumbnailUrl": "https://yt3.ggpht.com/…",
   "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg",
   "viewCount": "12345", "likeCount": "321", "durationSeconds": "3723",
-  "publishedAt": "2026-01-02T03:04:05Z"
+  "publishedAt": "2026-01-02T03:04:05Z",
+  "language": "fr", "channelCountry": "CD", "tags": ["…"], "commentCount": "1234"
 }
 ```
 
 `channelThumbnailUrl` (photo de la chaîne, 240 px, toujours en https) et `likeCount` peuvent être **vides** : la photo manque quand YouTube ne la renvoie pas, le nombre de « J’aime » quand la chaîne le masque. L’application affiche alors l’initiale de la chaîne, ou rien.
 
 `categoryId` est la catégorie YouTube de la vidéo (10 = musique…) : l’application s’en sert, sur le téléphone seulement, pour retenir ce qui intéresse l’utilisateur.
+
+`language` (langue de l’audio ou du titre, ex. `fr`), `channelCountry` (pays de la chaîne, code à deux lettres, ex. `CD`), `tags` (8 mots-clés au plus) et `commentCount` servent à proposer des **vidéos liées** : même chaîne, même artiste, même langue, même pays, même catégorie ou mêmes mots du titre. Ils sont **vides** (`""` ou `[]`) quand YouTube ne les donne pas ; rien n’est inventé.
+
+Une page de commentaires a la forme `{ "items": […], "nextPageToken": "…" | null, "disabled": false }` ; un commentaire :
+
+```json
+{ "id": "Ugx…", "author": "@nom", "authorImageUrl": "https://yt3.ggpht.com/…",
+  "text": "…", "likeCount": "10", "publishedAt": "2026-12-01T10:00:00Z",
+  "replyCount": "5", "replies": [ { "id": "Ugx….9abc", "author": "…", "text": "…" } ] }
+```
+
+Les textes sont envoyés **en texte brut** (jamais de HTML). Quand la chaîne a désactivé les commentaires, la réponse est `200` avec `"items": []` et `"disabled": true` (ce n’est pas une panne).
 
 Une recherche `scope=all` ou `scope=playlists` peut renvoyer, mêlée aux vidéos, des listes de lecture :
 
@@ -94,13 +109,15 @@ Contrôle ensuite dans un navigateur : `…/` doit afficher « online » et `…
 
 ## Quota YouTube
 
-Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**, une liste de listes de lecture **1**, les éléments d’une liste de lecture **1**.
+Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**, une liste de listes de lecture **1**, les éléments d’une liste de lecture **1**, une page de commentaires **1**, une page de réponses **1**.
 
 - Les vidéos populaires et les détails sont gardés 5 minutes (cache Cloudflare, site par site) : une page n’est redemandée à YouTube qu’une fois toutes les 5 minutes environ, quel que soit le nombre d’utilisateurs.
 - Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois. Une recherche `scope=all` ou `playlists` coûte 1 unité de plus (nombre de vidéos des listes trouvées).
 - Le fil **Pour vous** de l’application ne déclenche aucune recherche : il réutilise les listes « tendances » et des catégories (1 unité) et les résultats de recherche déjà reçus sur le téléphone.
 - Une liste de lecture coûte 4 unités à la première page (éléments, informations de la liste, détails des vidéos, photos des chaînes) et 3 unités ensuite ; chaque page est gardée 5 minutes.
 - Les photos de chaîne coûtent **1 unité de plus par page** : un seul appel `channels` récupère toutes les chaînes d’une page (50 au plus). Si cet appel échoue (quota, panne), les vidéos sont servies quand même, sans photo.
+- Les **vidéos liées** n’utilisent jamais la recherche (100 unités) : l’application les construit avec les vidéos déjà reçues, la liste « mises en ligne » de la chaîne (3 à 4 unités) et, s’il en manque, les populaires de la catégorie (1 à 2 unités). YouTube a d’ailleurs supprimé le paramètre `relatedToVideoId`.
+- Les commentaires ne sont demandés qu’à l’ouverture de la fenêtre « Commentaires » (1 unité par page de 20, gardée 5 minutes).
 - Le plafond est de 90 recherches par jour (9 000 unités), ce qui laisse de la marge aux autres appels. Au-delà, l’application reçoit `quota_exceeded` et affiche un message clair au lieu de planter.
 
 Avant le lancement public, demande une extension de quota à YouTube (formulaire de conformité des services API) : sans elle, une application populaire épuise ces 90 recherches très vite.

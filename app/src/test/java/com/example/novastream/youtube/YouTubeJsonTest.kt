@@ -111,7 +111,12 @@ class YouTubeJsonTest {
             durationSeconds = 3_600L,
             publishedAt = "2024-01-02T03:04:05Z",
             channelThumbnailUrl = "https://yt3.ggpht.com/abc=s240-c-k",
-            likeCount = 149_000L
+            likeCount = 149_000L,
+            categoryId = "10",
+            language = "fr",
+            channelCountry = "CD",
+            tags = listOf("rumba", "Fally Ipupa", "tag avec « guillemets »"),
+            commentCount = 1_234L
         )
         val copy = parseVideo(JSONObject(original.toJson().toString()))
         assertEquals(original, copy)
@@ -159,10 +164,65 @@ class YouTubeJsonTest {
 
     @Test
     fun ancienCacheSansLesNouveauxChampsResteLisible() {
-        // Entrée enregistrée par une version précédente : ni photo de chaîne ni « J'aime ».
+        // Entrée enregistrée par une version précédente : ni photo de chaîne ni « J'aime », ni langue, pays, mots-clés.
         val video = parseVideo(JSONObject(item("dQw4w9WgXcQ")))
         assertEquals("", video!!.channelThumbnailUrl)
         assertNull(video.likeCount)
+        assertEquals("", video.language)
+        assertEquals("", video.channelCountry)
+        assertTrue(video.tags.isEmpty())
+        assertNull(video.commentCount)
+    }
+
+    @Test
+    fun laLangueEstRamenee() {
+        fun language(raw: String) = parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","language":"$raw"""")))!!.language
+        assertEquals("fr", language("fr"))
+        assertEquals("fr", language("fr-CD"))
+        assertEquals("en", language("EN-us"))
+        assertEquals("zh", language("zh-Hans-CN"))
+        assertEquals("fil", language("fil"))
+        assertEquals("", language("f"))
+        assertEquals("", language("français"))
+        assertEquals("", language("<script>"))
+        assertEquals("", language(""))
+    }
+
+    @Test
+    fun paysDeLaChaineEstUnCodeAJeuxLettres() {
+        fun country(raw: String) = parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","channelCountry":"$raw"""")))!!.channelCountry
+        assertEquals("CD", country("CD"))
+        assertEquals("BI", country("bi"))
+        assertEquals("", country("congo"))
+        assertEquals("", country("C1"))
+        assertEquals("", country(""))
+    }
+
+    @Test
+    fun motsClesSontNettoyesSansDoublonEtLimites() {
+        val tags = """["rumba"," rumba ","","  ",null,"Fally Ipupa","a","b","c","d","e","f","g","h"]"""
+        val video = parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","tags":$tags""")))!!
+        assertEquals(listOf("rumba", "Fally Ipupa", "a", "b", "c", "d", "e", "f"), video.tags)
+        val long = "x".repeat(100)
+        assertEquals(40, parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","tags":["$long"]""")))!!.tags.single().length)
+        assertTrue(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","tags":"pas un tableau"""")))!!.tags.isEmpty())
+    }
+
+    @Test
+    fun nombreDeCommentairesAbsentVideOuInvalideEstInconnu() {
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ")))!!.commentCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","commentCount":""""")))!!.commentCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","commentCount":"beaucoup"""")))!!.commentCount)
+        assertNull(parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","commentCount":-3""")))!!.commentCount)
+        assertEquals(1234L, parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","commentCount":"1234"""")))!!.commentCount)
+        assertEquals(0L, parseVideo(JSONObject(item("dQw4w9WgXcQ", ""","commentCount":"0"""")))!!.commentCount)
+    }
+
+    @Test
+    fun ecritureSansLesNouveauxChampsNEcritPasDeNombreDeCommentaires() {
+        val json = youTubePlaceholder("dQw4w9WgXcQ").toJson()
+        assertTrue(!json.has("commentCount"))
+        assertTrue(json.optJSONArray("tags")!!.length() == 0)
     }
 
     @Test

@@ -37,6 +37,7 @@ import com.example.novastream.R
 import com.example.novastream.ui.browser.BrowserErrorOverlay
 import com.example.novastream.ui.browser.BrowserState
 import com.example.novastream.ui.browser.NovaWebView
+import com.example.novastream.ui.browser.UNMUTE_MEDIA_SCRIPT
 import com.example.novastream.ui.browser.loadChecked
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.ui.common.ScreenHeader
@@ -48,7 +49,8 @@ import kotlin.math.roundToInt
 /**
  * Onglet Shorts : la page des Shorts de YouTube, affichée dans le navigateur intégré de NovaStream. C'est le site
  * de YouTube lui-même, tel qu'il s'affiche dans n'importe quel navigateur (avec ses propres règles et publicités) :
- * NovaStream n'en modifie ni le contenu ni la lecture.
+ * NovaStream n'en modifie pas le contenu. Seul le mode « muet » du lecteur est retiré (voir [UNMUTE_MEDIA_SCRIPT]) :
+ * YouTube lance sinon ses Shorts sans le son, jusqu'à un appui sur le haut-parleur.
  *
  * Actualiser : sur le premier Short du fil, tirer l'écran vers le bas (en partant du haut de l'écran) recharge le fil.
  * Sur les autres Shorts ce même geste ramène au Short précédent, comme sur YouTube, et n'actualise rien
@@ -120,6 +122,7 @@ fun ShortsScreen(
                 fullscreen = fullscreen,
                 // Les Shorts se lancent tout seuls, avec leur son (sinon YouTube les joue muets).
                 allowAutoplay = true,
+                unmuteMedia = true,
                 onExternalLink = onOpenExternal,
                 onDownloadBlocked = {
                     Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()

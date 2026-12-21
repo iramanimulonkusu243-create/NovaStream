@@ -44,7 +44,7 @@ class NovaViewModelFactory(private val container: AppContainer) : ViewModelProvi
 
         modelClass.isAssignableFrom(PlayerViewModel::class.java) -> PlayerViewModel() as T
         modelClass.isAssignableFrom(BrowserViewModel::class.java) -> BrowserViewModel() as T
-        modelClass.isAssignableFrom(WatchViewModel::class.java) -> WatchViewModel() as T
+        modelClass.isAssignableFrom(WatchViewModel::class.java) -> WatchViewModel(container.youTubeRepository) as T
 
         else -> throw IllegalArgumentException("ViewModel inconnu : ${modelClass.name}")
     }

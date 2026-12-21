@@ -5,6 +5,7 @@
     <!-- Actions communes -->
     <string name="action_back">Retour</string>
     <string name="action_retry">Réessayer</string>
+    <string name="action_scroll_top">Revenir en haut</string>
     <string name="action_clear">Effacer</string>
     <string name="action_search">Rechercher</string>
     <string name="action_save">Enregistrer la vidéo</string>
@@ -196,6 +197,25 @@
     <string name="watch_offline_title">Pas de connexion Internet</string>
     <string name="watch_offline_message">Les vidéos YouTube ne se lisent pas hors connexion. Connecte-toi au Wi-Fi ou aux données mobiles, puis réessaie.</string>
     <string name="watch_error_message">YouTube n’autorise pas toujours la lecture dans les applications, ou la connexion a échoué. Tu peux réessayer ou la regarder sur YouTube.</string>
+
+    <!-- Commentaires de la vidéo -->
+    <string name="comments_title">Commentaires</string>
+    <string name="comments_open">Ouvrir les commentaires</string>
+    <string name="comments_sort_top">Populaires</string>
+    <string name="comments_sort_new">Récents</string>
+    <string name="comments_empty">Aucun commentaire pour le moment.</string>
+    <string name="comments_disabled">Les commentaires sont désactivés pour cette vidéo.</string>
+    <string name="comments_unavailable">Les commentaires ne sont pas disponibles pour le moment.</string>
+    <string name="comments_error_quota">La limite quotidienne de YouTube est atteinte. Elle se renouvelle chaque jour : réessaie plus tard.</string>
+    <plurals name="comments_replies">
+        <item quantity="one">%d réponse</item>
+        <item quantity="other">%d réponses</item>
+    </plurals>
+    <string name="comments_hide_replies">Masquer les réponses</string>
+    <string name="comments_more_replies">Afficher plus de réponses</string>
+    <string name="comments_read_more">Lire la suite</string>
+    <string name="comments_read_less">Réduire</string>
+    <string name="comments_note">Les commentaires viennent de YouTube. Pour en écrire ou y répondre, il faut un compte Google : NovaStream n’en gère pas.</string>
 
     <!-- Shorts -->
     <string name="shorts_title">Shorts</string>
