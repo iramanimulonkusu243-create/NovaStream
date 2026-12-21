@@ -183,6 +183,8 @@
     <string name="player_error_remote">Impossible de lire ce lien. Vérifie qu’il mène directement à un fichier vidéo et que tu es connecté à Internet.</string>
     <string name="player_remove_from_library">Retirer de la bibliothèque</string>
     <string name="player_session_lost">La lecture a été interrompue. Relance la vidéo depuis Mes dossiers.</string>
+    <string name="pip_play">Lecture</string>
+    <string name="pip_pause">Pause</string>
 
     <!-- Lecture d'une vidéo YouTube dans l'app -->
     <string name="watch_title">Lecture</string>

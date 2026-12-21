@@ -10,17 +10,29 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.novastream.ui.NovaRoot
+import com.example.novastream.ui.player.LocalPictureInPicture
+import com.example.novastream.ui.player.PictureInPictureController
 import com.example.novastream.ui.theme.NovaTheme
 import com.example.novastream.util.LocaleSupport
 
 class MainActivity : ComponentActivity() {
+    /** Petite fenêtre flottante des vidéos hors ligne (le lecteur la configure, l'activité la déclenche). */
+    private val pictureInPicture by lazy { PictureInPictureController(this) }
+
     /** Langue choisie dans le menu « Langue » (la langue du téléphone tant que rien n'est choisi). */
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleSupport.wrap(newBase))
+    }
+
+    /** Bouton d'accueil pendant la lecture d'une vidéo hors ligne : la vidéo continue dans une petite fenêtre (Android 8 à 11). */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pictureInPicture.onUserLeaveHint()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,8 +73,10 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
 
-            NovaTheme(darkTheme = darkTheme) {
-                NovaRoot(container = container, onQuit = { finish() })
+            CompositionLocalProvider(LocalPictureInPicture provides pictureInPicture) {
+                NovaTheme(darkTheme = darkTheme) {
+                    NovaRoot(container = container, onQuit = { finish() })
+                }
             }
         }
     }

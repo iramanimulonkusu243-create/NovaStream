@@ -23,11 +23,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NovaStream"
         android:usesCleartextTraffic="false">
-        <!-- configChanges : une rotation ne relance pas l'activité, donc la vidéo en cours n'est pas interrompue. -->
+        <!--
+            configChanges : une rotation, ou le passage en petite fenêtre flottante, ne relance pas l'activité,
+            donc la vidéo en cours n'est pas interrompue.
+            supportsPictureInPicture : les vidéos hors ligne (téléchargées ou du téléphone) continuent dans une petite
+            fenêtre quand on quitte l'application ; les vidéos YouTube n'y passent jamais.
+        -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

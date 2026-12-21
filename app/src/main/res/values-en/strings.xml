@@ -183,6 +183,8 @@
     <string name="player_error_remote">Couldn’t play this link. Check that it leads directly to a video file and that you’re connected to the Internet.</string>
     <string name="player_remove_from_library">Remove from library</string>
     <string name="player_session_lost">Playback was interrupted. Start the video again from My folders.</string>
+    <string name="pip_play">Play</string>
+    <string name="pip_pause">Pause</string>
 
     <!-- Playing a YouTube video in the app -->
     <string name="watch_title">Playback</string>
