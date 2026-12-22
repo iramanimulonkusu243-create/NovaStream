@@ -91,6 +91,33 @@
     <string name="download_queued">Téléchargement lancé : le fichier ira dans Téléchargements/NovaStream.</string>
     <string name="download_permission_denied">Autorisation refusée : impossible d’enregistrer le fichier.</string>
     <string name="download_failed">Impossible de lancer le téléchargement. Vérifie le lien.</string>
+    <string name="action_ok">OK</string>
+    <string name="download_button_label">Télécharger</string>
+    <string name="download_sheet_start">TÉLÉCHARGER</string>
+    <string name="download_sheet_rename">Renommer</string>
+    <string name="download_sheet_rename_title">Renommer le fichier</string>
+    <string name="download_sheet_rename_hint">Nom du fichier</string>
+    <string name="download_sheet_path">Chemin : %1$s</string>
+    <string name="download_sheet_free_space">Espace libre : %1$s</string>
+    <string name="download_sheet_change">Modifier</string>
+    <string name="download_sheet_folder_title">Enregistrer dans</string>
+    <string name="download_folder_downloads">Téléchargements</string>
+    <string name="download_folder_movies">Films</string>
+    <string name="download_folder_music">Musique</string>
+    <string name="download_folder_pictures">Images</string>
+    <string name="download_folder_documents">Documents</string>
+    <string name="download_section_music">Musique</string>
+    <string name="download_section_videos">Vidéos</string>
+    <string name="download_section_images">Images</string>
+    <string name="download_section_files">Fichiers</string>
+    <string name="download_size_unknown">Taille inconnue</string>
+    <string name="download_file_generic">Fichier</string>
+    <string name="download_analyzing">Recherche des qualités disponibles…</string>
+    <string name="download_none_found">Aucun fichier à télécharger ici : l’adresse ne répond pas, ou le fichier est protégé.</string>
+    <string name="download_unsupported_stream">Cette vidéo est diffusée en flux continu : la page ne donne pas de fichier à enregistrer.</string>
+    <string name="download_unsupported_protected">Cette vidéo est protégée ou fabriquée par la page : il n’existe pas de fichier à télécharger.</string>
+    <string name="download_unsupported_youtube">Le téléchargement n’est pas proposé pour YouTube : les règles de YouTube l’interdisent.</string>
+    <string name="download_unsupported_nothing">Aucun fichier téléchargeable n’a été trouvé ici.</string>
 
     <!-- Écran de recherche -->
     <string name="search_enter">ENTRER</string>

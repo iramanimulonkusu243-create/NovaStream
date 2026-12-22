@@ -1,5 +1,6 @@
 package com.example.novastream.ui.browser
 
+import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,15 +57,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
+import com.example.novastream.download.parseDownloadRequest
+import com.example.novastream.download.requestForLink
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.FitText
 import com.example.novastream.ui.common.FullscreenController
+import com.example.novastream.ui.downloads.DownloadFlow
+import com.example.novastream.ui.downloads.DownloadSheet
 import com.example.novastream.util.displayUrl
 import com.example.novastream.util.resolveWebAddress
 
 /**
  * Navigateur intégré : les adresses saisies dans NovaStream s'ouvrent ici, jamais dans un autre navigateur.
  * Il démarre sur la page d'accueil de Google (avec son logo) ; la barre du haut accepte une adresse ou une recherche.
+ *
+ * Téléchargements : sur toutes les pages sauf YouTube, un bouton rond et rouge apparaît en bas à droite de chaque image,
+ * vidéo, son ou fichier. Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes fichiers » une
+ * fois le téléchargement lancé. Sans [onOpenDownloads] (lien lu avant d'accepter la politique de confidentialité),
+ * il n'y a aucun bouton de téléchargement.
  */
 @Composable
 fun BrowserScreen(
@@ -71,11 +82,36 @@ fun BrowserScreen(
     onClose: () -> Unit,
     onOpenExternal: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDownloads: (() -> Unit)? = null,
     fullscreen: FullscreenController? = null
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val state = remember { BrowserState() }
+
+    // Feuille de téléchargement : la page envoie sa liste de fichiers, NovaStream interroge le serveur puis propose les qualités.
+    val scope = rememberCoroutineScope()
+    val downloadFlow = remember { DownloadFlow(scope) { address -> CookieManager.getInstance().getCookie(address) } }
+    val downloadLabel = stringResource(R.string.download_button_label)
+    val downloadsEnabled = onOpenDownloads != null
+    val downloadHooks = remember(downloadLabel, downloadsEnabled) {
+        if (!downloadsEnabled) {
+            null
+        } else {
+            DownloadHooks(
+                buttonLabel = downloadLabel,
+                onRequest = { json, page ->
+                    downloadFlow.show(parseDownloadRequest(json, page), state.webView?.settings?.userAgentString.orEmpty())
+                },
+                onFile = { fileUrl, mimeType, disposition, page ->
+                    downloadFlow.show(
+                        requestForLink(page, fileUrl, mimeType, disposition),
+                        state.webView?.settings?.userAgentString.orEmpty()
+                    )
+                }
+            )
+        }
+    }
 
     var field by remember { mutableStateOf(TextFieldValue(displayUrl(startUrl))) }
     var focused by remember { mutableStateOf(false) }
@@ -176,7 +212,8 @@ fun BrowserScreen(
                 onExternalLink = onOpenExternal,
                 onDownloadBlocked = {
                     Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()
-                }
+                },
+                downloads = downloadHooks
             )
             val error = state.error
             if (error != null) {
@@ -234,6 +271,8 @@ fun BrowserScreen(
             }
         }
     }
+
+    if (onOpenDownloads != null) DownloadSheet(flow = downloadFlow, onOpenDownloads = onOpenDownloads)
 }
 
 /** Message plein écran quand la page ne peut pas s'afficher (hors ligne, certificat invalide), avec un bouton pour réessayer. */

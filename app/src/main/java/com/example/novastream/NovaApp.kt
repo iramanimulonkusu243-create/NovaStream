@@ -16,6 +16,7 @@ import com.example.novastream.data.RecentSitesStore
 import com.example.novastream.data.SavedMediaStore
 import com.example.novastream.data.SearchHistoryStore
 import com.example.novastream.data.WatchHistoryStore
+import com.example.novastream.download.DownloadMetaStore
 import com.example.novastream.download.DownloadsRepository
 import com.example.novastream.sites.SiteIconStore
 import com.example.novastream.util.BrowsingData
@@ -101,6 +102,9 @@ class AppContainer(context: Context) {
 
     /** Écran Téléchargements : fichiers du gestionnaire de téléchargements d'Android et statuts WhatsApp enregistrés. */
     val downloads: DownloadsRepository by lazy { DownloadsRepository(appContext) }
+
+    /** Nom affiché, qualité, miniature et page d'origine des fichiers téléchargés depuis le navigateur (sur le téléphone seulement). */
+    val downloadMeta: DownloadMetaStore by lazy { DownloadMetaStore(appContext) }
     val savedMedia: SavedMediaStore by lazy { SavedMediaStore(appContext) }
     val statusFolders: StatusFolderStore by lazy { StatusFolderStore(appContext) }
 

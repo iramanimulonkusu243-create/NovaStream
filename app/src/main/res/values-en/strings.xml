@@ -91,6 +91,33 @@
     <string name="download_queued">Download started: the file will go to Downloads/NovaStream.</string>
     <string name="download_permission_denied">Permission denied: the file can’t be saved.</string>
     <string name="download_failed">Couldn’t start the download. Check the link.</string>
+    <string name="action_ok">OK</string>
+    <string name="download_button_label">Download</string>
+    <string name="download_sheet_start">DOWNLOAD</string>
+    <string name="download_sheet_rename">Rename</string>
+    <string name="download_sheet_rename_title">Rename the file</string>
+    <string name="download_sheet_rename_hint">File name</string>
+    <string name="download_sheet_path">Path: %1$s</string>
+    <string name="download_sheet_free_space">Free space: %1$s</string>
+    <string name="download_sheet_change">Change</string>
+    <string name="download_sheet_folder_title">Save to</string>
+    <string name="download_folder_downloads">Downloads</string>
+    <string name="download_folder_movies">Movies</string>
+    <string name="download_folder_music">Music</string>
+    <string name="download_folder_pictures">Pictures</string>
+    <string name="download_folder_documents">Documents</string>
+    <string name="download_section_music">Music</string>
+    <string name="download_section_videos">Videos</string>
+    <string name="download_section_images">Images</string>
+    <string name="download_section_files">Files</string>
+    <string name="download_size_unknown">Unknown size</string>
+    <string name="download_file_generic">File</string>
+    <string name="download_analyzing">Looking for available qualities…</string>
+    <string name="download_none_found">Nothing to download here: the address doesn’t respond, or the file is protected.</string>
+    <string name="download_unsupported_stream">This video is streamed continuously: the page doesn’t provide a file to save.</string>
+    <string name="download_unsupported_protected">This video is protected or built by the page: there is no file to download.</string>
+    <string name="download_unsupported_youtube">Downloading isn’t offered for YouTube: YouTube’s rules forbid it.</string>
+    <string name="download_unsupported_nothing">No downloadable file was found here.</string>
 
     <!-- Search screen -->
     <string name="search_enter">ENTER</string>

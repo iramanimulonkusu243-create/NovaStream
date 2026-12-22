@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.webkit.URLUtil
 import androidx.core.content.ContextCompat
 import com.example.novastream.R
@@ -21,7 +20,15 @@ import java.net.URL
  * Ne sert jamais à récupérer des vidéos YouTube (interdit par les conditions d'utilisation de YouTube).
  */
 object AuthorizedDownload {
-    data class Prepared(val uri: Uri, val fileName: String, val mimeType: String?)
+    data class Prepared(
+        val uri: Uri,
+        val fileName: String,
+        val mimeType: String?,
+        /** En-têtes envoyés avec la requête (User-Agent, Referer, Cookie du site) ; vide pour un lien direct simple. */
+        val headers: Map<String, String> = emptyMap(),
+        /** Dossier public d'Android où le fichier est enregistré (dans son sous-dossier NovaStream). */
+        val folder: SaveFolder = SaveFolder.DOWNLOADS
+    )
 
     sealed interface Outcome {
         data class Queued(val downloadId: Long) : Outcome
@@ -80,8 +87,12 @@ object AuthorizedDownload {
             .setNotificationVisibility(visibility)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "NovaStream/${prepared.fileName}")
+            .setDestinationInExternalPublicDir(prepared.folder.publicDir, "$SAVE_SUBFOLDER/${prepared.fileName}")
         prepared.mimeType?.let { request.setMimeType(it) }
+        prepared.headers.forEach { (name, value) ->
+            // Une valeur avec un retour à la ligne serait refusée : les en-têtes sont nettoyés avant l'envoi.
+            request.addRequestHeader(name, value.replace("\r", "").replace("\n", ""))
+        }
         return try {
             Outcome.Queued(manager.enqueue(request))
         } catch (e: SecurityException) {

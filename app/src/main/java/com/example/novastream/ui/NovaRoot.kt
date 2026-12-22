@@ -79,6 +79,7 @@ import com.example.novastream.ui.common.LocalDataSaver
 import com.example.novastream.ui.common.LocalSiteIcons
 import com.example.novastream.ui.common.ShortsFilledIcon
 import com.example.novastream.ui.common.ShortsOutlinedIcon
+import com.example.novastream.ui.downloads.DOWNLOADS_TAB_ACTIVE
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_AUTO
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_SAVED
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_VIDEOS
@@ -662,6 +663,11 @@ private fun NovaNav(container: AppContainer) {
                             startUrl = browserViewModel.startUrl,
                             onClose = { navController.popBackStack() },
                             onOpenExternal = openPhoneLink,
+                            // Après un téléchargement : « Mes fichiers » s'ouvre par-dessus la page, le retour revient à la page.
+                            onOpenDownloads = {
+                                libraryTab = DOWNLOADS_TAB_ACTIVE
+                                navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
+                            },
                             fullscreen = fullscreen
                         )
                     }
