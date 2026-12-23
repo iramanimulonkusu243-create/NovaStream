@@ -131,15 +131,7 @@
 
     <!-- Downloads screen -->
     <string name="downloads_title">Downloads</string>
-    <string name="downloads_tab_active">In progress</string>
-    <string name="downloads_tab_active_count">In progress (%1$d)</string>
-    <string name="downloads_tab_saved">Saved</string>
-    <string name="downloads_tab_videos">My videos</string>
-    <string name="downloads_active_empty_title">No downloads in progress</string>
-    <string name="downloads_active_empty_message">To download a file, paste a direct link in the “My videos” tab: it appears here, with its progress.</string>
-    <string name="downloads_saved_empty_title">Nothing saved yet</string>
-    <string name="downloads_saved_empty_message">Your downloaded files and saved WhatsApp statuses appear here.</string>
-    <string name="downloads_youtube_note">YouTube videos can’t be downloaded in NovaStream: YouTube’s rules forbid it. You can save them with the bookmark to find them again in the “My videos” tab.</string>
+    <string name="downloads_youtube_note">YouTube videos can’t be downloaded in NovaStream: YouTube’s rules forbid it. You can save them with the bookmark to find them again in the “Library” tab.</string>
     <string name="downloads_delete_title">Delete this file?</string>
     <string name="downloads_delete_message">“%1$s” will be deleted from your phone.</string>
     <string name="downloads_delete_confirm">Delete</string>
@@ -147,9 +139,82 @@
     <string name="downloads_state_pending">Waiting…</string>
     <string name="downloads_state_paused">Paused</string>
     <string name="downloads_state_failed">Download failed</string>
-    <string name="downloads_state_progress">%1$s of %2$s</string>
     <string name="downloads_cancel">Cancel download</string>
     <string name="downloads_file_missing">This file no longer exists on the phone.</string>
+
+    <!-- “My folders” screen: tabs, lists, file menu, private space -->
+    <string name="files_tab_downloads">Downloads</string>
+    <string name="files_tab_videos">Videos</string>
+    <string name="files_tab_music">Music</string>
+    <string name="files_tab_private">Private</string>
+    <string name="files_tab_library">Library</string>
+    <string name="files_section_active">Downloading (%1$d)</string>
+    <string name="files_section_done">Downloaded (%1$d)</string>
+    <string name="files_show_more">Show more</string>
+    <string name="files_show_less">Show less</string>
+    <string name="files_all_files">All files</string>
+    <string name="files_empty_title">No files yet</string>
+    <string name="files_empty_message">Open a website from Home: a round red button appears on images, videos and downloadable files. Your saved WhatsApp statuses are here too.</string>
+    <string name="files_empty_videos_title">No downloaded videos</string>
+    <string name="files_empty_videos_message">Videos you download from the browser appear here.</string>
+    <string name="files_empty_music_title">No downloaded music</string>
+    <string name="files_empty_music_message">Audio files you download from the browser appear here.</string>
+    <string name="files_empty_private_title">Your private space is empty</string>
+    <string name="files_empty_private_message">Open a file’s menu and choose “Move to private space”: it disappears from the gallery.</string>
+    <string name="files_select">Select files</string>
+    <string name="files_select_title">Selection</string>
+    <string name="files_select_all">All</string>
+    <plurals name="files_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="files_sort">Sort</string>
+    <string name="files_sort_date">Date</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_size">Size</string>
+    <string name="files_more">More options</string>
+    <string name="files_progress">%1$s / %2$s</string>
+    <string name="files_speed">%1$s/s</string>
+    <string name="files_eta">%1$s left</string>
+    <string name="files_action_open">Open</string>
+    <string name="files_action_rename">Rename</string>
+    <string name="files_action_share">Share</string>
+    <string name="files_action_private">Move to private space</string>
+    <string name="files_action_unprivate">Move out of private space</string>
+    <string name="files_action_info">Details</string>
+    <string name="files_action_page">Open the original page</string>
+    <string name="files_share_chooser">Share file with</string>
+    <string name="files_rename_note">Only the name shown in NovaStream changes: the file keeps its original name on the phone.</string>
+    <string name="files_info_title">Details</string>
+    <string name="files_info_name">Name</string>
+    <string name="files_info_type">Type</string>
+    <string name="files_info_size">Size</string>
+    <string name="files_info_date">Date</string>
+    <string name="files_info_quality">Quality</string>
+    <string name="files_info_source">Original page</string>
+    <string name="files_info_path">Location</string>
+    <string name="files_info_private_where">NovaStream private space (hidden from the gallery)</string>
+    <plurals name="files_delete_many_title">
+        <item quantity="one">Delete %1$d file?</item>
+        <item quantity="other">Delete %1$d files?</item>
+    </plurals>
+    <string name="files_delete_many_message">They will be deleted from your phone.</string>
+    <string name="files_private_title">Private space</string>
+    <string name="files_private_locked_message">Files you move here disappear from the gallery and from other apps. They open with your phone’s PIN, pattern or fingerprint.</string>
+    <string name="files_private_no_lock_message">To use the private space, first turn on a screen lock (PIN, pattern or fingerprint) in your phone’s settings.</string>
+    <string name="files_private_unlock">Unlock</string>
+    <string name="files_private_lock">Lock</string>
+    <string name="files_private_unlocked">Private space is open</string>
+    <string name="files_private_prompt_title">Private space</string>
+    <string name="files_private_prompt_message">Confirm it’s you to open your private files.</string>
+    <string name="files_private_note">Private files are hidden from the gallery, but they are not encrypted. They disappear if you uninstall NovaStream or clear its data.</string>
+    <string name="files_private_move_title">Move to private space?</string>
+    <string name="files_private_move_message">“%1$s” leaves the gallery and the downloads folder and goes to NovaStream’s private space. It will only open with your phone’s lock.</string>
+    <string name="files_private_move_confirm">Move</string>
+    <string name="files_private_moved">File moved to the private space.</string>
+    <string name="files_private_failed">Couldn’t move this file (not enough space, or the file can’t be read). It was not changed.</string>
+    <string name="files_private_restored">The file is back in Downloads/NovaStream.</string>
+    <string name="files_private_restore_failed">Couldn’t move this file out of the private space. It stays there, safe.</string>
 
     <!-- WhatsApp statuses -->
     <string name="whatsapp_title">WhatsApp statuses</string>
@@ -373,7 +438,7 @@
     <string name="favorites_sites_empty">Tap the star of a site in “Popular sites” to find it here.</string>
     <string name="favorites_browse_sites">Browse sites</string>
     <string name="favorites_videos_section">Favorite videos on the phone</string>
-    <string name="favorites_videos_empty">Tap the star of a video on your phone, in the “My videos” tab of My folders, to find it here.</string>
+    <string name="favorites_videos_empty">Tap the star of a video on your phone, in the “Library” tab of My folders, to find it here.</string>
 
     <!-- History -->
     <string name="history_title">History</string>

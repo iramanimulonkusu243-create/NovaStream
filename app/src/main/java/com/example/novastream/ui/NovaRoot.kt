@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -81,8 +83,8 @@ import com.example.novastream.ui.common.ShortsFilledIcon
 import com.example.novastream.ui.common.ShortsOutlinedIcon
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_ACTIVE
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_AUTO
+import com.example.novastream.ui.downloads.DOWNLOADS_TAB_LIBRARY
 import com.example.novastream.ui.downloads.DOWNLOADS_TAB_SAVED
-import com.example.novastream.ui.downloads.DOWNLOADS_TAB_VIDEOS
 import com.example.novastream.ui.downloads.DownloadsScreen
 import com.example.novastream.ui.home.FeedCategory
 import com.example.novastream.ui.home.FeedViewModel
@@ -236,6 +238,8 @@ private fun NovaNav(container: AppContainer) {
     val searchHistory by container.searchHistory.entries.collectAsStateWithLifecycle()
     // Nombre de téléchargements en cours (pastille de l'icône Téléchargements) ; relevé seulement quand l'app est visible.
     val downloadCount = remember(container) { container.downloads.activeCountFlow() }
+    // L'espace privé de « Mes dossiers » se referme dès que l'appli quitte l'écran (accueil du téléphone, autre appli).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { container.privateFiles.lock() }
     // Onglet ouvert dans « Mes dossiers » : tenu ici, pour que « Enregistrés » et « Téléchargements » du menu latéral
     // ouvrent chacun le leur. Catégorie de l'accueil : « Découvrir » du menu = Tendances.
     var libraryTab by rememberSaveable { mutableIntStateOf(DOWNLOADS_TAB_AUTO) }
@@ -355,7 +359,7 @@ private fun NovaNav(container: AppContainer) {
         Routes.HOME -> if (feedCategory == FeedCategory.TRENDING) MenuEntry.DISCOVER else MenuEntry.HOME
         Routes.SEARCH -> MenuEntry.SEARCH
         Routes.FAVORITES -> MenuEntry.FAVORITES
-        Routes.LIBRARY -> if (libraryTab == DOWNLOADS_TAB_VIDEOS) MenuEntry.SAVED else MenuEntry.DOWNLOADS
+        Routes.LIBRARY -> if (libraryTab == DOWNLOADS_TAB_LIBRARY) MenuEntry.SAVED else MenuEntry.DOWNLOADS
         Routes.HISTORY -> MenuEntry.HISTORY
         Routes.NOTIFICATIONS -> MenuEntry.NOTIFICATIONS
         Routes.SECURITY -> MenuEntry.SECURITY
@@ -381,7 +385,7 @@ private fun NovaNav(container: AppContainer) {
             }
             MenuEntry.SEARCH -> navigateTo(Routes.SEARCH)
             MenuEntry.FAVORITES -> navigateTo(Routes.FAVORITES)
-            MenuEntry.SAVED -> openLibrary(DOWNLOADS_TAB_VIDEOS)
+            MenuEntry.SAVED -> openLibrary(DOWNLOADS_TAB_LIBRARY)
             MenuEntry.HISTORY -> navigateTo(Routes.HISTORY)
             MenuEntry.DOWNLOADS -> openLibrary(DOWNLOADS_TAB_AUTO)
             MenuEntry.NOTIFICATIONS -> navigateTo(Routes.NOTIFICATIONS)
@@ -496,6 +500,8 @@ private fun NovaNav(container: AppContainer) {
                         DownloadsScreen(
                             repository = container.downloads,
                             savedMedia = container.savedMedia,
+                            downloadMeta = container.downloadMeta,
+                            privateStore = container.privateFiles,
                             library = libraryViewModel,
                             onPlay = playDownloaded,
                             onOpenVideo = openVideo,
@@ -507,6 +513,8 @@ private fun NovaNav(container: AppContainer) {
                                 playerViewModel.open(PlayerSource.Remote(url))
                                 navController.navigate(Routes.PLAYER) { launchSingleTop = true }
                             },
+                            // « Ouvrir la page d'origine » d'un fichier : dans le navigateur intégré.
+                            onOpenPage = openBrowser,
                             selectedTab = libraryTab,
                             onSelectTab = { libraryTab = it },
                             onOpenMenu = openMenu

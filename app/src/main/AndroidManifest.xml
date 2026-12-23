@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Savoir si le téléphone est connecté, pour dire tout de suite « pas de connexion » (aucune donnée n'est envoyée). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Nécessaire uniquement sur Android 9 et inférieur, pour enregistrer dans Téléchargements/NovaStream et dans Images ou Films/NovaStream (statuts WhatsApp). -->
+    <!-- Nécessaire uniquement sur Android 9 et inférieur, pour enregistrer dans le sous-dossier NovaStream de Téléchargements, Films, Musique, Images ou Documents (téléchargements du navigateur, statuts WhatsApp). -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -40,5 +40,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Ouvrir un fichier de l'espace privé avec une autre application (PDF, archive…) : l'adresse est prêtée
+            à cette seule application, pour cette seule ouverture. Voir res/xml/file_paths.xml.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

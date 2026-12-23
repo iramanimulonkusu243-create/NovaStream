@@ -389,7 +389,7 @@ private fun Poster(url: String?, kind: FileKind, durationSeconds: Long) {
     ) {
         // L'icône du type de fichier est dessous : elle reste visible tant que l'image n'est pas là (ou si elle échoue).
         Icon(
-            iconFor(kind),
+            kindIcon(kind),
             contentDescription = null,
             modifier = Modifier.size(28.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -484,7 +484,7 @@ private fun AnalyzingRows() {
 
 private const val MAX_TITLE_CHARS = 120
 
-private fun iconFor(kind: FileKind): ImageVector = when (kind) {
+internal fun kindIcon(kind: FileKind): ImageVector = when (kind) {
     FileKind.VIDEO -> Icons.Outlined.Movie
     FileKind.AUDIO -> Icons.Outlined.MusicNote
     FileKind.IMAGE -> Icons.Outlined.Image

@@ -131,15 +131,7 @@
 
     <!-- Écran Téléchargements -->
     <string name="downloads_title">Téléchargements</string>
-    <string name="downloads_tab_active">En cours</string>
-    <string name="downloads_tab_active_count">En cours (%1$d)</string>
-    <string name="downloads_tab_saved">Enregistrés</string>
-    <string name="downloads_tab_videos">Mes vidéos</string>
-    <string name="downloads_active_empty_title">Aucun téléchargement en cours</string>
-    <string name="downloads_active_empty_message">Pour télécharger un fichier, colle un lien direct dans l’onglet « Mes vidéos » : il apparaît ici, avec son avancement.</string>
-    <string name="downloads_saved_empty_title">Rien d’enregistré pour l’instant</string>
-    <string name="downloads_saved_empty_message">Tes fichiers téléchargés et tes statuts WhatsApp enregistrés apparaissent ici.</string>
-    <string name="downloads_youtube_note">Les vidéos YouTube ne se téléchargent pas dans NovaStream : les règles de YouTube l’interdisent. Tu peux les enregistrer avec le signet pour les retrouver dans l’onglet « Mes vidéos ».</string>
+    <string name="downloads_youtube_note">Les vidéos YouTube ne se téléchargent pas dans NovaStream : les règles de YouTube l’interdisent. Tu peux les enregistrer avec le signet pour les retrouver dans l’onglet « Bibliothèque ».</string>
     <string name="downloads_delete_title">Supprimer ce fichier ?</string>
     <string name="downloads_delete_message">« %1$s » sera supprimé de ton téléphone.</string>
     <string name="downloads_delete_confirm">Supprimer</string>
@@ -147,9 +139,82 @@
     <string name="downloads_state_pending">En attente…</string>
     <string name="downloads_state_paused">En pause</string>
     <string name="downloads_state_failed">Échec du téléchargement</string>
-    <string name="downloads_state_progress">%1$s sur %2$s</string>
     <string name="downloads_cancel">Annuler le téléchargement</string>
     <string name="downloads_file_missing">Ce fichier n’existe plus sur le téléphone.</string>
+
+    <!-- Écran « Mes dossiers » : onglets, listes, menu des fichiers, espace privé -->
+    <string name="files_tab_downloads">Téléchargements</string>
+    <string name="files_tab_videos">Vidéos</string>
+    <string name="files_tab_music">Musique</string>
+    <string name="files_tab_private">Privé</string>
+    <string name="files_tab_library">Bibliothèque</string>
+    <string name="files_section_active">En cours de téléchargement (%1$d)</string>
+    <string name="files_section_done">Téléchargé (%1$d)</string>
+    <string name="files_show_more">Afficher plus</string>
+    <string name="files_show_less">Afficher moins</string>
+    <string name="files_all_files">Tous les fichiers</string>
+    <string name="files_empty_title">Aucun fichier pour l’instant</string>
+    <string name="files_empty_message">Ouvre un site depuis l’accueil : un bouton rond rouge apparaît sur les images, les vidéos et les fichiers à télécharger. Tes statuts WhatsApp enregistrés sont aussi ici.</string>
+    <string name="files_empty_videos_title">Aucune vidéo téléchargée</string>
+    <string name="files_empty_videos_message">Les vidéos que tu télécharges depuis le navigateur apparaissent ici.</string>
+    <string name="files_empty_music_title">Aucune musique téléchargée</string>
+    <string name="files_empty_music_message">Les fichiers audio que tu télécharges depuis le navigateur apparaissent ici.</string>
+    <string name="files_empty_private_title">Ton espace privé est vide</string>
+    <string name="files_empty_private_message">Ouvre le menu d’un fichier et choisis « Déplacer vers l’espace privé » : il disparaît de la galerie.</string>
+    <string name="files_select">Sélectionner des fichiers</string>
+    <string name="files_select_title">Sélection</string>
+    <string name="files_select_all">Tout</string>
+    <plurals name="files_selected">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <string name="files_sort">Trier</string>
+    <string name="files_sort_date">Date</string>
+    <string name="files_sort_name">Nom</string>
+    <string name="files_sort_size">Taille</string>
+    <string name="files_more">Plus d’options</string>
+    <string name="files_progress">%1$s / %2$s</string>
+    <string name="files_speed">%1$s/s</string>
+    <string name="files_eta">Il reste %1$s</string>
+    <string name="files_action_open">Ouvrir</string>
+    <string name="files_action_rename">Renommer</string>
+    <string name="files_action_share">Partager</string>
+    <string name="files_action_private">Déplacer vers l’espace privé</string>
+    <string name="files_action_unprivate">Sortir de l’espace privé</string>
+    <string name="files_action_info">Informations</string>
+    <string name="files_action_page">Ouvrir la page d’origine</string>
+    <string name="files_share_chooser">Partager le fichier avec</string>
+    <string name="files_rename_note">Seul le nom affiché dans NovaStream change : le fichier garde son nom d’origine sur le téléphone.</string>
+    <string name="files_info_title">Informations</string>
+    <string name="files_info_name">Nom</string>
+    <string name="files_info_type">Type</string>
+    <string name="files_info_size">Taille</string>
+    <string name="files_info_date">Date</string>
+    <string name="files_info_quality">Qualité</string>
+    <string name="files_info_source">Page d’origine</string>
+    <string name="files_info_path">Emplacement</string>
+    <string name="files_info_private_where">Espace privé de NovaStream (invisible dans la galerie)</string>
+    <plurals name="files_delete_many_title">
+        <item quantity="one">Supprimer %1$d fichier ?</item>
+        <item quantity="other">Supprimer %1$d fichiers ?</item>
+    </plurals>
+    <string name="files_delete_many_message">Ils seront supprimés de ton téléphone.</string>
+    <string name="files_private_title">Espace privé</string>
+    <string name="files_private_locked_message">Les fichiers que tu déplaces ici disparaissent de la galerie et des autres applications. Ils s’ouvrent avec le code, le schéma ou l’empreinte de ton téléphone.</string>
+    <string name="files_private_no_lock_message">Pour utiliser l’espace privé, active d’abord un verrouillage d’écran (code, schéma ou empreinte) dans les réglages du téléphone.</string>
+    <string name="files_private_unlock">Déverrouiller</string>
+    <string name="files_private_lock">Verrouiller</string>
+    <string name="files_private_unlocked">Espace privé ouvert</string>
+    <string name="files_private_prompt_title">Espace privé</string>
+    <string name="files_private_prompt_message">Confirme que c’est bien toi pour ouvrir tes fichiers privés.</string>
+    <string name="files_private_note">Les fichiers privés sont cachés de la galerie, mais ils ne sont pas chiffrés. Ils disparaissent si tu désinstalles NovaStream ou si tu effaces ses données.</string>
+    <string name="files_private_move_title">Déplacer vers l’espace privé ?</string>
+    <string name="files_private_move_message">« %1$s » quitte la galerie et le dossier de téléchargements pour aller dans l’espace privé de NovaStream. Il ne s’ouvrira plus qu’avec le code de ton téléphone.</string>
+    <string name="files_private_move_confirm">Déplacer</string>
+    <string name="files_private_moved">Fichier déplacé vers l’espace privé.</string>
+    <string name="files_private_failed">Impossible de déplacer ce fichier (place insuffisante ou fichier illisible). Il n’a pas été modifié.</string>
+    <string name="files_private_restored">Le fichier est revenu dans Téléchargements/NovaStream.</string>
+    <string name="files_private_restore_failed">Impossible de sortir ce fichier de l’espace privé. Il y reste en sécurité.</string>
 
     <!-- Statuts WhatsApp -->
     <string name="whatsapp_title">Statuts WhatsApp</string>
@@ -375,7 +440,7 @@
     <string name="favorites_sites_empty">Appuie sur l’étoile d’un site dans « Sites populaires » pour le retrouver ici.</string>
     <string name="favorites_browse_sites">Parcourir les sites</string>
     <string name="favorites_videos_section">Vidéos favorites du téléphone</string>
-    <string name="favorites_videos_empty">Appuie sur l’étoile d’une vidéo de ton téléphone, dans l’onglet « Mes vidéos » de Mes dossiers, pour la retrouver ici.</string>
+    <string name="favorites_videos_empty">Appuie sur l’étoile d’une vidéo de ton téléphone, dans l’onglet « Bibliothèque » de Mes dossiers, pour la retrouver ici.</string>
 
     <!-- Historique -->
     <string name="history_title">Historique</string>

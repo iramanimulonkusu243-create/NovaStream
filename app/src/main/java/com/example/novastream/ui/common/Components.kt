@@ -3,6 +3,7 @@ package com.example.novastream.ui.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,14 +29,15 @@ import com.example.novastream.R
 
 /**
  * En-tête des écrans : titre, avec à gauche le bouton retour (écrans secondaires) ou, à défaut, le bouton qui ouvre
- * le menu latéral ([onMenu], écrans des onglets).
+ * le menu latéral ([onMenu], écrans des onglets). [actions] : boutons à droite (corbeille, menu à trois points…).
  */
 @Composable
 fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onMenu: (() -> Unit)? = null
+    onMenu: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -61,12 +63,14 @@ fun ScreenHeader(
         }
         Text(
             title,
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        actions()
     }
 }
 

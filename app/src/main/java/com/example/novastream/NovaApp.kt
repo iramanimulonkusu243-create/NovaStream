@@ -18,6 +18,7 @@ import com.example.novastream.data.SearchHistoryStore
 import com.example.novastream.data.WatchHistoryStore
 import com.example.novastream.download.DownloadMetaStore
 import com.example.novastream.download.DownloadsRepository
+import com.example.novastream.download.PrivateStore
 import com.example.novastream.sites.SiteIconStore
 import com.example.novastream.util.BrowsingData
 import com.example.novastream.util.LocaleSupport
@@ -105,6 +106,9 @@ class AppContainer(context: Context) {
 
     /** Nom affiché, qualité, miniature et page d'origine des fichiers téléchargés depuis le navigateur (sur le téléphone seulement). */
     val downloadMeta: DownloadMetaStore by lazy { DownloadMetaStore(appContext) }
+
+    /** Espace privé de « Mes dossiers » : fichiers copiés dans le stockage interne, montrés seulement après le verrouillage du téléphone. */
+    val privateFiles: PrivateStore by lazy { PrivateStore(appContext) }
     val savedMedia: SavedMediaStore by lazy { SavedMediaStore(appContext) }
     val statusFolders: StatusFolderStore by lazy { StatusFolderStore(appContext) }
 

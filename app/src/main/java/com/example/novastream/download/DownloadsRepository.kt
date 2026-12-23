@@ -10,25 +10,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
-enum class DownloadState { PENDING, RUNNING, PAUSED, COMPLETED, FAILED }
-
-data class DownloadEntry(
-    val id: Long,
-    val title: String,
-    val state: DownloadState,
-    val bytes: Long,
-    /** Taille totale, ou -1 tant que le serveur ne l'a pas indiquée. */
-    val totalBytes: Long,
-    val mimeType: String?,
-    val modifiedAt: Long
-) {
-    val active: Boolean get() = state == DownloadState.PENDING || state == DownloadState.RUNNING || state == DownloadState.PAUSED
-
-    /** Avancement de 0 à 1, ou null quand la taille totale est inconnue. */
-    val progress: Float? get() =
-        if (totalBytes > 0L) (bytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
-}
-
 /**
  * Les téléchargements de fichiers lancés par NovaStream (liens directs https, via le gestionnaire de
  * téléchargements d'Android). Android ne montre à chaque application que ses propres téléchargements.
@@ -51,6 +32,7 @@ class DownloadsRepository(context: Context) {
             val total = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
             val mime = c.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
             val modified = c.getColumnIndex(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP)
+            val local = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
             if (id < 0 || status < 0) return emptyList()
             while (c.moveToNext()) {
                 entries += DownloadEntry(
@@ -60,7 +42,8 @@ class DownloadsRepository(context: Context) {
                     bytes = if (bytes >= 0) c.getLong(bytes) else 0L,
                     totalBytes = if (total >= 0) c.getLong(total) else -1L,
                     mimeType = if (mime >= 0) c.getString(mime)?.takeIf { it.isNotBlank() } else null,
-                    modifiedAt = if (modified >= 0) c.getLong(modified) else 0L
+                    modifiedAt = if (modified >= 0) c.getLong(modified) else 0L,
+                    localUri = if (local >= 0) c.getString(local)?.takeIf { it.isNotBlank() } else null
                 )
             }
         }
