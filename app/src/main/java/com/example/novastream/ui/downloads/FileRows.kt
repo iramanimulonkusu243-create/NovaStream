@@ -56,6 +56,7 @@ import com.example.novastream.download.activeStatusOf
 import com.example.novastream.download.fileDateText
 import com.example.novastream.download.fileInfoLine
 import com.example.novastream.download.formatEta
+import com.example.novastream.download.privateId
 import com.example.novastream.ui.common.VideoFrameThumbnail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
