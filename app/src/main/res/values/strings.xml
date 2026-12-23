@@ -491,7 +491,7 @@
     <string name="premium_ideas_title">Ce que nous étudions</string>
     <string name="premium_idea_themes">Des couleurs et des thèmes en plus</string>
     <string name="premium_idea_lock">Un verrouillage de NovaStream par empreinte ou par code</string>
-    <string name="premium_idea_private">Un dossier privé pour tes fichiers</string>
+    <string name="premium_idea_private">Le chiffrement de l’espace privé de « Mes dossiers »</string>
     <string name="premium_ideas_note">Ce ne sont que des idées : rien de cela n’est encore disponible, ni payant.</string>
     <string name="premium_share">Parler de NovaStream autour de toi</string>
     <string name="premium_feedback">Donner mon avis sur Premium</string>

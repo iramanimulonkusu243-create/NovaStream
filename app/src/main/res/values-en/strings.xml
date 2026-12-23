@@ -489,7 +489,7 @@
     <string name="premium_ideas_title">What we’re considering</string>
     <string name="premium_idea_themes">More colors and themes</string>
     <string name="premium_idea_lock">Locking NovaStream with a fingerprint or a code</string>
-    <string name="premium_idea_private">A private folder for your files</string>
+    <string name="premium_idea_private">Encryption for the private space in “My folders”</string>
     <string name="premium_ideas_note">These are only ideas: none of this is available yet, or paid.</string>
     <string name="premium_share">Tell people about NovaStream</string>
     <string name="premium_feedback">Share my thoughts on Premium</string>
