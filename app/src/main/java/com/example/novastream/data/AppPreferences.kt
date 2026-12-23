@@ -90,8 +90,10 @@ class AppPreferences(context: Context) {
          * Version 3 : historique de recherche et centres d'intérêt gardés sur le téléphone, accès au dossier des
          * statuts WhatsApp (à la demande de l'utilisateur), icônes de sites gardées sur le téléphone.
          * Version 4 : historique des vidéos YouTube ouvertes (identifiants seulement), gardé sur le téléphone.
+         * Version 5 : téléchargements depuis le navigateur intégré (registre sur le téléphone, espace privé),
+         * commentaires et vidéos liées demandés au serveur à l'ouverture d'une vidéo.
          */
-        const val CURRENT_POLICY_VERSION = 4
+        const val CURRENT_POLICY_VERSION = 5
         private const val PREFS_NAME = "novastream_prefs"
         private const val KEY_POLICY_VERSION = "accepted_policy_version"
         private const val KEY_THEME_MODE = "theme_mode"

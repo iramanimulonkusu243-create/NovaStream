@@ -54,6 +54,7 @@ def main() -> None:
             section("privacy_none"),
             section("privacy_device"),
             section("privacy_whatsapp"),
+            section("privacy_downloads"),
             section("privacy_third"),
             section("privacy_revoke", [(s["privacy_revoke_link"], GOOGLE_PERMISSIONS)]),
             section("privacy_age"),
