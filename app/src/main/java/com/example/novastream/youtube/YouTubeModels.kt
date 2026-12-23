@@ -38,7 +38,9 @@ data class YouTubePlaylist(
     val channelId: String,
     val thumbnailUrl: String,
     /** Nombre de vidéos ; null si YouTube ne l'a pas donné. */
-    val itemCount: Long?
+    val itemCount: Long?,
+    /** Photo de la chaîne (https) ; vide si le serveur ne l'a pas donnée : la carte affiche alors l'initiale. */
+    val channelThumbnailUrl: String = ""
 ) : FeedItem
 
 /** Vidéo dont on ne connaît que l'identifiant (enregistrée mais pas encore chargée) : le lecteur n'a besoin de rien d'autre. */

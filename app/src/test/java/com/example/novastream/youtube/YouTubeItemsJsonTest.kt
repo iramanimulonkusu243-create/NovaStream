@@ -30,6 +30,26 @@ class YouTubeItemsJsonTest {
         assertEquals("Chaîne du mix", parsed.channelTitle)
         assertEquals("https://i.ytimg.com/vi/mix/hqdefault.jpg", parsed.thumbnailUrl)
         assertEquals(23L, parsed.itemCount)
+        // Un ancien cache ou un ancien serveur n'envoie pas la photo de la chaîne : la carte affichera l'initiale.
+        assertEquals("", parsed.channelThumbnailUrl)
+    }
+
+    @Test
+    fun laPhotoDeLaChaineDUneListeEstLueEtGardeeDansLeCache() {
+        val photo = "https://yt3.ggpht.com/UC_mix=s240-c-k-c0x00ffffff-no-rj"
+        val parsed = parsePlaylist(JSONObject(playlist(""","channelThumbnailUrl":"$photo"""")))!!
+        assertEquals(photo, parsed.channelThumbnailUrl)
+        // Écrite puis relue (cache local), la photo ne se perd pas.
+        assertEquals(photo, parsePlaylist(JSONObject(parsed.toJson().toString()))!!.channelThumbnailUrl)
+        assertEquals(parsed, parsePlaylist(JSONObject(parsed.toJson().toString())))
+        val viaCache = parseItemList(JSONArray().put(parsed.toJsonObject()))
+        assertEquals(photo, (viaCache.single() as YouTubePlaylist).channelThumbnailUrl)
+    }
+
+    @Test
+    fun uneAdresseDePhotoSansHttpsEstIgnoree() {
+        val parsed = parsePlaylist(JSONObject(playlist(""","channelThumbnailUrl":"http://exemple.org/photo.jpg"""")))!!
+        assertEquals("", parsed.channelThumbnailUrl)
     }
 
     @Test

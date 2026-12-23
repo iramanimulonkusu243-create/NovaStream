@@ -97,7 +97,7 @@ fun PlaylistCard(
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            ChannelAvatar(photoUrl = "", channelName = playlist.channelTitle, size = 40.dp)
+            ChannelAvatar(photoUrl = playlist.channelThumbnailUrl, channelName = playlist.channelTitle, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(

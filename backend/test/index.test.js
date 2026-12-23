@@ -1083,10 +1083,12 @@ describe("recherche : vidéos et listes de lecture", () => {
       title: "Mix - Titre",
       channelTitle: "Chaîne du mix",
       channelId: "UC_mix",
+      channelThumbnailUrl: avatarUrl("UC_mix"),
       thumbnailUrl: "https://i.ytimg.com/vi/mix/hqdefault.jpg",
       itemCount: "23",
     });
     assert.equal(body.nextPageToken, "NEXT_M");
+    assert.deepEqual(channelCalls.map((c) => c.params.id).sort(), ["UC_channel", "UC_mix"], "photos des vidéos puis des listes");
 
     const search = youtubeCalls.find((c) => c.path === "search");
     assert.equal(search.params.type, "video,playlist");
@@ -1137,6 +1139,56 @@ describe("recherche : vidéos et listes de lecture", () => {
     );
     assert.equal(body.items[1].title, "Mix - Titre (extrait de la recherche)");
     assert.equal(body.items[1].itemCount, "");
+    assert.equal(body.items[1].channelThumbnailUrl, avatarUrl("UC_mix"), "la chaîne vient de la recherche : sa photo reste donnée");
+    assert.ok(logged.every((line) => !line.includes(API_KEY)));
+  });
+
+  test("chaque liste porte la photo de sa chaîne : un seul appel « channels » pour toutes les listes, sans doublon", async () => {
+    const PL2 = "PLzyxwvutsrq0987654321";
+    const PL3 = "PLmnopqrstuv1122334455";
+    const snippetOf = (channelId) => ({ ...playlistSnippet, channelId, channelTitle: `Chaîne ${channelId}` });
+    const channelOfList = { [PL]: "UC_a", [PL2]: "UC_b", [PL3]: "UC_a" };
+    youtubeReply = ({ path }) => {
+      if (path === "search") {
+        return jsonResponse({
+          items: Object.entries(channelOfList).map(([playlistId, channelId]) => ({
+            id: { kind: "youtube#playlist", playlistId },
+            snippet: snippetOf(channelId),
+          })),
+        });
+      }
+      if (path === "playlists") {
+        return jsonResponse({
+          items: Object.entries(channelOfList).map(([playlistId, channelId]) => ({
+            id: playlistId,
+            snippet: snippetOf(channelId),
+            contentDetails: { itemCount: 3 },
+          })),
+        });
+      }
+      throw new Error(`appel inattendu : ${path}`);
+    };
+    const body = await (await call("/api/youtube/search?q=darasa&scope=playlists")).json();
+    assert.deepEqual(
+      body.items.map((item) => item.channelThumbnailUrl),
+      [avatarUrl("UC_a"), avatarUrl("UC_b"), avatarUrl("UC_a")]
+    );
+    assert.equal(channelCalls.length, 1);
+    assert.equal(channelCalls[0].params.part, "snippet");
+    assert.equal(channelCalls[0].params.id, "UC_a,UC_b");
+    assert.deepEqual(paths(), ["playlists", "search"]);
+  });
+
+  test("si « channels » échoue, les listes sont servies sans photo de chaîne, sans divulguer la clé", async () => {
+    youtubeReply = mixedReply();
+    channelsReply = () => youtubeError(403, "quotaExceeded");
+    const response = await call("/api/youtube/search?q=darasa&scope=all");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.items[1].kind, "playlist");
+    assert.equal(body.items[1].channelThumbnailUrl, "");
+    assert.equal(body.items[1].itemCount, "23");
+    assert.equal(body.items[1].title, "Mix - Titre");
     assert.ok(logged.every((line) => !line.includes(API_KEY)));
   });
 
@@ -1234,6 +1286,7 @@ describe("/api/youtube/playlist", () => {
       title: "Ma liste",
       channelTitle: "Ma chaîne",
       channelId: "UC_channel",
+      channelThumbnailUrl: "", // l'écran d'une liste n'affiche pas la photo de la chaîne : pas d'appel « channels » pour elle
       thumbnailUrl: "https://i.ytimg.com/vi/a/hqdefault.jpg",
       itemCount: "2",
     });

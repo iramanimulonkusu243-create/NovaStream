@@ -59,10 +59,10 @@ Une recherche `scope=all` ou `scope=playlists` peut renvoyer, mêlée aux vidéo
 
 ```json
 { "kind": "playlist", "id": "PL…", "title": "…", "channelTitle": "…", "channelId": "…",
-  "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg", "itemCount": "42" }
+  "channelThumbnailUrl": "https://yt3.ggpht.com/…", "thumbnailUrl": "https://i.ytimg.com/vi/…/hqdefault.jpg", "itemCount": "42" }
 ```
 
-`itemCount` est vide quand YouTube ne le donne pas. Une réponse de recherche ou de liste de lecture a toujours la forme `{ "items": […], "nextPageToken": "…" | null }` (plus `playlist` pour la première page d’une liste de lecture).
+`itemCount` est vide quand YouTube ne le donne pas ; `channelThumbnailUrl` (photo de la chaîne) est vide quand elle n’a pas pu être récupérée, et l’application affiche alors l’initiale de la chaîne. La première page d’une liste de lecture (`playlist`) ne la renseigne pas : l’écran d’une liste n’affiche pas de photo de chaîne. Une réponse de recherche ou de liste de lecture a toujours la forme `{ "items": […], "nextPageToken": "…" | null }` (plus `playlist` pour la première page d’une liste de lecture).
 
 Les erreurs ont toujours la forme `{ "error": "…", "code": "…" }` :
 
@@ -112,10 +112,10 @@ Contrôle ensuite dans un navigateur : `…/` doit afficher « online » et `…
 Le quota gratuit est de **10 000 unités par jour** (remise à zéro à minuit, heure du Pacifique). Une recherche en coûte **100**, une liste de vidéos **1**, une liste de chaînes **1**, une liste de listes de lecture **1**, les éléments d’une liste de lecture **1**, une page de commentaires **1**, une page de réponses **1**.
 
 - Les vidéos populaires et les détails sont gardés 5 minutes (cache Cloudflare, site par site) : une page n’est redemandée à YouTube qu’une fois toutes les 5 minutes environ, quel que soit le nombre d’utilisateurs.
-- Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois. Une recherche `scope=all` ou `playlists` coûte 1 unité de plus (nombre de vidéos des listes trouvées).
+- Les recherches sont gardées 6 heures dans la base D1 (YouTube autorise jusqu’à 30 jours) : une même recherche ne coûte qu’une fois. Une recherche `scope=all` ou `playlists` coûte 2 unités de plus (nombre de vidéos des listes trouvées, puis photos de leurs chaînes).
 - Le fil **Pour vous** de l’application ne déclenche aucune recherche : il réutilise les listes « tendances » et des catégories (1 unité) et les résultats de recherche déjà reçus sur le téléphone.
 - Une liste de lecture coûte 4 unités à la première page (éléments, informations de la liste, détails des vidéos, photos des chaînes) et 3 unités ensuite ; chaque page est gardée 5 minutes.
-- Les photos de chaîne coûtent **1 unité de plus par page** : un seul appel `channels` récupère toutes les chaînes d’une page (50 au plus). Si cet appel échoue (quota, panne), les vidéos sont servies quand même, sans photo.
+- Les photos de chaîne coûtent **1 unité de plus par page** : un seul appel `channels` récupère toutes les chaînes d’une page (50 au plus) ; les listes de lecture d’une recherche ont leur propre appel (1 unité, en parallèle de celui des listes). Si un appel échoue (quota, panne), les vidéos et les listes sont servies quand même, sans photo.
 - Les **vidéos liées** n’utilisent jamais la recherche (100 unités) : l’application les construit avec les vidéos déjà reçues, la liste « mises en ligne » de la chaîne (3 à 4 unités) et, s’il en manque, les populaires de la catégorie (1 à 2 unités). YouTube a d’ailleurs supprimé le paramètre `relatedToVideoId`.
 - Les commentaires ne sont demandés qu’à l’ouverture de la fenêtre « Commentaires » (1 unité par page de 20, gardée 5 minutes).
 - Le plafond est de 90 recherches par jour (9 000 unités), ce qui laisse de la marge aux autres appels. Au-delà, l’application reçoit `quota_exceeded` et affiche un message clair au lieu de planter.

@@ -246,37 +246,49 @@ async function fetchVideoDetails(ids, env) {
   return mapVideos(ids.map((id) => byId.get(id)).filter(Boolean), env);
 }
 
-/** Liste de lecture au format de l'application. Sans « contentDetails » (détails indisponibles), le nombre de vidéos reste vide. */
-function mapPlaylist(playlist) {
+/**
+ * Liste de lecture au format de l'application. Sans « contentDetails » (détails indisponibles), le nombre de vidéos
+ * reste vide. [channels] (voir fetchChannelInfo) donne la photo de la chaîne ; sans elle, l'application affiche l'initiale.
+ */
+function mapPlaylist(playlist, channels = new Map()) {
   const thumbnails = playlist.snippet?.thumbnails || {};
   const count = playlist.contentDetails?.itemCount;
+  const channelId = playlist.snippet?.channelId || "";
   return {
     kind: "playlist",
     id: playlist.id || "",
     title: playlist.snippet?.title || "",
     channelTitle: playlist.snippet?.channelTitle || "",
-    channelId: playlist.snippet?.channelId || "",
+    channelId,
+    channelThumbnailUrl: channels.get(channelId)?.avatarUrl || "",
     thumbnailUrl: thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || "",
     itemCount: count === undefined || count === null ? "" : String(count),
   };
 }
 
 /**
- * Listes de lecture trouvées par une recherche, avec leur nombre de vidéos : un seul appel « playlists.list »
- * (1 unité). Jamais bloquant : si l'appel échoue, on garde ce que la recherche a déjà donné (titre, miniature, chaîne).
+ * Listes de lecture trouvées par une recherche, avec leur nombre de vidéos (un seul appel « playlists.list », 1 unité)
+ * et la photo de leur chaîne (un seul appel « channels.list », 1 unité, en parallèle). Jamais bloquant : si un appel
+ * échoue, on garde ce que la recherche a déjà donné (titre, miniature, chaîne) ; sans photo, l'initiale s'affiche.
  */
 async function fetchPlaylistDetails(results, env) {
   const ids = [...new Set(results.map((result) => result.id))].slice(0, MAX_IDS);
   if (ids.length === 0) return [];
-  let details = new Map();
-  try {
-    const data = await youtubeApi("playlists", { part: "snippet,contentDetails", id: ids.join(","), maxResults: MAX_IDS }, env);
-    details = new Map((data.items || []).map((playlist) => [playlist.id, playlist]));
-  } catch (error) {
-    console.error("Playlist details unavailable:", error?.message);
-  }
+  const loadDetails = async () => {
+    try {
+      const data = await youtubeApi("playlists", { part: "snippet,contentDetails", id: ids.join(","), maxResults: MAX_IDS }, env);
+      return new Map((data.items || []).map((playlist) => [playlist.id, playlist]));
+    } catch (error) {
+      console.error("Playlist details unavailable:", error?.message);
+      return new Map();
+    }
+  };
+  const [details, channels] = await Promise.all([
+    loadDetails(),
+    fetchChannelInfo(results.map((result) => result.snippet?.channelId), env),
+  ]);
   return results
-    .map((result) => mapPlaylist(details.get(result.id) || { id: result.id, snippet: result.snippet }))
+    .map((result) => mapPlaylist(details.get(result.id) || { id: result.id, snippet: result.snippet }, channels))
     .filter((playlist) => playlist.id);
 }
 

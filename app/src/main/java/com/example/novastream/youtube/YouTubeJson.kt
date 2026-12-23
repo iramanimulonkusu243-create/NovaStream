@@ -80,7 +80,8 @@ fun parsePlaylist(item: JSONObject): YouTubePlaylist? {
         channelTitle = item.text("channelTitle"),
         channelId = item.text("channelId"),
         thumbnailUrl = item.httpsUrl("thumbnailUrl"),
-        itemCount = item.text("itemCount").toLongOrNull()?.takeIf { it >= 0 }
+        itemCount = item.text("itemCount").toLongOrNull()?.takeIf { it >= 0 },
+        channelThumbnailUrl = item.httpsUrl("channelThumbnailUrl")
     )
 }
 
@@ -112,6 +113,7 @@ fun YouTubePlaylist.toJson(): JSONObject = JSONObject()
     .put("title", title)
     .put("channelTitle", channelTitle)
     .put("channelId", channelId)
+    .put("channelThumbnailUrl", channelThumbnailUrl)
     .put("thumbnailUrl", thumbnailUrl)
     .apply { itemCount?.let { put("itemCount", it) } }
 
