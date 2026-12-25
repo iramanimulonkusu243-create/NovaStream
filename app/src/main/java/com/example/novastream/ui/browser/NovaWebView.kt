@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.os.Build
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -23,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
@@ -40,6 +43,10 @@ class BrowserState {
     var canGoForward by mutableStateOf(false)
     var error by mutableStateOf<BrowserError?>(null)
 
+    /** Fichiers téléchargeables que la page annonce contenir, et boutons ronds qu'elle affiche (remis à zéro à chaque page). */
+    var pageFiles by mutableIntStateOf(0)
+    var pageButtons by mutableIntStateOf(0)
+
     /** Le WebView affiché (null quand l'écran n'est plus à l'écran). */
     var webView: WebView? = null
 }
@@ -54,8 +61,25 @@ class DownloadHooks(
     /** Un bouton de la page a été touché : message de la page et adresse de la page lue par l'application. */
     val onRequest: (json: String, pageUrl: String?) -> Unit,
     /** La page elle-même a demandé un téléchargement (lien vers un fichier) : adresse, type, nom annoncé, page. */
-    val onFile: (url: String, mimeType: String?, disposition: String?, pageUrl: String?) -> Unit
+    val onFile: (url: String, mimeType: String?, disposition: String?, pageUrl: String?) -> Unit,
+    /** La page annonce combien de fichiers elle contient et combien de boutons ronds sont affichés (bouton flottant de secours). */
+    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
 )
+
+/**
+ * Au début de chaque document et dans tous les cadres (lecteurs et fichiers intégrés d'autres sites compris), le script du
+ * bouton est en place avant même que la page ne s'exécute. Réservé aux WebView récents ; sans cette fonction, ou en cas de
+ * refus, les lancements après chargement (voir [NovaWebView]) prennent le relais : le script ne s'installe qu'une fois.
+ */
+private fun installDocumentStartScript(web: WebView, script: String) {
+    try {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, script, setOf("*"))
+        }
+    } catch (unsupported: Throwable) {
+        // WebView trop ancien ou règle refusée : pas de script de départ, les autres lancements suffisent.
+    }
+}
 
 /** Charge une adresse après la vérification de sécurité de l'application : https seulement (http est passé en https). */
 fun WebView.loadChecked(rawUrl: String) {
@@ -122,12 +146,24 @@ fun NovaWebView(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                if (downloadHooks != null) {
+                // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
+                // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
+                val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
+                val bridge = if (downloadScript == null) null else DownloadBridge(
                     // Le pont ne fait qu'ouvrir la feuille de choix ; l'adresse de la page est lue ici, jamais prise dans le message.
-                    addJavascriptInterface(
-                        DownloadBridge { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
-                        DOWNLOAD_BRIDGE_NAME
-                    )
+                    onMessage = { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
+                    onStatus = { files, buttons -> downloadHooks?.onStatus?.invoke(files, buttons) }
+                )
+                if (bridge != null && downloadScript != null) {
+                    addJavascriptInterface(bridge, DOWNLOAD_BRIDGE_NAME)
+                    installDocumentStartScript(web, downloadScript)
+                }
+                // Lance le script sur la page affichée (sans effet s'il y est déjà, et jamais sur YouTube).
+                fun injectDownloadButtons(view: WebView?, pageUrl: String?) {
+                    val code = downloadScript ?: return
+                    val target = view ?: return
+                    if (!canOfferDownloads(pageUrl ?: target.url)) return
+                    target.evaluateJavascript(code, null)
                 }
                 setDownloadListener { fileUrl, _, disposition, mimeType, _ ->
                     val hooks = downloadHooks
@@ -162,17 +198,26 @@ fun NovaWebView(
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         state.loading = true
                         state.error = null
+                        state.pageFiles = 0
+                        state.pageButtons = 0
                         if (url != null) state.url = url
+                    }
+
+                    // Premier affichage de la page : le script du bouton se lance déjà, sans attendre la fin du chargement.
+                    override fun onPageCommitVisible(view: WebView?, url: String?) {
+                        injectDownloadButtons(view, url)
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
                         if (url != null) state.url = url
                         if (unmuteMedia) view?.evaluateJavascript(UNMUTE_MEDIA_SCRIPT, null)
-                        // Boutons de téléchargement : sur toutes les pages sauf YouTube.
-                        val hooks = downloadHooks
-                        if (hooks != null && canOfferDownloads(url)) {
-                            view?.evaluateJavascript(downloadButtonsScript(hooks.buttonLabel), null)
+                        // Boutons de téléchargement : sur toutes les pages sauf YouTube, puis deux relances pour les pages qui
+                        // se construisent après leur « fin » (applications à une page, contenus différés).
+                        injectDownloadButtons(view, url)
+                        if (downloadScript != null && view != null) {
+                            view.postDelayed({ if (state.webView === view) injectDownloadButtons(view, null) }, 1500L)
+                            view.postDelayed({ if (state.webView === view) injectDownloadButtons(view, null) }, 4500L)
                         }
                         state.canGoBack = view?.canGoBack() == true
                         state.canGoForward = view?.canGoForward() == true
@@ -203,6 +248,16 @@ fun NovaWebView(
                 webChromeClient = object : WebChromeClient() {
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         state.progress = newProgress
+                    }
+
+                    // Message de secours du bouton de téléchargement quand le pont n'est pas disponible (même confiance que le pont).
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                        val text = consoleMessage?.message()
+                        if (bridge != null && text != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
+                            bridge.accept(text.removePrefix(DOWNLOAD_CONSOLE_PREFIX))
+                            return true
+                        }
+                        return super.onConsoleMessage(consoleMessage)
                     }
 
                     override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {

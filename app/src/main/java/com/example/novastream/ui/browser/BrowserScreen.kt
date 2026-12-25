@@ -57,8 +57,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
+import com.example.novastream.download.FLOATING_DOWNLOAD_DELAY_MS
 import com.example.novastream.download.parseDownloadRequest
 import com.example.novastream.download.requestForLink
+import com.example.novastream.download.showsFloatingDownload
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.FitText
 import com.example.novastream.ui.common.FullscreenController
@@ -66,15 +68,17 @@ import com.example.novastream.ui.downloads.DownloadFlow
 import com.example.novastream.ui.downloads.DownloadSheet
 import com.example.novastream.util.displayUrl
 import com.example.novastream.util.resolveWebAddress
+import kotlinx.coroutines.delay
 
 /**
  * Navigateur intégré : les adresses saisies dans NovaStream s'ouvrent ici, jamais dans un autre navigateur.
  * Il démarre sur la page d'accueil de Google (avec son logo) ; la barre du haut accepte une adresse ou une recherche.
  *
- * Téléchargements : sur toutes les pages sauf YouTube, un bouton rond et rouge apparaît en bas à droite de chaque image,
- * vidéo, son ou fichier. Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes fichiers » une
- * fois le téléchargement lancé. Sans [onOpenDownloads] (lien lu avant d'accepter la politique de confidentialité),
- * il n'y a aucun bouton de téléchargement.
+ * Téléchargements : sur toutes les pages sauf YouTube, un bouton rond et rouge profond apparaît en bas à droite de chaque
+ * image, vidéo, son ou fichier. Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes dossiers » une
+ * fois le téléchargement lancé. Quand la page contient un fichier mais qu'aucun bouton de la page n'est visible à l'écran,
+ * un bouton rond flottant de l'application, en bas à droite, prend le relais (voir [DownloadFab]). Sans [onOpenDownloads]
+ * (lien lu avant d'accepter la politique de confidentialité), il n'y a aucun bouton de téléchargement.
  */
 @Composable
 fun BrowserScreen(
@@ -108,8 +112,26 @@ fun BrowserScreen(
                         requestForLink(page, fileUrl, mimeType, disposition),
                         state.webView?.settings?.userAgentString.orEmpty()
                     )
+                },
+                onStatus = { files, buttons ->
+                    state.pageFiles = files
+                    state.pageButtons = buttons
                 }
             )
+        }
+    }
+
+    // Bouton flottant de secours : seulement si la page a un fichier et qu'aucun de ses boutons n'est visible, et seulement
+    // après une courte pause (pendant un défilement, les boutons de la page passent d'un fichier à l'autre sans vide durable).
+    val wantsFloatingDownload = downloadsEnabled &&
+        showsFloatingDownload(state.url, state.pageFiles, state.pageButtons, state.error != null)
+    var floatingDownloadVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(wantsFloatingDownload) {
+        if (wantsFloatingDownload) {
+            delay(FLOATING_DOWNLOAD_DELAY_MS)
+            floatingDownloadVisible = true
+        } else {
+            floatingDownloadVisible = false
         }
     }
 
@@ -214,6 +236,11 @@ fun BrowserScreen(
                     Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()
                 },
                 downloads = downloadHooks
+            )
+            DownloadFab(
+                visible = floatingDownloadVisible,
+                onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
             )
             val error = state.error
             if (error != null) {

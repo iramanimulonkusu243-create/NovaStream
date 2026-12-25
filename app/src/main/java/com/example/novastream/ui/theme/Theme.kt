@@ -44,6 +44,13 @@ private val DarkColors = darkColorScheme(
 /** Couleur des étoiles « favori ». */
 val FavoriteColor = Color(0xFFE0A52B)
 
+/**
+ * Rouge profond des boutons ronds d'action rapide (« revenir en haut », « télécharger »). Le même dans les thèmes clair et
+ * sombre : le texte et l'icône y sont toujours blancs. Le script de téléchargement des pages web utilise la même valeur
+ * (`#B71C1C`, voir DownloadScript.kt).
+ */
+val NovaDeepRed = Color(0xFFB71C1C)
+
 /** [darkTheme] vient du réglage de l'application ([com.example.novastream.data.ThemeMode.isDark]), qui suit le téléphone par défaut. */
 @Composable
 fun NovaTheme(

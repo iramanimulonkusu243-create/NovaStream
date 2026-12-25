@@ -36,6 +36,46 @@ class DownloadHostsTest {
     }
 
     @Test
+    fun uneAdresseAvecDesCaracteresQueJavaRefuseDonneQuandMemeSonHote() {
+        // java.net.URI refusait toutes ces adresses : le bouton de téléchargement n'apparaissait alors pas sur la page.
+        listOf(
+            "https://exemple.org/a|b",
+            "https://exemple.org/a?x=1|2",
+            "https://exemple.org/a?ids[]=1&ids[]=2",
+            "https://exemple.org/{id}/fichier",
+            "https://exemple.org/a^b",
+            "https://exemple.org/a`b",
+            "https://exemple.org/100%/page",
+            "https://exemple.org/a b",
+            "https://exemple.org/p?q=caf\u00e9"
+        ).forEach {
+            assertEquals(it, "exemple.org", hostOfWebUrl(it))
+            assertTrue(it, canOfferDownloads(it))
+        }
+        assertEquals("a.com", hostOfWebUrl("HTTPS://A.com#frag"))
+        assertEquals("a.com", hostOfWebUrl("https://a.com?x=1"))
+        assertEquals("a.com", hostOfWebUrl("https://a.com./x"))
+        assertEquals("[::1]", hostOfWebUrl("http://[::1]:8080/x"))
+        assertEquals("exemple_site.org", hostOfWebUrl("https://exemple_site.org/x"))
+    }
+
+    @Test
+    fun uneAdresseSansVraiHoteNEstPasLue() {
+        listOf(
+            "https:///fichier", "https://", "https://@/x", "https://:8080/x", "https://exa mple.com/x",
+            "https://exa<mple.com/", "https://ex%61mple.com/", "https://[::1/x", "http:/exemple.org", "://exemple.org"
+        ).forEach { assertNull(it, hostOfWebUrl(it)) }
+    }
+
+    @Test
+    fun lAntiSlashEstLuCommeUneBarreOblique() {
+        // Les navigateurs lisent « \ » comme « / » : « youtube.com\@evil.com » mène à youtube.com, pas à evil.com.
+        assertEquals("youtube.com", hostOfWebUrl("https://youtube.com\\@evil.com/"))
+        assertFalse(canOfferDownloads("https://youtube.com\\@evil.com/"))
+        assertEquals("evil.com", hostOfWebUrl("https://evil.com\\youtube.com/"))
+    }
+
+    @Test
     fun unNomDeYouTubeAvantUnArobaseNEstPasLHote() {
         assertEquals("evil.com", hostOfWebUrl("https://youtube.com@evil.com/"))
         assertTrue(canOfferDownloads("https://m.youtube.com@evil.com/"))

@@ -6,18 +6,55 @@ import android.os.SystemClock
 import android.webkit.JavascriptInterface
 
 /**
- * Le seul point d'entrée de la page vers l'application : `window.NovaDownload.request(json)`, appelé par le bouton de
- * téléchargement (voir [downloadButtonsScript]). La page est un site Web : rien de ce qu'elle envoie n'est cru sur
- * parole. Ce pont ne fait que transmettre le message au fil principal, qui ouvre la feuille de choix (jamais de
- * téléchargement automatique) ; il refuse les messages trop gros et limite le rythme (un message toutes les 400 ms).
+ * Les points d'entrée de la page vers l'application : `window.NovaDownload.request(json)` (un bouton rond a été touché) et
+ * `window.NovaDownload.status(fichiers, boutons)` (combien de fichiers la page contient, combien de boutons sont affichés),
+ * appelés par le script du bouton de téléchargement (voir [downloadButtonsScript]). La page est un site Web : rien de ce
+ * qu'elle envoie n'est cru sur parole. Le pont ne fait que transmettre au fil principal, qui ouvre la feuille de choix
+ * (jamais de téléchargement automatique) ; il refuse les messages trop gros et limite le rythme (un message toutes les
+ * 400 ms). Les nombres de [status] sont bornés et regroupés (un seul envoi en attente à la fois).
  */
-class DownloadBridge(private val onMessage: (String) -> Unit) {
+class DownloadBridge(
+    private val onMessage: (String) -> Unit,
+    private val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
+) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastAcceptedAt = 0L
+    private var statusPending = false
+    private var latestFiles = 0
+    private var latestButtons = 0
 
     // Appelé par WebView sur un fil à lui, jamais sur le fil principal.
     @JavascriptInterface
     fun request(json: String?) {
+        accept(json)
+    }
+
+    // Idem. Plusieurs annonces rapprochées donnent un seul appel de [onStatus], avec les derniers nombres.
+    @JavascriptInterface
+    fun status(files: Int, buttons: Int) {
+        synchronized(this) {
+            latestFiles = files.coerceIn(0, MAX_COUNT)
+            latestButtons = buttons.coerceIn(0, MAX_COUNT)
+            if (statusPending) return
+            statusPending = true
+        }
+        mainHandler.post {
+            val f: Int
+            val b: Int
+            synchronized(this) {
+                f = latestFiles
+                b = latestButtons
+                statusPending = false
+            }
+            onStatus(f, b)
+        }
+    }
+
+    /**
+     * Un message du bouton, arrivé par le pont ou, en secours, par la console de la page (voir [DOWNLOAD_CONSOLE_PREFIX]).
+     * Cette méthode n'a pas l'annotation de WebView : la page ne peut pas l'appeler elle-même.
+     */
+    fun accept(json: String?) {
         val text = json ?: return
         if (text.length > MAX_MESSAGE_CHARS) return
         val now = SystemClock.elapsedRealtime()
@@ -31,5 +68,6 @@ class DownloadBridge(private val onMessage: (String) -> Unit) {
     private companion object {
         const val MAX_MESSAGE_CHARS = 60_000
         const val MIN_GAP_MS = 400L
+        const val MAX_COUNT = 999
     }
 }

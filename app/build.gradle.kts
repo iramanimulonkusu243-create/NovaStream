@@ -84,6 +84,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.navigation:navigation-compose:2.9.6")
+    // WebView : script posé au début de chaque page, dans tous les cadres (bouton de téléchargement du navigateur intégré).
+    implementation("androidx.webkit:webkit:1.15.0")
 
     // Lecteur YouTube intégré OFFICIEL (IFrame Player API dans un WebView) : le seul moyen autorisé par les règles de
     // l'API YouTube pour lire une vidéo YouTube dans une application. Ni téléchargement, ni lecture en arrière-plan.
