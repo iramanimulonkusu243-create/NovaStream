@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,15 +38,25 @@ class CollapsingHeaderState {
     var offsetPx by mutableFloatStateOf(0f)
         internal set
 
+    /** Vrai : l'en-tête reste déplié quoi qu'on fasse défiler (sélection de fichiers en cours, espace privé verrouillé…). */
+    var pinned by mutableStateOf(false)
+        private set
+
     /** Replie ou déplie l'en-tête d'un coup (après un changement de recherche ou de catégorie, il est de nouveau visible). */
     fun expand() {
         offsetPx = 0f
     }
 
+    /** Épingle l'en-tête déplié ([pinned] = true) ou le libère : il se déplie aussitôt s'il est épinglé. */
+    fun pin(pinned: Boolean) {
+        this.pinned = pinned
+        if (pinned) expand()
+    }
+
     val connection: NestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val height = heightPx
-            if (height <= 0f || available.y == 0f) return Offset.Zero
+            if (pinned || height <= 0f || available.y == 0f) return Offset.Zero
             val previous = offsetPx
             val next = nextOffset(previous, available.y, height)
             offsetPx = next

@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -106,9 +107,11 @@ import com.example.novastream.download.privateFileItemOf
 import com.example.novastream.download.privateId
 import com.example.novastream.download.savedStatusItemOf
 import com.example.novastream.download.sortItems
+import com.example.novastream.ui.common.CollapsingHeader
 import com.example.novastream.ui.common.EmptyState
 import com.example.novastream.ui.common.ImagePreviewDialog
 import com.example.novastream.ui.common.ScreenHeader
+import com.example.novastream.ui.common.rememberCollapsingHeaderState
 import com.example.novastream.ui.library.LibraryScreen
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.util.findActivity
@@ -474,68 +477,80 @@ fun DownloadsScreen(
         TabSpec(stringResource(R.string.files_tab_library))
     )
 
-    Column(modifier.fillMaxSize()) {
-        if (selecting) {
-            ScreenHeader(
-                title = if (selectedItems.isEmpty()) {
-                    stringResource(R.string.files_select_title)
-                } else {
-                    pluralStringResource(R.plurals.files_selected, selectedItems.size, selectedItems.size)
-                },
-                onBack = { exitSelection() },
-                actions = {
-                    TextButton(onClick = { selectedKeys = shown.map { it.key }.toSet() }) {
-                        Text(stringResource(R.string.files_select_all))
-                    }
-                    IconButton(onClick = { toDelete = selectedItems }, enabled = selectedItems.isNotEmpty()) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.downloads_delete_confirm)
-                        )
-                    }
-                }
-            )
-        } else {
-            ScreenHeader(
-                title = stringResource(R.string.library_title),
-                onMenu = onOpenMenu,
-                actions = {
-                    if (tab != TAB_LIBRARY && !privateLocked) {
-                        // La corbeille ouvre la sélection (puis supprime) ; les trois points ouvrent le choix du tri.
-                        IconButton(onClick = { selecting = true }, enabled = shown.isNotEmpty()) {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.files_select)
-                            )
-                        }
-                        Box {
-                            IconButton(onClick = { sortMenu = true }) {
+    // Le titre et les onglets défilent avec la liste, comme l'en-tête de l'accueil : ils remontent quand on descend dans les
+    // fichiers et reviennent dès qu'on remonte. Ils restent en place pendant une sélection (le compteur et la corbeille
+    // doivent rester atteignables) et tant que l'espace privé est verrouillé (rien à faire défiler).
+    val header = rememberCollapsingHeaderState()
+    val pinHeader = selecting || privateLocked
+    LaunchedEffect(pinHeader) { header.pin(pinHeader) }
+    LaunchedEffect(tab) { header.expand() }
+
+    Column(modifier.fillMaxSize().nestedScroll(header.connection)) {
+        CollapsingHeader(header) {
+            Column(Modifier.fillMaxWidth()) {
+                if (selecting) {
+                    ScreenHeader(
+                        title = if (selectedItems.isEmpty()) {
+                            stringResource(R.string.files_select_title)
+                        } else {
+                            pluralStringResource(R.plurals.files_selected, selectedItems.size, selectedItems.size)
+                        },
+                        onBack = { exitSelection() },
+                        actions = {
+                            TextButton(onClick = { selectedKeys = shown.map { it.key }.toSet() }) {
+                                Text(stringResource(R.string.files_select_all))
+                            }
+                            IconButton(onClick = { toDelete = selectedItems }, enabled = selectedItems.isNotEmpty()) {
                                 Icon(
-                                    Icons.Filled.MoreVert,
-                                    contentDescription = stringResource(R.string.files_sort)
+                                    Icons.Outlined.Delete,
+                                    contentDescription = stringResource(R.string.downloads_delete_confirm)
                                 )
                             }
-                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                for (order in SortOrder.entries) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(sortLabel(order))) },
-                                        trailingIcon = {
-                                            if (order == sort) Icon(Icons.Filled.Check, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            sort = order
-                                            sortMenu = false
-                                        }
+                        }
+                    )
+                } else {
+                    ScreenHeader(
+                        title = stringResource(R.string.library_title),
+                        onMenu = onOpenMenu,
+                        actions = {
+                            if (tab != TAB_LIBRARY && !privateLocked) {
+                                // La corbeille ouvre la sélection (puis supprime) ; les trois points ouvrent le choix du tri.
+                                IconButton(onClick = { selecting = true }, enabled = shown.isNotEmpty()) {
+                                    Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = stringResource(R.string.files_select)
                                     )
+                                }
+                                Box {
+                                    IconButton(onClick = { sortMenu = true }) {
+                                        Icon(
+                                            Icons.Filled.MoreVert,
+                                            contentDescription = stringResource(R.string.files_sort)
+                                        )
+                                    }
+                                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                        for (order in SortOrder.entries) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(sortLabel(order))) },
+                                                trailingIcon = {
+                                                    if (order == sort) Icon(Icons.Filled.Check, contentDescription = null)
+                                                },
+                                                onClick = {
+                                                    sort = order
+                                                    sortMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
+                    )
                 }
-            )
-        }
 
-        FileTabs(tabs = tabs, selected = tab, onSelect = { if (it != tab) onSelectTab(it) })
+                FileTabs(tabs = tabs, selected = tab, onSelect = { if (it != tab) onSelectTab(it) })
+            }
+        }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {

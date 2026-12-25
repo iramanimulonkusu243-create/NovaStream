@@ -71,9 +71,9 @@ import com.example.novastream.ui.common.SiteIcon
 import com.example.novastream.ui.common.VideoCard
 import com.example.novastream.ui.common.WHATSAPP_ICON_OVERRIDE
 import com.example.novastream.ui.common.WHATSAPP_PACKAGES
-import com.example.novastream.ui.common.oneCentimeter
 import com.example.novastream.ui.common.rememberAppIcon
 import com.example.novastream.ui.common.rememberCollapsingHeaderState
+import com.example.novastream.ui.common.shortcutsGap
 import com.example.novastream.youtube.SearchScope
 import com.example.novastream.youtube.YouTubePlaylist
 import com.example.novastream.youtube.YouTubeVideo
@@ -162,7 +162,7 @@ fun HomeScreen(
     // remonte, même au milieu de la liste. Une nouvelle recherche ou une autre catégorie le remet en place.
     val header = rememberCollapsingHeaderState()
     LaunchedEffect(state.searching, state.category, state.query) { header.expand() }
-    val gapBelowShortcuts = oneCentimeter()
+    val gapBelowShortcuts = shortcutsGap()
 
     Column(modifier.fillMaxSize().nestedScroll(header.connection)) {
         CollapsingHeader(header) {
@@ -190,7 +190,7 @@ fun HomeScreen(
                         onOpenSites = onOpenSites,
                         onOpenWhatsApp = onOpenWhatsApp
                     )
-                    // Au moins 1 cm (mesuré sur l'écran) entre les raccourcis et la fin de l'en-tête.
+                    // Environ 0,67 cm (deux tiers d'un centimètre mesuré sur l'écran) entre les raccourcis et la fin de l'en-tête.
                     Spacer(Modifier.height(gapBelowShortcuts))
                 }
             }

@@ -74,6 +74,12 @@ import androidx.compose.ui.unit.dp
 import com.example.novastream.R
 import com.example.novastream.ui.theme.FavoriteColor
 
+/**
+ * Premium est caché pour l'instant : NovaStream n'a encore rien à vendre. Pour le montrer de nouveau, mettre `true` :
+ * l'entrée du menu et l'écran reviennent tels quels (rien d'autre à changer).
+ */
+const val SHOW_PREMIUM = false
+
 /** Les groupes d'entrées du menu latéral. */
 enum class MenuSection(@StringRes val title: Int) {
     EXPLORE(R.string.menu_section_explore),
@@ -116,7 +122,10 @@ enum class MenuEntry(
     HOW_TO_USE(MenuSection.APP, R.string.menu_how_to_use, Icons.Outlined.Lightbulb, Icons.Filled.Lightbulb),
     ABOUT(MenuSection.APP, R.string.menu_about, Icons.Outlined.Info, Icons.Filled.Info),
 
-    ACCOUNT(null, R.string.menu_account, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle)
+    ACCOUNT(null, R.string.menu_account, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle);
+
+    /** Faux pour une entrée volontairement cachée du menu (aujourd'hui seulement Premium, voir [SHOW_PREMIUM]). */
+    val shownInMenu: Boolean get() = this != PREMIUM || SHOW_PREMIUM
 }
 
 /**
@@ -148,7 +157,7 @@ fun NovaDrawerSheet(
                 var index = 1
                 MenuSection.entries.forEach { section ->
                     DrawerSectionTitle(stringResource(section.title))
-                    MenuEntry.entries.filter { it.section == section }.forEach { entry ->
+                    MenuEntry.entries.filter { it.section == section && it.shownInMenu }.forEach { entry ->
                         DrawerRow(
                             entry = entry,
                             selected = selected == entry,

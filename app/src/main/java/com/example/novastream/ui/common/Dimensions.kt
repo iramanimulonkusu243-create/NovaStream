@@ -22,3 +22,7 @@ fun oneCentimeter(): Dp {
         centimeterInDp(pixels, density).dp
     }
 }
+
+/** L'espace sous les raccourcis de l'accueil : les deux tiers d'un centimètre mesuré sur l'écran (voir [SHORTCUTS_GAP_OF_CENTIMETER]). */
+@Composable
+fun shortcutsGap(): Dp = oneCentimeter() * SHORTCUTS_GAP_OF_CENTIMETER

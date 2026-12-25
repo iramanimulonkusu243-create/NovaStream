@@ -53,4 +53,19 @@ class ScrollMathTest {
         assertEquals(64f, centimeterInDp(0f, 2f), 0f)
         assertEquals(64f, centimeterInDp(100f, 0f), 0f)
     }
+
+    @Test
+    fun lEspaceSousLesRaccourcisEstLesDeuxTiersDUnCentimetre() {
+        assertEquals(2f / 3f, SHORTCUTS_GAP_OF_CENTIMETER, 1e-6f)
+        // Écran ordinaire : 1 cm = 63 dp -> 42 dp ; Pixel : 64,2 dp -> 42,8 dp.
+        assertEquals(42f, centimeterInDp(63f, 1f) * SHORTCUTS_GAP_OF_CENTIMETER, 0.1f)
+        assertEquals(42.8f, centimeterInDp(168.5f, 2.625f) * SHORTCUTS_GAP_OF_CENTIMETER, 0.1f)
+    }
+
+    @Test
+    fun lEspaceSousLesRaccourcisResteBorneMemeAvecUneMesureAberrante() {
+        assertEquals(64f, centimeterInDp(600f, 2f) * SHORTCUTS_GAP_OF_CENTIMETER, 0.01f)
+        assertEquals(37.33f, centimeterInDp(40f, 2f) * SHORTCUTS_GAP_OF_CENTIMETER, 0.01f)
+        assertEquals(42.67f, centimeterInDp(0f, 2f) * SHORTCUTS_GAP_OF_CENTIMETER, 0.01f)
+    }
 }

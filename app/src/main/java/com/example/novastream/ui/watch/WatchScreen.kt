@@ -322,7 +322,7 @@ fun WatchScreen(
                 ScrollToTopButton(
                     visible = showScrollTop,
                     onClick = { scope.launch { listState.animateScrollToItem(0) } },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)
                 )
             }
             if (showComments) {
