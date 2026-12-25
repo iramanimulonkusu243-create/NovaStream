@@ -19,8 +19,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy novastream-oauth
-    # Never deploy a pull-request branch. Manual runs must be started from main.
-    if: github.ref == 'refs/heads/main'
+    # Automatic deploys are limited to main. Manual deploys are allowed only from main or the reviewed refonte branch.
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/refonte/corrections-analyse')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
