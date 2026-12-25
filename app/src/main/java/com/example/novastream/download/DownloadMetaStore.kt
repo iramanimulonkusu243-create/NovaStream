@@ -1,6 +1,7 @@
 package com.example.novastream.download
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,10 +26,10 @@ class DownloadMetaStore(context: Context) {
     /** Change le nom affiché ; le fichier lui-même garde son nom (Android ne permet pas de renommer un téléchargement). */
     fun rename(id: Long, title: String) = update { withTitle(it, id, title) }
 
-    /** Le dossier choisi la dernière fois pour ce type de fichier, sinon Téléchargements. */
+    /** Le dossier choisi la dernière fois pour ce type de fichier s'il est permis sur ce téléphone, sinon Téléchargements. */
     fun folderFor(kind: FileKind): SaveFolder {
         val saved = SaveFolder.fromId(prefs.getString(KEY_FOLDER_PREFIX + kind.name, null))
-        return saved?.takeIf { it in SaveFolder.optionsFor(kind) } ?: SaveFolder.DOWNLOADS
+        return SaveFolder.usable(saved, kind, Build.VERSION.SDK_INT)
     }
 
     fun setFolder(kind: FileKind, folder: SaveFolder) {

@@ -3,6 +3,7 @@ package com.example.novastream.ui.downloads
 import android.Manifest
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.text.format.Formatter
@@ -272,10 +273,10 @@ private fun DownloadBody(
                     )
                 }
             }
-            TextButton(
-                onClick = { pickingFolder = true },
-                enabled = chosen != null && SaveFolder.optionsFor(chosen.kind).size > 1
-            ) { Text(stringResource(R.string.download_sheet_change)) }
+            // « Modifier » seulement s'il y a un vrai choix : dès Android 10 Téléchargements est le seul dossier accepté.
+            if (chosen != null && SaveFolder.optionsFor(chosen.kind, Build.VERSION.SDK_INT).size > 1) {
+                TextButton(onClick = { pickingFolder = true }) { Text(stringResource(R.string.download_sheet_change)) }
+            }
         }
 
         HorizontalDivider(Modifier.padding(top = 4.dp))
@@ -338,7 +339,7 @@ private fun DownloadBody(
     }
 
     if (pickingFolder && chosen != null) {
-        val options = SaveFolder.optionsFor(chosen.kind)
+        val options = SaveFolder.optionsFor(chosen.kind, Build.VERSION.SDK_INT)
         AlertDialog(
             onDismissRequest = { pickingFolder = false },
             title = { Text(stringResource(R.string.download_sheet_folder_title)) },
