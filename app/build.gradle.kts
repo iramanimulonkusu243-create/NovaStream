@@ -39,9 +39,12 @@ android {
             val keystorePath = System.getenv("NOVASTREAM_DEBUG_KEYSTORE")
             if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
                 storeFile = file(keystorePath)
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                storePassword = System.getenv("NOVASTREAM_DEBUG_KEYSTORE_PASSWORD")
+                    ?: error("NOVASTREAM_DEBUG_KEYSTORE_PASSWORD is required when using the CI debug keystore")
+                keyAlias = System.getenv("NOVASTREAM_DEBUG_KEY_ALIAS")
+                    ?: error("NOVASTREAM_DEBUG_KEY_ALIAS is required when using the CI debug keystore")
+                keyPassword = System.getenv("NOVASTREAM_DEBUG_KEY_PASSWORD")
+                    ?: error("NOVASTREAM_DEBUG_KEY_PASSWORD is required when using the CI debug keystore")
             }
         }
     }
