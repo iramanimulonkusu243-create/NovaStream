@@ -46,8 +46,11 @@ jobs:
           node --input-type=module -e '
             for (const name of ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]) {
               const value = process.env[name] ?? "";
-              if (!value || value !== value.trim() || /[\\r\\n]/.test(value)) {
-                console.error(name + " is missing or contains surrounding whitespace / line breaks.");
+              if (!value) {
+                console.error(name + " is empty or not defined in the repository secrets.");
+                process.exitCode = 1;
+              } else if (/\s/.test(value)) {
+                console.error(name + " contains a space or a line break: save only the bare value, on one line (not a curl command).");
                 process.exitCode = 1;
               }
             }
