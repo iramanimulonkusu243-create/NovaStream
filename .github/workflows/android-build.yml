@@ -2,18 +2,24 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  # Nécessaire pour publier les erreurs de compilation en commentaire de la pull request.
+  pull-requests: write
+
+concurrency:
+  group: android-build-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Compile debug APK
+    name: Compile, test and package debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,27 +30,88 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Validate Gradle wrapper
+        if: ${{ hashFiles('gradle/wrapper/gradle-wrapper.jar') != '' }}
+        uses: gradle/actions/wrapper-validation@v4
+
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
 
-      - name: Create debug keystore for CI
+      - name: Use the stable debug keystore if provided
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
         run: |
-          mkdir -p "$HOME/.config/.android"
-          keytool -genkeypair -v \
-            -keystore "$HOME/.config/.android/debug.keystore" \
-            -storepass android \
-            -alias AndroidDebugKey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            set -euo pipefail
+            test -n "$DEBUG_KEY_ALIAS" || { echo "::error::Le secret DEBUG_KEY_ALIAS est absent."; exit 1; }
+            test -n "$DEBUG_KEYSTORE_PASSWORD" || { echo "::error::Le secret DEBUG_KEYSTORE_PASSWORD est absent."; exit 1; }
+            test -n "$DEBUG_KEY_PASSWORD" || { echo "::error::Le secret DEBUG_KEY_PASSWORD est absent."; exit 1; }
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/novastream-debug.keystore"
+            test -s "$RUNNER_TEMP/novastream-debug.keystore"
+            echo "NOVASTREAM_DEBUG_KEYSTORE=$RUNNER_TEMP/novastream-debug.keystore" >> "$GITHUB_ENV"
+            echo "NOVASTREAM_DEBUG_KEY_ALIAS=$DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "NOVASTREAM_DEBUG_KEYSTORE_PASSWORD=$DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "NOVASTREAM_DEBUG_KEY_PASSWORD=$DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signature de debug stable configurée à partir des secrets GitHub."
+          else
+            echo "::warning title=Signature de debug instable::Le secret DEBUG_KEYSTORE_BASE64 est absent. L'APK est signé avec une clé temporaire différente à chaque exécution : Android refuse alors de mettre à jour une version déjà installée (désinstalle-la d'abord). Voir README, section Signature."
+          fi
 
-      - name: Show Android signing fingerprints
-        run: gradle --no-daemon signingReport
+      - name: Build debug APK and run unit tests
+        run: |
+          set -o pipefail
+          if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+          $GRADLE --no-daemon --console=plain assembleDebug testDebugUnitTest 2>&1 | tee build.log
 
-      - name: Compile Android app
-        run: gradle --no-daemon assembleDebug
+      - name: Android lint (informational)
+        continue-on-error: true
+        run: |
+          if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+          $GRADLE --no-daemon --console=plain lintDebug
+
+      - name: Report build errors
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          {
+            echo "### La compilation a échoué (commit \`${SHA::7}\`)"
+            echo
+            echo '```'
+            if [ -f build.log ]; then
+              grep -E '^e: ' build.log | head -n 60 || true
+              sed -n '/What went wrong/,/^\* Try/p' build.log | head -n 30 || true
+              grep -E 'FAILED|AssertionError|expected:' build.log | head -n 20 || true
+            else
+              echo "Aucun journal de compilation (l'échec a eu lieu avant la compilation)."
+            fi
+            echo '```'
+            echo
+            echo "[Journal complet](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+          } > comment.md
+
+          # Résumé de l'exécution et annotations (lisibles sur la page du commit, sans pull request).
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f build.log ]; then
+            { grep -E '^e: ' build.log | head -n 8; sed -n '/What went wrong/,/^\* Try/p' build.log | head -n 8 | tr '\n' ' ' | sed 's/^/Gradle : /'; echo; } \
+              | grep -v '^$' | while IFS= read -r line; do
+                data=$(printf '%s' "$line" | cut -c1-1000 | sed 's/%/%25/g')
+                echo "::error title=Echec de la compilation::${data}"
+              done
+          fi
+
+          # Commentaire sur la pull request ouverte pour cette branche, s'il y en a une (jamais bloquant).
+          PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr comment "$PR_NUMBER" --body-file comment.md || true
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -52,4 +119,16 @@ jobs:
           name: NovaStream-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/tests
+            app/build/reports/lint-results-debug.html
+            build.log
+          if-no-files-found: ignore
           retention-days: 7

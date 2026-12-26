@@ -1,0 +1,25 @@
+# Worker NovaStream API.
+# Déploiement : voir backend/README.md (npm install, npx wrangler login, npx wrangler deploy).
+name = "novastream-oauth"            # nom historique conservé : l'adresse publique du service ne change pas
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# Conserve les variables et secrets déjà configurés dans le tableau de bord Cloudflare
+# (YOUTUBE_API_KEY, CONTACT_EMAIL, SEARCH_DAILY_CAP…) quand on déploie depuis ce fichier.
+keep_vars = true
+
+# Base D1 existante : cache des recherches et compteur de recherches du jour.
+[[d1_databases]]
+binding = "NOVASTREAM_DB"
+database_name = "novastream-oauth-db"
+database_id = "c9df795d-a6a2-4df3-ad54-30a537b01cd6"
+
+# Limite de débit par adresse IP (100 requêtes par minute). Facultatif : si le déploiement refuse cette liaison
+# (offre ou version de wrangler qui ne la gère pas), supprime simplement ces cinq lignes — le code l'ignore alors.
+# Il faut wrangler 4.36 ou plus récent.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 100
+  period = 60

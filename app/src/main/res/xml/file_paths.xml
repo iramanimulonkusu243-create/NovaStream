@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Seul l'espace privé de NovaStream (dossier « private » des fichiers internes de l'application) peut être confié,
+    le temps d'un appui, à une autre application pour ouvrir un fichier. Rien d'autre n'est exposé.
+-->
+<paths>
+    <files-path
+        name="private_files"
+        path="private/" />
+</paths>
