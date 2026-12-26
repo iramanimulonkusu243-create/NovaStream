@@ -42,11 +42,22 @@ jobs:
       - name: Use the stable debug keystore if provided
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
         run: |
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/novastream-debug.keystore"
+            set -euo pipefail
+            test -n "$DEBUG_KEY_ALIAS" || { echo "::error::Le secret DEBUG_KEY_ALIAS est absent."; exit 1; }
+            test -n "$DEBUG_KEYSTORE_PASSWORD" || { echo "::error::Le secret DEBUG_KEYSTORE_PASSWORD est absent."; exit 1; }
+            test -n "$DEBUG_KEY_PASSWORD" || { echo "::error::Le secret DEBUG_KEY_PASSWORD est absent."; exit 1; }
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/novastream-debug.keystore"
+            test -s "$RUNNER_TEMP/novastream-debug.keystore"
             echo "NOVASTREAM_DEBUG_KEYSTORE=$RUNNER_TEMP/novastream-debug.keystore" >> "$GITHUB_ENV"
-            echo "Debug keystore restored from the DEBUG_KEYSTORE_BASE64 secret."
+            echo "NOVASTREAM_DEBUG_KEY_ALIAS=$DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "NOVASTREAM_DEBUG_KEYSTORE_PASSWORD=$DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "NOVASTREAM_DEBUG_KEY_PASSWORD=$DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signature de debug stable configurée à partir des secrets GitHub."
           else
             echo "::warning title=Signature de debug instable::Le secret DEBUG_KEYSTORE_BASE64 est absent. L'APK est signé avec une clé temporaire différente à chaque exécution : Android refuse alors de mettre à jour une version déjà installée (désinstalle-la d'abord). Voir README, section Signature."
           fi
