@@ -1,5 +1,6 @@
 package com.example.novastream.ui.downloads
 
+import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -55,6 +56,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -82,6 +84,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +93,7 @@ import com.example.novastream.R
 import com.example.novastream.data.LocalVideoEntity
 import com.example.novastream.data.SavedMediaStore
 import com.example.novastream.download.ActiveItem
+import com.example.novastream.download.AudioExtractor
 import com.example.novastream.download.DownloadMeta
 import com.example.novastream.download.DownloadMetaStore
 import com.example.novastream.download.DownloadState
@@ -100,9 +104,12 @@ import com.example.novastream.download.FileKind
 import com.example.novastream.download.PrivateStore
 import com.example.novastream.download.SortOrder
 import com.example.novastream.download.SpeedTracker
+import com.example.novastream.download.EXTRACT_SOURCE_PREFIX
 import com.example.novastream.download.activeItemOf
+import com.example.novastream.download.extractSourceKey
 import com.example.novastream.download.fileItemOf
 import com.example.novastream.download.matches
+import com.example.novastream.download.pendingExtractions
 import com.example.novastream.download.privateFileItemOf
 import com.example.novastream.download.privateId
 import com.example.novastream.download.savedStatusItemOf
@@ -116,6 +123,7 @@ import com.example.novastream.ui.library.LibraryScreen
 import com.example.novastream.ui.library.LibraryViewModel
 import com.example.novastream.util.findActivity
 import com.example.novastream.youtube.YouTubeVideo
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -149,6 +157,14 @@ private const val STALL_MS = 4_000L
 private const val MAX_NAME_CHARS = 120
 
 private class TabSpec(val label: String, val icon: ImageVector? = null)
+
+/**
+ * Une extraction du son en cours : le titre montré dans la fenêtre, le numéro du téléchargement « son seulement » dont elle
+ * vient (null pour une extraction demandée sur une vidéo déjà là) et la tâche, pour pouvoir l'annuler.
+ */
+private class AudioJob(val title: String, val downloadId: Long?) {
+    var job: Job? = null
+}
 
 /**
  * « Mes dossiers » : l'écran unique que l'onglet du bas et l'icône Téléchargements de l'accueil ouvrent tous les deux.
@@ -202,6 +218,10 @@ fun DownloadsScreen(
     var renaming by remember { mutableStateOf<FileItem?>(null) }
     var info by remember { mutableStateOf<FileItem?>(null) }
     var moving by remember { mutableStateOf<FileItem?>(null) }
+    var extraction by remember { mutableStateOf<AudioJob?>(null) }
+    // Android 9 et inférieur : la vidéo dont l'extraction attend l'autorisation d'écrire dans le stockage.
+    var pendingExtract by remember { mutableStateOf<FileItem?>(null) }
+    val afterStoragePermission = remember { arrayOfNulls<(FileItem) -> Unit>(1) }
 
     // --- Les listes -------------------------------------------------------------------------------------------------
 
@@ -411,6 +431,111 @@ fun DownloadsScreen(
         }
     }
 
+    // --- Extraction du son (M4A) ---------------------------------------------------------------------------------------
+
+    // Android 9 et inférieur : écrire dans Musique demande l'autorisation de stockage, demandée ici au premier besoin.
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val waiting = pendingExtract
+        pendingExtract = null
+        if (granted && waiting != null) afterStoragePermission[0]?.invoke(waiting) else toast(R.string.download_permission_denied)
+    }
+
+    /** Remet la case « son seulement » à faux : la vidéo reste dans « Mes dossiers » comme un téléchargement ordinaire. */
+    fun keepVideo(downloadId: Long) {
+        downloadMeta.get(downloadId)?.let { downloadMeta.put(it.copy(extractAudio = false)) }
+    }
+
+    /**
+     * Copie le son AAC de [uri] dans Musique/NovaStream (M4A). [downloadId] est le téléchargement « son seulement » d'où vient
+     * la vidéo : elle est supprimée une fois le M4A enregistré, et gardée si l'extraction échoue ou est annulée.
+     */
+    fun extractAudio(uri: Uri, title: String, sourceKey: String, downloadId: Long?) {
+        if (extraction != null) return
+        val current = AudioJob(title, downloadId)
+        extraction = current
+        current.job = scope.launch {
+            val outcome = try {
+                AudioExtractor.extractToMusic(context, uri, title, sourceKey)
+            } finally {
+                extraction = null
+            }
+            when (outcome) {
+                is AudioExtractor.Outcome.Saved -> {
+                    savedMedia.add(outcome.media)
+                    if (downloadId != null) {
+                        repository.remove(downloadId)
+                        downloadMeta.remove(downloadId)
+                    }
+                    toast(R.string.audio_extract_done)
+                }
+                AudioExtractor.Outcome.NoAac -> {
+                    if (downloadId != null) keepVideo(downloadId)
+                    toast(R.string.audio_extract_no_aac)
+                }
+                AudioExtractor.Outcome.NeedsPermission -> {
+                    if (downloadId != null) keepVideo(downloadId)
+                    toast(R.string.download_permission_denied)
+                }
+                AudioExtractor.Outcome.Failed -> {
+                    if (downloadId != null) keepVideo(downloadId)
+                    toast(R.string.audio_extract_failed)
+                }
+            }
+        }
+    }
+
+    /** L'action « Extraire le son (M4A) » d'une vidéo déjà dans « Mes dossiers » : la vidéo est conservée. */
+    fun extractFromItem(item: FileItem) {
+        val uri = uriOf(item)
+        if (uri == null || !fileExists(context, uri)) {
+            toast(R.string.downloads_file_missing)
+            return
+        }
+        if (extraction != null) {
+            toast(R.string.audio_extract_busy)
+            return
+        }
+        if (AudioExtractor.needsLegacyPermission(context)) {
+            pendingExtract = item
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        extractAudio(uri, item.title, EXTRACT_SOURCE_PREFIX + item.key, null)
+    }
+    afterStoragePermission[0] = { waiting -> extractFromItem(waiting) }
+
+    fun cancelExtraction() {
+        val current = extraction ?: return
+        current.job?.cancel()
+        extraction = null
+        current.downloadId?.let { keepVideo(it) }
+    }
+
+    // Les téléchargements « son seulement » terminés : leur son est extrait dès que « Mes dossiers » est ouvert (une
+    // extraction interrompue reprend à la prochaine ouverture). Un seul à la fois.
+    val completedIds = remember(entries) {
+        entries.filter { it.state == DownloadState.COMPLETED }.map { it.id }.toSet()
+    }
+    val nextExtraction = remember(metaList, completedIds) {
+        pendingExtractions(metaList, completedIds, emptySet()).firstOrNull()
+    }
+    LaunchedEffect(nextExtraction?.id, extraction == null) {
+        val meta = nextExtraction
+        if (meta == null || extraction != null) return@LaunchedEffect
+        if (savedMedia.isSaved(extractSourceKey(meta.id))) {
+            // Le son était déjà enregistré (l'application s'est arrêtée avant le nettoyage) : il ne reste qu'à retirer la vidéo.
+            repository.remove(meta.id)
+            downloadMeta.remove(meta.id)
+            return@LaunchedEffect
+        }
+        val uri = repository.uriFor(meta.id)
+        if (uri == null || !fileExists(context, uri)) {
+            keepVideo(meta.id)
+            return@LaunchedEffect
+        }
+        extractAudio(uri, meta.title, extractSourceKey(meta.id), meta.id)
+    }
+
     fun toggle(key: String) {
         selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
     }
@@ -426,6 +551,7 @@ fun DownloadsScreen(
     val labelPrivate = stringResource(R.string.files_action_private)
     val labelUnprivate = stringResource(R.string.files_action_unprivate)
     val labelInfo = stringResource(R.string.files_action_info)
+    val labelExtract = stringResource(R.string.files_action_extract_audio)
     val labelPage = stringResource(R.string.files_action_page)
     val labelDelete = stringResource(R.string.downloads_delete_confirm)
     val labelCancel = stringResource(R.string.downloads_cancel)
@@ -436,6 +562,10 @@ fun DownloadsScreen(
             add(RowAction(labelRename, Icons.Outlined.Edit) { renaming = item })
         }
         add(RowAction(labelShare, Icons.Outlined.Share) { share(item) })
+        // Le son d'une vidéo se copie en M4A (jamais depuis l'espace privé : le M4A serait lisible par toutes les applications).
+        if (item.kind == FileKind.VIDEO && item.privateId == null && (item.downloadId != null || item.uri != null)) {
+            add(RowAction(labelExtract, Icons.Outlined.MusicNote) { extractFromItem(item) })
+        }
         if (item.privateId != null) {
             add(RowAction(labelUnprivate, Icons.Outlined.LockOpen) { restoreFromPrivate(item) })
         } else {
@@ -669,6 +799,25 @@ fun DownloadsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { moving = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
+    // Extraction du son : l'attente est courte (une copie, sans recompression) ; « Annuler » garde la vidéo telle quelle.
+    extraction?.let { current ->
+        AlertDialog(
+            onDismissRequest = { cancelExtraction() },
+            properties = DialogProperties(dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.audio_extract_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.audio_extract_working, current.title))
+                    Spacer(Modifier.height(16.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { cancelExtraction() }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

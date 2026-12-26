@@ -111,6 +111,8 @@
     <string name="download_section_images">Images</string>
     <string name="download_section_files">Fichiers</string>
     <string name="download_size_unknown">Taille inconnue</string>
+    <string name="download_audio_only">Son seulement (M4A)</string>
+    <string name="download_audio_only_hint">Télécharge d’abord la vidéo la plus légère (%1$s), en garde seulement le son, copié tel quel donc sans perte de qualité, puis supprime la vidéo.</string>
     <string name="download_file_generic">Fichier</string>
     <string name="download_analyzing">Recherche des qualités disponibles…</string>
     <string name="download_none_found">Aucun fichier à télécharger ici : l’adresse ne répond pas, ou le fichier est protégé.</string>
@@ -182,6 +184,13 @@
     <string name="files_action_private">Déplacer vers l’espace privé</string>
     <string name="files_action_unprivate">Sortir de l’espace privé</string>
     <string name="files_action_info">Informations</string>
+    <string name="files_action_extract_audio">Extraire le son (M4A)</string>
+    <string name="audio_extract_title">Extraction du son</string>
+    <string name="audio_extract_working">Extraction du son de « %1$s »…</string>
+    <string name="audio_extract_done">Son enregistré dans Musique/NovaStream.</string>
+    <string name="audio_extract_no_aac">Le son de cette vidéo n’est pas de l’AAC : il ne peut pas être copié en M4A sans être recompressé. La vidéo est conservée.</string>
+    <string name="audio_extract_failed">L’extraction du son a échoué. La vidéo est conservée.</string>
+    <string name="audio_extract_busy">Une extraction est déjà en cours.</string>
     <string name="files_action_page">Ouvrir la page d’origine</string>
     <string name="files_share_chooser">Partager le fichier avec</string>
     <string name="files_rename_note">Seul le nom affiché dans NovaStream change : le fichier garde son nom d’origine sur le téléphone.</string>

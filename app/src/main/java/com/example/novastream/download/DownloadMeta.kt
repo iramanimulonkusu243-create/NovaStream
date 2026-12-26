@@ -20,19 +20,29 @@ data class DownloadMeta(
     val posterUrl: String,
     /** Page d'où vient le fichier. */
     val pageUrl: String,
-    val createdAt: Long
+    val createdAt: Long,
+    /**
+     * Vrai pour un téléchargement « son seulement » : la vidéo n'est qu'un intermédiaire, NovaStream en extrait le son
+     * (M4A) une fois le téléchargement terminé, puis la supprime. Remis à faux si l'extraction échoue (la vidéo est gardée).
+     */
+    val extractAudio: Boolean = false
 )
 
 const val MAX_DOWNLOAD_META = 500
 
-fun DownloadMeta.toJson(): JSONObject = JSONObject()
-    .put("id", id)
-    .put("title", title)
-    .put("kind", kind.name)
-    .put("quality", quality)
-    .put("poster", posterUrl)
-    .put("page", pageUrl)
-    .put("at", createdAt)
+fun DownloadMeta.toJson(): JSONObject {
+    val json = JSONObject()
+        .put("id", id)
+        .put("title", title)
+        .put("kind", kind.name)
+        .put("quality", quality)
+        .put("poster", posterUrl)
+        .put("page", pageUrl)
+        .put("at", createdAt)
+    // Écrit seulement quand il est vrai : les anciennes données et celles des téléchargements ordinaires restent identiques.
+    if (extractAudio) json.put("extract", true)
+    return json
+}
 
 fun parseDownloadMeta(item: JSONObject): DownloadMeta? {
     val id = item.optLong("id", -1L)
@@ -45,7 +55,8 @@ fun parseDownloadMeta(item: JSONObject): DownloadMeta? {
         quality = item.optString("quality"),
         posterUrl = item.optString("poster"),
         pageUrl = item.optString("page"),
-        createdAt = item.optLong("at", 0L)
+        createdAt = item.optLong("at", 0L),
+        extractAudio = item.optBoolean("extract", false)
     )
 }
 

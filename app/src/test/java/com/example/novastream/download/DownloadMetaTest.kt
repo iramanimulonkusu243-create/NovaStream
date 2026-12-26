@@ -60,4 +60,24 @@ class DownloadMetaTest {
         val renamed = withTitle(list, 3, "Autre nom")
         assertEquals(listOf("Titre 1", "Titre 2", "Autre nom"), renamed.map { it.title })
     }
+
+    @Test
+    fun laCaseSonSeulementSeRelitEtSeConserveAuRenommage() {
+        val audio = meta(7).copy(extractAudio = true)
+        val back = parseDownloadMetaList(writeDownloadMetaList(listOf(audio, meta(8)))).associateBy { it.id }
+        assertTrue(back.getValue(7L).extractAudio)
+        assertTrue(!back.getValue(8L).extractAudio)
+        assertTrue(withTitle(listOf(audio), 7, "Autre nom")[0].extractAudio)
+    }
+
+    @Test
+    fun laCaseSonSeulementNEstEcriteQueQuandElleEstCochee() {
+        // Les téléchargements ordinaires gardent exactement la même forme qu'avant l'extraction du son.
+        assertTrue(!meta(1).toJson().has("extract"))
+        assertTrue(meta(1).copy(extractAudio = true).toJson().has("extract"))
+        // Une donnée ancienne, sans la clé, se relit avec la case décochée.
+        val old = parseDownloadMetaList("""[{"id":3,"title":"ancien","kind":"VIDEO"}]""")
+        assertEquals(1, old.size)
+        assertTrue(!old[0].extractAudio)
+    }
 }
