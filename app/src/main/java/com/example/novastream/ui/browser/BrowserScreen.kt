@@ -246,6 +246,7 @@ fun BrowserScreen(
             if (error != null) {
                 BrowserErrorOverlay(
                     error = error,
+                    httpStatusCode = state.httpStatusCode,
                     onRetry = {
                         state.error = null
                         state.webView?.reload()
@@ -306,10 +307,12 @@ fun BrowserScreen(
 @Composable
 internal fun BrowserErrorOverlay(
     error: BrowserError,
+    httpStatusCode: Int = 0,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val security = error == BrowserError.SECURITY
+    val http = error == BrowserError.HTTP
     Box(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
@@ -317,10 +320,11 @@ internal fun BrowserErrorOverlay(
         EmptyState(
             icon = if (security) Icons.Outlined.Lock else Icons.Outlined.CloudOff,
             title = stringResource(
-                if (security) R.string.browser_error_security_title else R.string.browser_error_network_title
+                when { security -> R.string.browser_error_security_title; http -> R.string.browser_error_http_title; else -> R.string.browser_error_network_title }
             ),
             message = stringResource(
-                if (security) R.string.browser_error_security_message else R.string.browser_error_network_message
+                when { security -> R.string.browser_error_security_message; http -> R.string.browser_error_http_message; else -> R.string.browser_error_network_message },
+                httpStatusCode
             )
         ) {
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
