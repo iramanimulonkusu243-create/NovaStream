@@ -65,10 +65,12 @@ object DownloadAnalyzer {
         }
         val files = request.sources.mapIndexedNotNull { index, source ->
             when (val outcome = results[index]) {
-                is Probe.Found -> outcome.file
+                is Probe.Found -> outcome.file.takeIf { it.kind == FileKind.AUDIO || it.kind == FileKind.VIDEO }
                 Probe.Rejected -> null
-                // Pas de réponse à temps : la version reste proposée, sans sa taille.
-                null -> unchecked(source, source.url)
+                // Pas de réponse à temps : seules les sources déjà identifiées audio/vidéo restent proposées.
+                null -> unchecked(source, source.url).takeIf {
+                    it.kind == FileKind.AUDIO || it.kind == FileKind.VIDEO
+                }
             }
         }
         return sortedForSheet(files)
@@ -150,6 +152,7 @@ object DownloadAnalyzer {
         }
         val detected = kindOf(mime, url)
         val kind = if (detected != FileKind.OTHER) detected else source.kind
+        if (kind != FileKind.AUDIO && kind != FileKind.VIDEO) return Probe.Rejected
         return Probe.Found(
             AnalyzedFile(
                 source = source,
