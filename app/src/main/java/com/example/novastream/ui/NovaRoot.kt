@@ -703,6 +703,12 @@ private fun NovaNav(container: AppContainer) {
                                 onToggleSaved = toggleSaved,
                                 onOpenSuggestion = openSuggestion,
                                 onOpenVideoById = openVideoById,
+                                onAutoNext = {
+                                    watchViewModel.playNextFromSameChannel { next ->
+                                        container.interests.recordWatch(next)
+                                        container.watchHistory.add(next.id)
+                                    }
+                                },
                                 onOpenPage = openBrowser,
                                 onOpenOnYouTube = openOnYouTube,
                                 onShare = shareVideo,
