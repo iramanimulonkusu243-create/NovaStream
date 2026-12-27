@@ -39,6 +39,17 @@ fun isHttpsUrl(raw: String): Boolean {
     return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
 }
 
+/** Vrai uniquement pour les domaines du site Facebook (pas les domaines qui se terminent simplement par facebook.com). */
+fun isFacebookHost(rawUrl: String?): Boolean {
+    val value = rawUrl?.trim().orEmpty()
+    if (value.isBlank()) return false
+    val uri = runCatching { URI(value) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) return false
+    val host = uri.host?.lowercase()?.removeSuffix(".") ?: return false
+    return host == "facebook.com" || host.endsWith(".facebook.com") ||
+        host == "fb.com" || host.endsWith(".fb.com")
+}
+
 /** Ce que le navigateur intégré fait d'une adresse vers laquelle une page veut aller. */
 sealed interface NavigationDecision {
     /** Adresse https ou page vierge : la charger dans le navigateur intégré. */

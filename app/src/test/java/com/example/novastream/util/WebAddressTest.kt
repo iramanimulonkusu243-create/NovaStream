@@ -73,6 +73,25 @@ class WebAddressTest {
     }
 
     @Test
+    fun detectionDesDomainesFacebookEstLimiteeAuxDomainesOfficiels() {
+        listOf(
+            "https://facebook.com/",
+            "https://www.facebook.com/",
+            "https://m.facebook.com/login",
+            "https://web.facebook.com/",
+            "https://fb.com/"
+        ).forEach { assertTrue("devrait être Facebook : $it", isFacebookHost(it)) }
+
+        listOf(
+            "https://notfacebook.com/",
+            "https://facebook.com.example.org/",
+            "https://example.com/?next=https://facebook.com",
+            "javascript://facebook.com/"
+        ).forEach { assertFalse("ne devrait pas être Facebook : $it", isFacebookHost(it)) }
+        assertFalse(isFacebookHost(null))
+    }
+
+    @Test
     fun navigationHttpsEtPageVierge() {
         assertEquals(NavigationDecision.Load, decideNavigation("https://www.google.com/"))
         assertEquals(NavigationDecision.Load, decideNavigation("HTTPS://EXAMPLE.COM/a?b=c"))
