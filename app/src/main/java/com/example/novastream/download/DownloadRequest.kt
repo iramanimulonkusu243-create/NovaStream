@@ -104,11 +104,14 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
             else -> FileKind.OTHER
         }
         val detected = kindOf(mime, url)
+        val mediaKind = if (detected == FileKind.OTHER) hint else detected
+        // NovaStream ne propose que les fichiers audio et vidéo, jamais les images ou documents.
+        if (mediaKind != FileKind.AUDIO && mediaKind != FileKind.VIDEO) continue
         sources += DownloadSource(
             url = url,
             label = item.optString("label").replace(Regex("""\s+"""), " ").trim().take(40),
             mimeType = mime,
-            kind = if (detected == FileKind.OTHER) hint else detected
+            kind = mediaKind
         )
     }
     if (sources.isEmpty()) {
