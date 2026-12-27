@@ -76,4 +76,13 @@ class DownloadScriptTest {
         assertEquals(script.count { it == '{' }, script.count { it == '}' })
         assertEquals(script.count { it == '(' }, script.count { it == ')' })
     }
+    @Test
+    fun lesExpressionsRegulieresDesManifestesEtFichiersDirectsEchappentLePointUneSeuleFois() {
+        val script = downloadButtonsScript("Télécharger")
+        // Dans une chaîne Kotlin brute, le JavaScript doit contenir `\\.` pour matcher un point littéral.
+        assertTrue(script.contains("if (/\\\\.(m3u8|mpd)(?:$|[?#])/i.test(address))"))
+        assertTrue(script.contains("return /\\\\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|opus)(?:$|[?#])/i.test(item.url);"))
+        assertFalse(script.contains("/\\\\\\\\.(m3u8|mpd)"))
+    }
+
 }
