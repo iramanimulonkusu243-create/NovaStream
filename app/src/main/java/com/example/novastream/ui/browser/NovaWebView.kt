@@ -32,7 +32,6 @@ import com.example.novastream.download.canOfferDownloads
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.decideNavigation
-import com.example.novastream.util.isFacebookHost
 
 /** Pourquoi la page n'a pas pu s'afficher. Le texte vu par l'utilisateur est choisi par l'interface. */
 enum class BrowserError { NETWORK, SECURITY }
@@ -95,7 +94,7 @@ fun WebView.loadChecked(rawUrl: String) {
 
 /**
  * Navigateur intégré (WebView). Règles de sécurité : JavaScript autorisé pour que les sites fonctionnent, mais ni accès
- * aux fichiers de l'app, ni contenu mixte, ni cookies tiers sauf sur les domaines Facebook officiels, ni certificat invalide, ni http, ni liens vers d'autres
+ * aux fichiers de l'app, ni contenu mixte, cookies tiers autorisés pour les connexions fédérées dans ce WebView, ni certificat invalide, ni http, ni liens vers d'autres
  * applications (intent:, market:…). La caméra, le micro et la position sont refusés ; les téléchargements ne passent que par [downloads] (feuille de choix, jamais en automatique).
  *
  * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
