@@ -47,7 +47,7 @@ class DownloadRequestTest {
     fun lesImagesNeSontPasDesSourcesTelechargeables() {
         assertEquals(
             RequestParse.Unsupported(UnsupportedReason.NOTHING),
-            parseDownloadRequest(body(item("https://a.com/photo.png", "Original", "image/png", "image")))
+            parseDownloadRequest(body(item("https://a.com/photo.png", "Original", "image/png", "image")), page)
         )
     }
 
