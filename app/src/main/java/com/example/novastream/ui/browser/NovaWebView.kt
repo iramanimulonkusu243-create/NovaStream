@@ -137,10 +137,10 @@ fun NovaWebView(
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    // Facebook utilise certains liens target=_blank et fenêtres ouvertes après un appui.
-                    // Les fenêtres restent désactivées sur les autres sites.
+                    // Les sites modernes utilisent target=_blank et window.open pour OAuth et les connexions.
+                    // Les demandes de fenêtres sont ensuite filtrées dans onCreateWindow (geste utilisateur + HTTPS).
                     javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(isFacebookHost(startUrl))
+                    setSupportMultipleWindows(true)
                     mediaPlaybackRequiresUserGesture = !allowAutoplay
                     setGeolocationEnabled(false)
                     setSupportZoom(true)
@@ -150,9 +150,9 @@ fun NovaWebView(
                     loadWithOverviewMode = true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
-                // Les cookies tiers restent désactivés par défaut. Facebook en a besoin pour certaines redirections et sessions ;
-                // ils ne sont donc autorisés que lorsque le site principal est un domaine Facebook officiel.
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
+                // Les connexions fédérées (Google, Meta, Pinterest, etc.) peuvent dépendre de cookies tiers
+                // dans leurs redirections et fenêtres d'authentification. Le réglage est limité à ce WebView.
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -186,9 +186,8 @@ fun NovaWebView(
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
-                            val facebookPage = isFacebookHost(req.url.toString())
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
-                            web.settings.setSupportMultipleWindows(facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+                            web.settings.setSupportMultipleWindows(true)
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -209,9 +208,8 @@ fun NovaWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         if (url != null) {
-                            val facebookPage = isFacebookHost(url)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
-                            web.settings.setSupportMultipleWindows(facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+                            web.settings.setSupportMultipleWindows(true)
                         }
                         state.loading = true
                         state.error = null
@@ -264,10 +262,10 @@ fun NovaWebView(
 
                 webChromeClient = object : WebChromeClient() {
                     /**
-                     * Facebook ouvre certains liens dans une nouvelle fenêtre. Android WebView les ignore si
-                     * l'application ne fournit pas onCreateWindow. On accepte uniquement les demandes issues
-                     * d'une page Facebook et déclenchées par un geste utilisateur, puis on redirige la destination
-                     * HTTPS dans le WebView principal (pas de nouvel onglet invisible ni de navigation non vérifiée).
+                     * Facebook et les fournisseurs de connexion (Google/OAuth) peuvent ouvrir une fenêtre secondaire.
+                     * Android WebView les ignore si l'application ne fournit pas onCreateWindow. On accepte uniquement
+                     * les demandes issues d'une page HTTPS et déclenchées par un geste utilisateur, puis on redirige
+                     * la destination après validation NavigationDecision dans le WebView principal.
                      */
                     override fun onCreateWindow(
                         view: WebView?,
@@ -277,7 +275,9 @@ fun NovaWebView(
                     ): Boolean {
                         val source = view ?: return false
                         val message = resultMsg ?: return false
-                        if (!isFacebookHost(source.url) || !isUserGesture) return false
+                        // Autoriser les popups des sites HTTPS après un geste utilisateur : les fournisseurs OAuth
+                        // utilisent souvent une fenêtre distincte. Ne jamais accepter un popup sans origine HTTPS.
+                        if (!source.url.orEmpty().startsWith("https://", ignoreCase = true) || !isUserGesture) return false
                         val container = source.parent as? ViewGroup ?: return false
                         val transport = message.obj as? WebView.WebViewTransport ?: return false
                         val popup = WebView(source.context).apply {
