@@ -33,7 +33,7 @@ enum class UnsupportedReason {
     /** Lecture en flux (HLS, DASH…) : la page n'a pas de fichier à proposer. */
     STREAM,
 
-    /** Vidéo protégée ou fabriquée par la page (adresse blob:, data:) : aucun fichier n'existe sur un serveur. */
+    /** Le lecteur ne fournit pas d'adresse de fichier directe (blob: ou data:). Cela ne prouve pas un DRM. */
     PROTECTED,
 
     /** Site de YouTube : jamais de téléchargement. */
@@ -82,7 +82,13 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
         val raw = item.optString("url").trim()
         if (raw.isEmpty() || raw.length > MAX_URL_CHARS) continue
         val lower = raw.lowercase(Locale.ROOT)
-        if (lower.startsWith("blob:") || lower.startsWith("data:")) {
+        if (lower.startsWith("blob:")) {
+            // blob: est une URL locale du navigateur, souvent utilisée par les lecteurs HLS/DASH.
+            // Elle ne prouve pas qu'un DRM est actif : classer comme source de flux indisponible.
+            streams++
+            continue
+        }
+        if (lower.startsWith("data:")) {
             protectedOnes++
             continue
         }
