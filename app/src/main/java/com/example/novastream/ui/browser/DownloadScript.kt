@@ -316,6 +316,22 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
         var full = abs(url);
         if (full) { items.push({ url: full, label: String(label || ''), type: String(type || ''), kind: itemKind }); }
       }
+      // Certains lecteurs exposent seulement une URL blob: au niveau de <video>, alors que
+      // le navigateur a chargé un manifeste HLS/DASH. On ne collecte que les URL de manifestes,
+      // jamais les segments, les cookies ou le contenu des requêtes.
+      function addObservedManifests() {
+        try {
+          if (!window.performance || !window.performance.getEntriesByType) { return; }
+          var entries = window.performance.getEntriesByType('resource');
+          var start = Math.max(0, entries.length - 100);
+          for (var i = start; i < entries.length && items.length < MAX_ITEMS; i++) {
+            var address = String(entries[i].name || '');
+            if (/\.(m3u8|mpd)(?:$|[?#])/i.test(address)) {
+              add(address, 'Flux détecté', /\.mpd(?:$|[?#])/i.test(address) ? 'application/dash+xml' : 'application/vnd.apple.mpegurl', 'video');
+            }
+          }
+        } catch (ignored) { }
+      }
       if (tag === 'VIDEO' || tag === 'AUDIO') {
         kind = tag === 'VIDEO' ? 'video' : 'audio';
         add(el.currentSrc || el.getAttribute('src'), labelOf(el, false), '', kind);
@@ -323,7 +339,12 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
         for (var i = 0; i < sources.length; i++) {
           add(sources[i].getAttribute('src'), labelOf(sources[i], true), sources[i].getAttribute('type'), kind);
         }
-        if (tag === 'VIDEO') { poster = el.poster || ''; }
+        if (tag === 'VIDEO') {
+          poster = el.poster || '';
+          // N'ajouter les manifestes observés que si le lecteur ne fournit pas déjà un fichier direct.
+          var hasDirectMedia = items.some(function (item) { return /\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|opus)(?:$|[?#])/i.test(item.url); });
+          if (!hasDirectMedia) { addObservedManifests(); }
+        }
         if (isFinite(el.duration)) { duration = el.duration; }
         title = el.getAttribute('title') || el.getAttribute('aria-label') || '';
       } else if (tag === 'IMG') {

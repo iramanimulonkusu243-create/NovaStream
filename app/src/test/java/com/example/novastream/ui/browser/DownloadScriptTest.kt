@@ -76,4 +76,12 @@ class DownloadScriptTest {
         assertEquals(script.count { it == '{' }, script.count { it == '}' })
         assertEquals(script.count { it == '(' }, script.count { it == ')' })
     }
+    @Test
+    fun lesExpressionsRegulieresDesManifestesEtFichiersDirectsEchappentLePointUneSeuleFois() {
+        val script = downloadButtonsScript("Télécharger")
+        // Le JavaScript final doit contenir un seul antislash avant le point.
+        assertTrue(script.contains("if (/\\\\.(m3u8|mpd)(?:\\$|[?#])/i.test(address))"))
+        assertTrue(script.contains("return /\\\\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|opus)(?:\\$|[?#])/i.test(item.url);"))
+        assertFalse(script.contains("/\\\\\\\\.(m3u8|mpd)"))
+    }
 }
