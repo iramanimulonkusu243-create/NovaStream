@@ -30,6 +30,7 @@ import com.example.novastream.download.canOfferDownloads
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.decideNavigation
+import com.example.novastream.util.isFacebookHost
 
 /** Pourquoi la page n'a pas pu s'afficher. Le texte vu par l'utilisateur est choisi par l'interface. */
 enum class BrowserError { NETWORK, SECURITY }
@@ -92,7 +93,7 @@ fun WebView.loadChecked(rawUrl: String) {
 
 /**
  * Navigateur intégré (WebView). Règles de sécurité : JavaScript autorisé pour que les sites fonctionnent, mais ni accès
- * aux fichiers de l'app, ni contenu mixte, ni cookies tiers, ni certificat invalide, ni http, ni liens vers d'autres
+ * aux fichiers de l'app, ni contenu mixte, ni cookies tiers sauf sur les domaines Facebook officiels, ni certificat invalide, ni http, ni liens vers d'autres
  * applications (intent:, market:…). La caméra, le micro et la position sont refusés ; les téléchargements ne passent que par [downloads] (feuille de choix, jamais en automatique).
  *
  * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
@@ -145,7 +146,9 @@ fun NovaWebView(
                     loadWithOverviewMode = true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                // Les cookies tiers restent désactivés par défaut. Facebook en a besoin pour certaines redirections et sessions ;
+                // ils ne sont donc autorisés que lorsque le site principal est un domaine Facebook officiel.
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -178,6 +181,9 @@ fun NovaWebView(
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
+                        if (req.isForMainFrame) {
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
+                        }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
                         if (!req.isForMainFrame) return decision != NavigationDecision.Load
@@ -196,6 +202,7 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        if (url != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
                         state.loading = true
                         state.error = null
                         state.pageFiles = 0
