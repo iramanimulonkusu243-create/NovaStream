@@ -326,8 +326,8 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
           var start = Math.max(0, entries.length - 100);
           for (var i = start; i < entries.length && items.length < MAX_ITEMS; i++) {
             var address = String(entries[i].name || '');
-            if (/\\.(m3u8|mpd)(?:$|[?#])/i.test(address)) {
-              add(address, 'Flux détecté', /\\.mpd(?:$|[?#])/i.test(address) ? 'application/dash+xml' : 'application/vnd.apple.mpegurl', 'video');
+            if (/\.(m3u8|mpd)(?:$|[?#])/i.test(address)) {
+              add(address, 'Flux détecté', /\.mpd(?:$|[?#])/i.test(address) ? 'application/dash+xml' : 'application/vnd.apple.mpegurl', 'video');
             }
           }
         } catch (ignored) { }
@@ -342,7 +342,7 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
         if (tag === 'VIDEO') {
           poster = el.poster || '';
           // N'ajouter les manifestes observés que si le lecteur ne fournit pas déjà un fichier direct.
-          var hasDirectMedia = items.some(function (item) { return /\\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|opus)(?:$|[?#])/i.test(item.url); });
+          var hasDirectMedia = items.some(function (item) { return /\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|opus)(?:$|[?#])/i.test(item.url); });
           if (!hasDirectMedia) { addObservedManifests(); }
         }
         if (isFinite(el.duration)) { duration = el.duration; }
