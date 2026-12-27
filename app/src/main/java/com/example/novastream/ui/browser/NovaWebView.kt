@@ -37,7 +37,7 @@ import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.decideNavigation
 
 /** Pourquoi la page n'a pas pu s'afficher. Le texte vu par l'utilisateur est choisi par l'interface. */
-enum class BrowserError { NETWORK, SECURITY }
+enum class BrowserError { NETWORK, SECURITY, HTTP }
 
 /** État observable d'un navigateur intégré : adresse, avancement, historique, erreur. */
 class BrowserState {
@@ -47,6 +47,7 @@ class BrowserState {
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     var error by mutableStateOf<BrowserError?>(null)
+    var httpStatusCode by mutableIntStateOf(0)
     /** Change de clé pour recréer une WebView après l’arrêt de son processus de rendu. */
     var webViewGeneration by mutableIntStateOf(0)
 
@@ -218,6 +219,7 @@ fun NovaWebView(
                         }
                         state.loading = true
                         state.error = null
+                        state.httpStatusCode = 0
                         state.pageFiles = 0
                         state.pageButtons = 0
                         if (url != null) state.url = url
@@ -253,6 +255,20 @@ fun NovaWebView(
                         if (request?.isForMainFrame == true) {
                             state.loading = false
                             state.error = BrowserError.NETWORK
+                        }
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: android.webkit.WebResourceResponse?
+                    ) {
+                        // Les erreurs HTTP de ressources secondaires sont normales (images, scripts, publicités).
+                        // Seule une réponse d'erreur de la page principale doit remplacer l'écran par un diagnostic.
+                        if (request?.isForMainFrame == true && errorResponse != null && errorResponse.statusCode >= 400) {
+                            state.loading = false
+                            state.httpStatusCode = errorResponse.statusCode
+                            state.error = BrowserError.HTTP
                         }
                     }
 
