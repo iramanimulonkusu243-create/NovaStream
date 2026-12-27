@@ -114,6 +114,8 @@
     <string name="download_file_generic">File</string>
     <string name="download_analyzing">Looking for available qualities…</string>
     <string name="download_none_found">Nothing to download here: the address doesn’t respond, or the file is protected.</string>
+    <string name="download_invalid_request">NovaStream could not read the file information. Try a direct download link or another file.</string>
+    <string name="download_analysis_failed">This file could not be checked right now. Check your connection and try again.</string>
     <string name="download_unsupported_stream">This video is streamed continuously: the page doesn’t provide a file to save.</string>
     <string name="download_unsupported_protected">This video is protected or built by the page: there is no file to download.</string>
     <string name="download_unsupported_youtube">Downloading isn’t offered for YouTube: YouTube’s rules forbid it.</string>
