@@ -39,6 +39,10 @@ fun isHttpsUrl(raw: String): Boolean {
     return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
 }
 
+/** Une fenêtre secondaire n’est permise que depuis une page HTTPS valide et après un geste utilisateur. */
+fun canOpenSecurePopup(sourceUrl: String?, isUserGesture: Boolean): Boolean =
+    isUserGesture && isHttpsUrl(sourceUrl.orEmpty())
+
 /** Vrai uniquement pour les domaines du site Facebook (pas les domaines qui se terminent simplement par facebook.com). */
 fun isFacebookHost(rawUrl: String?): Boolean {
     val value = rawUrl?.trim().orEmpty()

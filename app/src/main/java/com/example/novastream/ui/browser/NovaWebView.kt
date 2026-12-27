@@ -13,11 +13,13 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,11 +33,11 @@ import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
+import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.decideNavigation
-import com.example.novastream.util.isFacebookHost
 
 /** Pourquoi la page n'a pas pu s'afficher. Le texte vu par l'utilisateur est choisi par l'interface. */
-enum class BrowserError { NETWORK, SECURITY }
+enum class BrowserError { NETWORK, SECURITY, HTTP }
 
 /** État observable d'un navigateur intégré : adresse, avancement, historique, erreur. */
 class BrowserState {
@@ -45,6 +47,9 @@ class BrowserState {
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     var error by mutableStateOf<BrowserError?>(null)
+    var httpStatusCode by mutableIntStateOf(0)
+    /** Change de clé pour recréer une WebView après l’arrêt de son processus de rendu. */
+    var webViewGeneration by mutableIntStateOf(0)
 
     /** Fichiers téléchargeables que la page annonce contenir, et boutons ronds qu'elle affiche (remis à zéro à chaque page). */
     var pageFiles by mutableIntStateOf(0)
@@ -95,7 +100,7 @@ fun WebView.loadChecked(rawUrl: String) {
 
 /**
  * Navigateur intégré (WebView). Règles de sécurité : JavaScript autorisé pour que les sites fonctionnent, mais ni accès
- * aux fichiers de l'app, ni contenu mixte, ni cookies tiers sauf sur les domaines Facebook officiels, ni certificat invalide, ni http, ni liens vers d'autres
+ * aux fichiers de l'app, ni contenu mixte, cookies tiers autorisés pour les connexions fédérées dans ce WebView, ni certificat invalide, ni http, ni liens vers d'autres
  * applications (intent:, market:…). La caméra, le micro et la position sont refusés ; les téléchargements ne passent que par [downloads] (feuille de choix, jamais en automatique).
  *
  * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
@@ -126,6 +131,7 @@ fun NovaWebView(
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.webView?.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.webView?.onResume() }
 
+    key(state.webViewGeneration) {
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -137,10 +143,10 @@ fun NovaWebView(
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    // Facebook utilise certains liens target=_blank et fenêtres ouvertes après un appui.
-                    // Les fenêtres restent désactivées sur les autres sites.
+                    // Les sites modernes utilisent target=_blank et window.open pour OAuth et les connexions.
+                    // Les demandes de fenêtres sont ensuite filtrées dans onCreateWindow (geste utilisateur + HTTPS).
                     javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(isFacebookHost(startUrl))
+                    setSupportMultipleWindows(true)
                     mediaPlaybackRequiresUserGesture = !allowAutoplay
                     setGeolocationEnabled(false)
                     setSupportZoom(true)
@@ -150,9 +156,9 @@ fun NovaWebView(
                     loadWithOverviewMode = true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
-                // Les cookies tiers restent désactivés par défaut. Facebook en a besoin pour certaines redirections et sessions ;
-                // ils ne sont donc autorisés que lorsque le site principal est un domaine Facebook officiel.
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
+                // Certains sites et fournisseurs de connexion compatibles avec les navigateurs intégrés peuvent dépendre de cookies tiers
+                // dans leurs redirections et fenêtres d'authentification. Le réglage est limité à ce WebView.
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -186,9 +192,8 @@ fun NovaWebView(
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
-                            val facebookPage = isFacebookHost(req.url.toString())
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
-                            web.settings.setSupportMultipleWindows(facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+                            web.settings.setSupportMultipleWindows(true)
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -209,12 +214,12 @@ fun NovaWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         if (url != null) {
-                            val facebookPage = isFacebookHost(url)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
-                            web.settings.setSupportMultipleWindows(facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+                            web.settings.setSupportMultipleWindows(true)
                         }
                         state.loading = true
                         state.error = null
+                        state.httpStatusCode = 0
                         state.pageFiles = 0
                         state.pageButtons = 0
                         if (url != null) state.url = url
@@ -253,6 +258,20 @@ fun NovaWebView(
                         }
                     }
 
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: android.webkit.WebResourceResponse?
+                    ) {
+                        // Les erreurs HTTP de ressources secondaires sont normales (images, scripts, publicités).
+                        // Seule une réponse d'erreur de la page principale doit remplacer l'écran par un diagnostic.
+                        if (request?.isForMainFrame == true && errorResponse != null && errorResponse.statusCode >= 400) {
+                            state.loading = false
+                            state.httpStatusCode = errorResponse.statusCode
+                            state.error = BrowserError.HTTP
+                        }
+                    }
+
                     override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
                         handler?.cancel() // jamais de « continuer quand même »
                         if (error?.url == view?.url) {
@@ -260,14 +279,33 @@ fun NovaWebView(
                             state.error = BrowserError.SECURITY
                         }
                     }
+
+                    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                        val failedView = view ?: return true
+                        // Android interdit de réutiliser une WebView dont le processus de rendu est mort.
+                        (failedView.parent as? ViewGroup)?.removeView(failedView)
+                        failedView.removeJavascriptInterface(DOWNLOAD_BRIDGE_NAME)
+                        failedView.destroy()
+                        if (state.webView === failedView) {
+                            state.webView = null
+                            state.loading = false
+                            state.progress = 0
+                            state.canGoBack = false
+                            state.canGoForward = false
+                            state.error = null
+                            // La nouvelle instance rechargera l'adresse courante mémorisée dans state.url.
+                            state.webViewGeneration += 1
+                        }
+                        return true
+                    }
                 }
 
                 webChromeClient = object : WebChromeClient() {
                     /**
-                     * Facebook ouvre certains liens dans une nouvelle fenêtre. Android WebView les ignore si
-                     * l'application ne fournit pas onCreateWindow. On accepte uniquement les demandes issues
-                     * d'une page Facebook et déclenchées par un geste utilisateur, puis on redirige la destination
-                     * HTTPS dans le WebView principal (pas de nouvel onglet invisible ni de navigation non vérifiée).
+                     * Facebook et certains fournisseurs de connexion compatibles avec les navigateurs intégrés peuvent ouvrir une fenêtre secondaire.
+                     * Android WebView les ignore si l'application ne fournit pas onCreateWindow. On accepte uniquement
+                     * les demandes issues d'une page HTTPS et déclenchées par un geste utilisateur, puis on redirige
+                     * la destination après validation NavigationDecision dans le WebView principal.
                      */
                     override fun onCreateWindow(
                         view: WebView?,
@@ -277,7 +315,9 @@ fun NovaWebView(
                     ): Boolean {
                         val source = view ?: return false
                         val message = resultMsg ?: return false
-                        if (!isFacebookHost(source.url) || !isUserGesture) return false
+                        // Autoriser les popups des sites HTTPS après un geste utilisateur : les fournisseurs OAuth
+                        // utilisent souvent une fenêtre distincte. Ne jamais accepter un popup sans origine HTTPS.
+                        if (!canOpenSecurePopup(source.url, isUserGesture)) return false
                         val container = source.parent as? ViewGroup ?: return false
                         val transport = message.obj as? WebView.WebViewTransport ?: return false
                         val popup = WebView(source.context).apply {
@@ -307,6 +347,16 @@ fun NovaWebView(
                         }
 
                         popup.webViewClient = object : WebViewClient() {
+                            override fun onRenderProcessGone(
+                                view: WebView?,
+                                detail: RenderProcessGoneDetail?
+                            ): Boolean {
+                                val failedPopup = view ?: return true
+                                (failedPopup.parent as? ViewGroup)?.removeView(failedPopup)
+                                failedPopup.destroy()
+                                return true
+                            }
+
                             override fun shouldOverrideUrlLoading(
                                 popupView: WebView?,
                                 request: WebResourceRequest?
@@ -357,14 +407,18 @@ fun NovaWebView(
                 }
 
                 state.webView = this
-                loadChecked(startUrl)
+                // Après un redémarrage du renderer, reprendre la page visible plutôt que revenir à Google.
+                loadChecked(state.url.ifBlank { startUrl })
             }
         },
         onRelease = { webView ->
-            state.webView = null
-            webView.stopLoading()
-            webView.removeJavascriptInterface(DOWNLOAD_BRIDGE_NAME)
-            webView.destroy()
+            if (state.webView === webView) {
+                state.webView = null
+                webView.stopLoading()
+                webView.removeJavascriptInterface(DOWNLOAD_BRIDGE_NAME)
+                webView.destroy()
+            }
         }
     )
+    }
 }
