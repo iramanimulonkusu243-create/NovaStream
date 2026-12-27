@@ -137,10 +137,11 @@ fun NovaWebView(
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    // Facebook utilise certains liens target=_blank et fenêtres ouvertes après un appui.
-                    // Les fenêtres restent désactivées sur les autres sites.
-                    javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(isFacebookHost(startUrl))
+                    // Facebook utilise des liens target=_blank et des fenêtres JavaScript pour certaines
+                    // navigations. Cette option reste limitée aux domaines Facebook officiels.
+                    val facebookStart = isFacebookHost(startUrl)
+                    javaScriptCanOpenWindowsAutomatically = facebookStart
+                    setSupportMultipleWindows(facebookStart)
                     mediaPlaybackRequiresUserGesture = !allowAutoplay
                     setGeolocationEnabled(false)
                     setSupportZoom(true)
@@ -188,6 +189,7 @@ fun NovaWebView(
                         if (req.isForMainFrame) {
                             val facebookPage = isFacebookHost(req.url.toString())
                             CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            web.settings.javaScriptCanOpenWindowsAutomatically = facebookPage
                             web.settings.setSupportMultipleWindows(facebookPage)
                         }
                         val decision = decideNavigation(req.url.toString())
@@ -211,6 +213,7 @@ fun NovaWebView(
                         if (url != null) {
                             val facebookPage = isFacebookHost(url)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            web.settings.javaScriptCanOpenWindowsAutomatically = facebookPage
                             web.settings.setSupportMultipleWindows(facebookPage)
                         }
                         state.loading = true
