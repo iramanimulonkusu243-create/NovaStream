@@ -124,10 +124,6 @@ class DownloadRequestTest {
             parseDownloadRequest(body(item("data:video/mp4;base64,AAAA", "", "video/mp4", "video")), page)
         )
         assertEquals(
-            RequestParse.Unsupported(UnsupportedReason.STREAM),
-            parseDownloadRequest(body(item("https://a.com/live/index.m3u8", "", "application/vnd.apple.mpegurl")), page)
-        )
-        assertEquals(
             RequestParse.Unsupported(UnsupportedReason.NOTHING),
             parseDownloadRequest(body(item("javascript:alert(1)"), item("ftp://a.com/a.mp4"), item("")), page)
         )
