@@ -11,6 +11,7 @@ import com.example.novastream.download.DownloadAnalyzer
 import com.example.novastream.download.DownloadRequest
 import com.example.novastream.download.RequestParse
 import com.example.novastream.download.UnsupportedReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -55,20 +56,32 @@ class DownloadFlow(
                 val request = parse.request
                 state = DownloadSheetState.Analyzing(request)
                 job = scope.launch {
-                    val files = DownloadAnalyzer.analyze(request, userAgent, cookieFor)
-                    state = if (files.isEmpty()) {
-                        DownloadSheetState.Message(R.string.download_none_found)
-                    } else {
-                        DownloadSheetState.Ready(request, files)
+                    try {
+                        val files = DownloadAnalyzer.analyze(request, userAgent, cookieFor)
+                        state = if (files.isEmpty()) {
+                            DownloadSheetState.Message(R.string.download_none_found)
+                        } else {
+                            DownloadSheetState.Ready(request, files)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Une erreur inattendue ne doit pas laisser la feuille bloquée indéfiniment sur « Analyse… ».
+                        state = DownloadSheetState.Message(R.string.download_analysis_failed)
                     }
                 }
             }
             is RequestParse.Unsupported -> {
                 job?.cancel()
+                job = null
                 state = DownloadSheetState.Message(messageFor(parse.reason))
             }
-            // Message illisible : rien n'est montré (une page peut envoyer n'importe quoi).
-            RequestParse.Invalid -> Unit
+            // Une page peut envoyer un message incomplet ou illisible : afficher une explication au lieu d'ignorer le toucher.
+            RequestParse.Invalid -> {
+                job?.cancel()
+                job = null
+                state = DownloadSheetState.Message(R.string.download_invalid_request)
+            }
         }
     }
 
