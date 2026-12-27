@@ -92,8 +92,9 @@ class AppPreferences(context: Context) {
          * Version 4 : historique des vidéos YouTube ouvertes (identifiants seulement), gardé sur le téléphone.
          * Version 5 : téléchargements depuis le navigateur intégré (registre sur le téléphone, espace privé),
          * commentaires et vidéos liées demandés au serveur à l'ouverture d'une vidéo.
+         * Version 6 : cookies tiers autorisés dans le navigateur intégré pour améliorer la compatibilité des sessions.
          */
-        const val CURRENT_POLICY_VERSION = 5
+        const val CURRENT_POLICY_VERSION = 6
         private const val PREFS_NAME = "novastream_prefs"
         private const val KEY_POLICY_VERSION = "accepted_policy_version"
         private const val KEY_THEME_MODE = "theme_mode"
