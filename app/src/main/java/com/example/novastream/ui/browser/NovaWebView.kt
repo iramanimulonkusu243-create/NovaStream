@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
 import android.os.Build
+import android.os.Message
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -135,8 +137,10 @@ fun NovaWebView(
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    // Facebook utilise certains liens target=_blank et fenêtres ouvertes après un appui.
+                    // Les fenêtres restent désactivées sur les autres sites.
                     javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(false)
+                    setSupportMultipleWindows(isFacebookHost(startUrl))
                     mediaPlaybackRequiresUserGesture = !allowAutoplay
                     setGeolocationEnabled(false)
                     setSupportZoom(true)
@@ -182,7 +186,9 @@ fun NovaWebView(
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
+                            val facebookPage = isFacebookHost(req.url.toString())
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            web.settings.setSupportMultipleWindows(facebookPage)
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -202,7 +208,11 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                        if (url != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
+                        if (url != null) {
+                            val facebookPage = isFacebookHost(url)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            web.settings.setSupportMultipleWindows(facebookPage)
+                        }
                         state.loading = true
                         state.error = null
                         state.pageFiles = 0
@@ -253,6 +263,72 @@ fun NovaWebView(
                 }
 
                 webChromeClient = object : WebChromeClient() {
+                    /**
+                     * Facebook ouvre certains liens dans une nouvelle fenêtre. Android WebView les ignore si
+                     * l'application ne fournit pas onCreateWindow. On accepte uniquement les demandes issues
+                     * d'une page Facebook et déclenchées par un geste utilisateur, puis on redirige la destination
+                     * HTTPS dans le WebView principal (pas de nouvel onglet invisible ni de navigation non vérifiée).
+                     */
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: Message?
+                    ): Boolean {
+                        val source = view ?: return false
+                        val message = resultMsg ?: return false
+                        if (!isFacebookHost(source.url) || !isUserGesture) return false
+                        val container = source.parent as? ViewGroup ?: return false
+                        val transport = message.obj as? WebView.WebViewTransport ?: return false
+                        val popup = WebView(source.context).apply {
+                            visibility = View.INVISIBLE
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        }
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+
+                        fun disposePopup() {
+                            (popup.parent as? ViewGroup)?.removeView(popup)
+                            popup.stopLoading()
+                            popup.destroy()
+                        }
+
+                        fun forwardPopupUrl(rawUrl: String) {
+                            when (val decision = decideNavigation(rawUrl)) {
+                                NavigationDecision.Load -> source.loadUrl(rawUrl)
+                                is NavigationDecision.Upgrade -> source.loadUrl(decision.httpsUrl)
+                                is NavigationDecision.External -> externalLink(decision.url)
+                                NavigationDecision.Block -> Unit
+                            }
+                            disposePopup()
+                        }
+
+                        popup.webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                popupView: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val req = request ?: return true
+                                if (!req.isForMainFrame) return false
+                                forwardPopupUrl(req.url.toString())
+                                return true
+                            }
+                        }
+                        container.addView(
+                            popup,
+                            ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                        transport.webView = popup
+                        message.sendToTarget()
+                        return true
+                    }
+
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         state.progress = newProgress
                     }
