@@ -98,10 +98,30 @@ class DownloadRequestTest {
     }
 
     @Test
-    fun lesVideosEnFluxOuProtegeesSontExpliquees() {
+    fun uneAdresseBlobNeConstituePasUnePreuveDeProtectionDrm() {
+        assertEquals(
+            RequestParse.Unsupported(UnsupportedReason.STREAM),
+            parseDownloadRequest(body(item("blob:https://exemple.org/0a1b-2c3d", "", "", "video")), page)
+        )
+    }
+
+    @Test
+    fun lesManifestesHlsEtDashSontReconnusCommeFluxNonDirects() {
+        assertEquals(
+            RequestParse.Unsupported(UnsupportedReason.STREAM),
+            parseDownloadRequest(body(item("https://a.com/live/index.m3u8", "", "application/vnd.apple.mpegurl")), page)
+        )
+        assertEquals(
+            RequestParse.Unsupported(UnsupportedReason.STREAM),
+            parseDownloadRequest(body(item("https://a.com/live/manifest.mpd", "", "application/dash+xml")), page)
+        )
+    }
+
+    @Test
+    fun lesDonneesIntegreesNeSontPasTraiteesCommeUnFichierServeur() {
         assertEquals(
             RequestParse.Unsupported(UnsupportedReason.PROTECTED),
-            parseDownloadRequest(body(item("blob:https://exemple.org/0a1b-2c3d", "", "", "video")), page)
+            parseDownloadRequest(body(item("data:video/mp4;base64,AAAA", "", "video/mp4", "video")), page)
         )
         assertEquals(
             RequestParse.Unsupported(UnsupportedReason.STREAM),
