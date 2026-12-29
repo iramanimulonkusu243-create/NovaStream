@@ -26,4 +26,27 @@ object BrowsingData {
             }
         }
     }
+
+    /**
+     * Efface les cookies et le stockage d'un seul site (celui de [pageUrl], avec ses domaines parents) sans toucher aux
+     * autres sites ni à leurs connexions. Un cookie périmé ou trop volumineux est une cause fréquente d'erreur 400
+     * (« Bad Request »). À appeler sur le fil principal. Ne plante jamais.
+     */
+    fun clearSite(pageUrl: String) {
+        runCatching {
+            val host = httpsHost(pageUrl) ?: return
+            val manager = CookieManager.getInstance()
+            val origin = "https://$host/"
+            val names = (cookieNames(manager.getCookie(origin)) + cookieNames(manager.getCookie(pageUrl))).distinct()
+            val domains = cookieDomainsFor(host)
+            for (name in names) {
+                manager.setCookie(origin, expiredCookie(name, null))
+                for (domain in domains) manager.setCookie(origin, expiredCookie(name, domain))
+            }
+            manager.flush()
+            val storage = WebStorage.getInstance()
+            storage.deleteOrigin("https://$host")
+            domains.filterNot { it.startsWith('.') }.forEach { storage.deleteOrigin("https://$it") }
+        }
+    }
 }

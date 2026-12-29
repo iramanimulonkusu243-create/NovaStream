@@ -11,8 +11,9 @@ import android.provider.Settings
 /**
  * Adresses de référence et ouvertures vers l'extérieur de l'app. Les sites Web s'ouvrent dans le navigateur
  * intégré et les vidéos YouTube dans le lecteur intégré : on ne sort de NovaStream que pour un lien mailto:, tel:
- * ou sms: (application du téléphone prévue pour cela), pour partager, ou quand YouTube refuse la lecture d'une
- * vidéo dans les applications (bouton « Regarder sur YouTube »).
+ * ou sms: (application du téléphone prévue pour cela), pour partager, quand YouTube refuse la lecture d'une
+ * vidéo dans les applications (bouton « Regarder sur YouTube »), ou sur un appui explicite « Ouvrir dans le
+ * navigateur du téléphone » (voir [openInBrowser]) quand un site refuse les navigateurs intégrés.
  */
 object ExternalLinks {
     const val YOUTUBE_TERMS = "https://www.youtube.com/t/terms"
@@ -37,6 +38,23 @@ object ExternalLinks {
 
     /** Adresse publique de la vidéo, pour la partager. */
     fun youTubeWatchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
+
+    /**
+     * Ouvre une page https dans le navigateur du téléphone. Réservé à un appui explicite de la personne dans le navigateur
+     * intégré (bouton « Ouvrir dans le navigateur », bandeau d'information) : un site qui refuse les navigateurs intégrés
+     * (connexion Google, par exemple) se connecte là, avec les règles du navigateur du téléphone. Jamais automatique.
+     */
+    fun openInBrowser(context: Context, url: String): Boolean {
+        if (!isHttpsUrl(url)) return false
+        return openView(context, url.trim())
+    }
+
+    /** Ouvre la fiche d'une application dans le Play Store (ou sur son site si le Play Store manque), par exemple pour mettre à jour le moteur Web. */
+    fun openStorePage(context: Context, packageName: String): Boolean {
+        if (!isAndroidPackageName(packageName)) return false
+        return openView(context, "market://details?id=$packageName") ||
+            openView(context, "https://play.google.com/store/apps/details?id=$packageName")
+    }
 
     /** Ouvre la page d'Android qui montre les autorisations et les réglages de NovaStream (menu Sécurité). */
     fun openAppSettings(context: Context): Boolean = try {

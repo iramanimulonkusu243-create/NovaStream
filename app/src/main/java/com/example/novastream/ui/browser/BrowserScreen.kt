@@ -1,5 +1,6 @@
 package com.example.novastream.ui.browser
 
+import android.content.Context
 import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
@@ -66,13 +68,23 @@ import com.example.novastream.ui.common.FitText
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.ui.downloads.DownloadFlow
 import com.example.novastream.ui.downloads.DownloadSheet
+import com.example.novastream.util.BrowsingData
+import com.example.novastream.util.ExternalLinks
 import com.example.novastream.util.displayUrl
+import com.example.novastream.util.isHttpsUrl
+import com.example.novastream.util.isOutdatedWebView
 import com.example.novastream.util.resolveWebAddress
+import com.example.novastream.util.webViewMajorVersion
+import androidx.webkit.WebViewCompat
 import kotlinx.coroutines.delay
 
 /**
- * Navigateur intégré : les adresses saisies dans NovaStream s'ouvrent ici, jamais dans un autre navigateur.
+ * Navigateur intégré : les adresses saisies dans NovaStream s'ouvrent ici, jamais automatiquement dans un autre navigateur.
  * Il démarre sur la page d'accueil de Google (avec son logo) ; la barre du haut accepte une adresse ou une recherche.
+ *
+ * Sites qui refusent les navigateurs intégrés (connexion Google, par exemple) : un bandeau explique la règle du site, sans
+ * cacher la page, et la personne peut choisir d'ouvrir la page dans le navigateur du téléphone (icône de la barre du bas).
+ * Les fenêtres de connexion ouvertes par une page (window.open) s'affichent par-dessus le navigateur ([BrowserPopupOverlay]).
  *
  * Téléchargements : sur toutes les pages sauf YouTube, un bouton rond et rouge profond apparaît en bas à droite de chaque
  * image, vidéo, son ou fichier. Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes dossiers » une
@@ -92,6 +104,21 @@ fun BrowserScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val state = remember { BrowserState() }
+
+    // Moteur Web (Android System WebView) ancien : un avertissement par lancement de l'application, jamais répété.
+    val engine = remember { currentWebEngine(context) }
+    var engineNoticePending by remember {
+        mutableStateOf(!engineNoticeShownThisRun && isOutdatedWebView(engine?.major))
+    }
+    LaunchedEffect(Unit) { if (engineNoticePending) engineNoticeShownThisRun = true }
+
+    // Sortir du navigateur intégré n'arrive que sur un appui explicite de la personne (jamais automatiquement).
+    val openInBrowser: (String?) -> Unit = { address ->
+        if (!ExternalLinks.openInBrowser(context, address ?: state.url)) {
+            Toast.makeText(context, R.string.browser_open_external_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val clearSiteData: (String) -> Unit = { address -> BrowsingData.clearSite(address) }
 
     // Feuille de téléchargement : la page envoie sa liste de fichiers, NovaStream interroge le serveur puis propose les qualités.
     val scope = rememberCoroutineScope()
@@ -158,161 +185,207 @@ fun BrowserScreen(
         focusManager.clearFocus()
     }
 
-    Column(modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.browser_close))
-                }
-                BasicTextField(
-                    value = field,
-                    onValueChange = { field = it },
-                    modifier = Modifier.weight(1f).height(42.dp).onFocusChanged { focusState ->
-                        if (focusState.isFocused && !focused) {
-                            // À la prise de focus : l'adresse complète, sélectionnée pour être remplacée d'un geste.
-                            val full = state.url.ifBlank { startUrl }
-                            field = TextFieldValue(full, TextRange(0, full.length))
-                        }
-                        focused = focusState.isFocused
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { submit() }),
-                    decorationBox = { innerTextField ->
-                        Row(
-                            Modifier.fillMaxSize()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                if (state.url.startsWith("https://")) Icons.Filled.Lock else Icons.Filled.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                if (field.text.isEmpty()) {
-                                    // Jamais coupé : la police rétrécit si la place manque.
-                                    FitText(
-                                        text = stringResource(R.string.browser_address_hint),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.browser_close))
+                    }
+                    BasicTextField(
+                        value = field,
+                        onValueChange = { field = it },
+                        modifier = Modifier.weight(1f).height(42.dp).onFocusChanged { focusState ->
+                            if (focusState.isFocused && !focused) {
+                                // À la prise de focus : l'adresse complète, sélectionnée pour être remplacée d'un geste.
+                                val full = state.url.ifBlank { startUrl }
+                                field = TextFieldValue(full, TextRange(0, full.length))
+                            }
+                            focused = focusState.isFocused
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { submit() }),
+                        decorationBox = { innerTextField ->
+                            Row(
+                                Modifier.fillMaxSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (state.url.startsWith("https://")) Icons.Filled.Lock else Icons.Filled.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                    if (field.text.isEmpty()) {
+                                        // Jamais coupé : la police rétrécit si la place manque.
+                                        FitText(
+                                            text = stringResource(R.string.browser_address_hint),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    innerTextField()
                                 }
-                                innerTextField()
                             }
                         }
-                    }
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-
-        Box(Modifier.fillMaxWidth().height(3.dp)) {
-            if (state.loading) {
-                LinearProgressIndicator(
-                    progress = { (state.progress / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            NovaWebView(
-                startUrl = startUrl,
-                state = state,
-                modifier = Modifier.fillMaxSize(),
-                fullscreen = fullscreen,
-                onExternalLink = onOpenExternal,
-                onDownloadBlocked = {
-                    Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()
-                },
-                downloads = downloadHooks
-            )
-            DownloadFab(
-                visible = floatingDownloadVisible,
-                onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
-            )
-            val error = state.error
-            if (error != null) {
-                BrowserErrorOverlay(
-                    error = error,
-                    httpStatusCode = state.httpStatusCode,
-                    onRetry = {
-                        state.error = null
-                        state.webView?.reload()
-                    }
-                )
-            }
-        }
-
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { state.webView?.goBack() }, enabled = state.canGoBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
+                    )
+                    Spacer(Modifier.width(8.dp))
                 }
-                IconButton(onClick = { state.webView?.goForward() }, enabled = state.canGoForward) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = stringResource(R.string.browser_forward)
+            }
+
+            Box(Modifier.fillMaxWidth().height(3.dp)) {
+                if (state.loading) {
+                    LinearProgressIndicator(
+                        progress = { (state.progress / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-                IconButton(
-                    onClick = {
+            }
+
+            val pageNotice = state.notice
+            val engineMajor = engine?.major
+            val notice = pageNotice
+                ?: if (engineNoticePending && engineMajor != null) BrowserNotice.OldEngine(engineMajor) else null
+            if (notice != null) {
+                BrowserNoticeBar(
+                    notice = notice,
+                    onDismiss = { if (pageNotice != null) state.notice = null else engineNoticePending = false },
+                    onRetry = {
+                        state.notice = null
                         state.error = null
-                        state.webView?.loadChecked(BROWSER_HOME_URL)
+                        state.webView?.reload()
+                    },
+                    onOpenInBrowser = openInBrowser,
+                    onClearSiteData = {
+                        clearSiteData(state.url)
+                        state.notice = null
+                        state.error = null
+                        state.webView?.reload()
+                    },
+                    onUpdateEngine = {
+                        engine?.let { ExternalLinks.openStorePage(context, it.packageName) }
+                        engineNoticePending = false
                     }
-                ) {
-                    Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.browser_home))
-                }
-                IconButton(
-                    onClick = {
-                        if (state.loading) {
-                            state.webView?.stopLoading()
-                            state.loading = false
-                        } else {
+                )
+            }
+
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                NovaWebView(
+                    startUrl = startUrl,
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    fullscreen = fullscreen,
+                    allowPopups = true,
+                    onExternalLink = onOpenExternal,
+                    onDownloadBlocked = {
+                        Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()
+                    },
+                    downloads = downloadHooks
+                )
+                DownloadFab(
+                    visible = floatingDownloadVisible,
+                    onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
+                )
+                val error = state.error
+                if (error != null) {
+                    BrowserErrorOverlay(
+                        error = error,
+                        detail = state.errorDetail,
+                        onRetry = {
                             state.error = null
                             state.webView?.reload()
                         }
-                    }
-                ) {
-                    Icon(
-                        if (state.loading) Icons.Filled.Close else Icons.Filled.Refresh,
-                        contentDescription = stringResource(
-                            if (state.loading) R.string.browser_stop else R.string.browser_reload
-                        )
                     )
                 }
             }
+
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { state.webView?.goBack() }, enabled = state.canGoBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
+                    }
+                    IconButton(onClick = { state.webView?.goForward() }, enabled = state.canGoForward) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = stringResource(R.string.browser_forward)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            state.error = null
+                            state.webView?.loadChecked(BROWSER_HOME_URL)
+                        }
+                    ) {
+                        Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.browser_home))
+                    }
+                    IconButton(
+                        onClick = {
+                            if (state.loading) {
+                                state.webView?.stopLoading()
+                                state.loading = false
+                            } else {
+                                state.error = null
+                                state.webView?.reload()
+                            }
+                        }
+                    ) {
+                        Icon(
+                            if (state.loading) Icons.Filled.Close else Icons.Filled.Refresh,
+                            contentDescription = stringResource(
+                                if (state.loading) R.string.browser_stop else R.string.browser_reload
+                            )
+                        )
+                    }
+                    IconButton(onClick = { openInBrowser(null) }, enabled = isHttpsUrl(state.url)) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = stringResource(R.string.browser_open_external)
+                        )
+                    }
+                }
+            }
+        }
+        state.popup?.let { popup ->
+            BrowserPopupOverlay(popup = popup, onOpenInBrowser = openInBrowser, onClearSiteData = clearSiteData)
         }
     }
 
     if (onOpenDownloads != null) DownloadSheet(flow = downloadFlow, onOpenDownloads = onOpenDownloads)
 }
 
-/** Message plein écran quand la page ne peut pas s'afficher (hors ligne, certificat invalide), avec un bouton pour réessayer. */
+/**
+ * Message plein écran quand la page ne peut pas s'afficher (hors ligne, certificat invalide), avec un bouton pour réessayer.
+ * [detail] : détail technique de l'erreur (par exemple net::ERR_NAME_NOT_RESOLVED), montré en petit sous le message.
+ * Les erreurs HTTP, elles, ne cachent jamais la page : voir [BrowserNoticeBar].
+ */
 @Composable
 internal fun BrowserErrorOverlay(
     error: BrowserError,
-    httpStatusCode: Int = 0,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    detail: String = ""
 ) {
     val security = error == BrowserError.SECURITY
-    val http = error == BrowserError.HTTP
+    val explanation = stringResource(
+        if (security) R.string.browser_error_security_message else R.string.browser_error_network_message
+    )
+    val technical = if (detail.isBlank()) "" else "\n\n" + stringResource(R.string.browser_error_detail, detail)
     Box(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
@@ -320,14 +393,22 @@ internal fun BrowserErrorOverlay(
         EmptyState(
             icon = if (security) Icons.Outlined.Lock else Icons.Outlined.CloudOff,
             title = stringResource(
-                when { security -> R.string.browser_error_security_title; http -> R.string.browser_error_http_title; else -> R.string.browser_error_network_title }
+                if (security) R.string.browser_error_security_title else R.string.browser_error_network_title
             ),
-            message = stringResource(
-                when { security -> R.string.browser_error_security_message; http -> R.string.browser_error_http_message; else -> R.string.browser_error_network_message },
-                httpStatusCode
-            )
+            message = explanation + technical
         ) {
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
     }
 }
+
+/** Moteur Web du téléphone : paquet (Android System WebView, ou Chrome selon l'appareil) et numéro de version majeur. */
+private class WebEngine(val packageName: String, val major: Int?)
+
+private fun currentWebEngine(context: Context): WebEngine? = runCatching {
+    val info = WebViewCompat.getCurrentWebViewPackage(context) ?: return@runCatching null
+    WebEngine(info.packageName, webViewMajorVersion(info.versionName))
+}.getOrNull()
+
+/** Vrai dès que l'avertissement « moteur Web ancien » a été montré : une seule fois par lancement de l'application. */
+private var engineNoticeShownThisRun = false

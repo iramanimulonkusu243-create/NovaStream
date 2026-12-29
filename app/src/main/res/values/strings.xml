@@ -324,11 +324,27 @@
     <string name="browser_address_hint">Rechercher sur Google ou saisir une adresse</string>
     <string name="browser_error_network_title">Impossible d’afficher cette page</string>
     <string name="browser_error_network_message">Vérifie ta connexion Internet, puis réessaie.</string>
-    <string name="browser_error_http_title">Le site a refusé la demande</string>
-    <string name="browser_error_http_message">Le serveur a renvoyé une erreur HTTP %1$d. Cela vient du site ou de sa réponse, pas nécessairement de NovaStream. Réessaie ou consulte le site plus tard.</string>
     <string name="browser_error_security_title">Connexion non sécurisée</string>
     <string name="browser_error_security_message">Le certificat de ce site n’est pas valide. NovaStream refuse de l’ouvrir pour protéger tes données.</string>
     <string name="browser_download_unsupported">Le téléchargement de fichiers n’est pas disponible dans le navigateur intégré.</string>
+    <string name="browser_open_external">Ouvrir dans le navigateur du téléphone</string>
+    <string name="browser_open_external_failed">Aucun navigateur n’a été trouvé sur le téléphone.</string>
+    <string name="browser_error_detail">Détail technique : %1$s</string>
+    <string name="browser_popup_close">Fermer la fenêtre</string>
+    <string name="browser_notice_dismiss">Masquer l’information</string>
+    <string name="browser_notice_http_title">Le site a répondu par l’erreur %1$d</string>
+    <string name="browser_notice_http_bad_request">Le site a refusé la demande. Une cause fréquente est un cookie périmé ou trop volumineux : efface les données de ce site, puis réessaie.</string>
+    <string name="browser_notice_http_denied">Le site refuse l’accès à cette page. Il peut exiger une connexion, ou refuser les navigateurs intégrés aux applications.</string>
+    <string name="browser_notice_http_too_many">Le site a reçu trop de demandes. Attends un moment, puis réessaie.</string>
+    <string name="browser_notice_http_server">Le serveur du site a un problème. Réessaie plus tard.</string>
+    <string name="browser_notice_http_other">La page s’affiche peut-être de façon incomplète. Réessaie.</string>
+    <string name="browser_notice_google_title">Connexion Google impossible ici</string>
+    <string name="browser_notice_google_message">Google interdit de se connecter à un compte dans le navigateur intégré d’une application (erreur « disallowed_useragent »). Choisis une autre méthode de connexion proposée par le site, ou ouvre la page dans le navigateur du téléphone.</string>
+    <string name="browser_notice_engine_title">Moteur Web ancien</string>
+    <string name="browser_notice_engine_message">La version %1$d du moteur Web de ton téléphone est ancienne : les sites récents peuvent mal s’afficher ou ne pas se charger. Mets-le à jour depuis le Play Store.</string>
+    <string name="browser_notice_action_open_browser">Ouvrir dans le navigateur</string>
+    <string name="browser_notice_action_clear_site">Effacer les données du site</string>
+    <string name="browser_notice_action_update">Mettre à jour</string>
 
     <!-- Sites populaires -->
     <string name="sites_title">Sites populaires</string>
