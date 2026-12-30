@@ -395,7 +395,9 @@ fun NovaWebView(
                         val message = resultMsg ?: return false
                         val transport = message.obj as? WebView.WebViewTransport ?: return false
                         if (!canOpenSecurePopup(source.url, isUserGesture)) return false
-                        if (!isDialog) return openWindowInSource(source, transport, message) { externalLink(it) }
+                        // Facebook et d'autres sites peuvent utiliser target=_blank pour un flux qui dépend de
+                        // window.opener ou postMessage. Ne pas rediriger ces fenêtres via une WebView temporaire :
+                        // conserver une vraie fenêtre liée à sa page d'origine, comme pour les popups avec dimensions.
                         if (state.popup != null) return false
                         val popup = createBrowserPopup(
                             context = source.context,
