@@ -390,15 +390,6 @@ fun NovaWebView(
                 }
 
                 webChromeClient = object : WebChromeClient() {
-                    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                        val message = consoleMessage ?: return true
-                        if (isFacebookHost(web.url) && message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                            val sourceHost = runCatching { Uri.parse(message.sourceId()).host }.getOrNull() ?: "script"
-                            state.recordDiagnostic("JS · $sourceHost:${message.lineNumber()} · ${message.message()}")
-                        }
-                        return true
-                    }
-
                     /**
                      * Fenêtres demandées par la page (window.open, target=_blank). Android les ignore si l'application ne fournit
                      * pas onCreateWindow. Règles : navigateur intégré seulement, page https, geste de la personne (jamais de
@@ -463,12 +454,17 @@ fun NovaWebView(
 
                     // Message de secours du bouton de téléchargement quand le pont n'est pas disponible (même confiance que le pont).
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                        val text = consoleMessage?.message()
-                        if (bridge != null && text != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
+                        val message = consoleMessage ?: return true
+                        if (isFacebookHost(web.url) && message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                            val sourceHost = runCatching { Uri.parse(message.sourceId()).host }.getOrNull() ?: "script"
+                            state.recordDiagnostic("JS · $sourceHost:${message.lineNumber()} · ${message.message()}")
+                        }
+                        val text = message.message()
+                        if (bridge != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
                             bridge.accept(text.removePrefix(DOWNLOAD_CONSOLE_PREFIX))
                             return true
                         }
-                        return super.onConsoleMessage(consoleMessage)
+                        return true
                     }
 
                     override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
