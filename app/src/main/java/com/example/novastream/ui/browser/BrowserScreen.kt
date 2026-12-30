@@ -2,6 +2,7 @@ package com.example.novastream.ui.browser
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -113,6 +114,10 @@ fun BrowserScreen(
         mutableStateOf(!engineNoticeShownThisRun && isOutdatedWebView(engine?.major))
     }
     LaunchedEffect(Unit) { if (engineNoticePending) engineNoticeShownThisRun = true }
+
+    // Diagnostic Facebook (provisoire) : version d'Android et du moteur Web, et test avec un WebView « nu ».
+    val engineLine = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · moteur ${engine?.packageName ?: "?"} ${engine?.version.orEmpty()}"
+    var bareTest by remember { mutableStateOf(false) }
 
     // Sortir du navigateur intégré n'arrive que sur un appui explicite de la personne (jamais automatiquement).
     val openInBrowser: (String?) -> Unit = { address ->
@@ -300,19 +305,14 @@ fun BrowserScreen(
                     onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
                 )
-                if (isFacebookHost(Uri.parse(state.url).host) && state.diagnostics.isNotEmpty()) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text("Diagnostic WebView Facebook", style = MaterialTheme.typography.labelLarge)
-                            state.diagnostics.takeLast(6).forEach { line ->
-                                Text(line, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                            }
-                        }
-                    }
+                if (isFacebookHost(Uri.parse(state.url).host)) {
+                    // Diagnostic provisoire : lignes défilables, bouton Copier, test avec un WebView sans réglage de NovaStream.
+                    FacebookDiagnosticsPanel(
+                        state = state,
+                        engineLine = engineLine,
+                        onBareTest = { bareTest = true },
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
                 }
                 val error = state.error
                 if (error != null) {
@@ -325,6 +325,7 @@ fun BrowserScreen(
                         }
                     )
                 }
+                if (bareTest) BareWebViewTest(url = "https://m.facebook.com/", onClose = { bareTest = false })
             }
 
             Surface(color = MaterialTheme.colorScheme.surface) {
@@ -419,11 +420,11 @@ internal fun BrowserErrorOverlay(
 }
 
 /** Moteur Web du téléphone : paquet (Android System WebView, ou Chrome selon l'appareil) et numéro de version majeur. */
-private class WebEngine(val packageName: String, val major: Int?)
+private class WebEngine(val packageName: String, val major: Int?, val version: String)
 
 private fun currentWebEngine(context: Context): WebEngine? = runCatching {
     val info = WebViewCompat.getCurrentWebViewPackage(context) ?: return@runCatching null
-    WebEngine(info.packageName, webViewMajorVersion(info.versionName))
+    WebEngine(info.packageName, webViewMajorVersion(info.versionName), info.versionName.orEmpty())
 }.getOrNull()
 
 /** Vrai dès que l'avertissement « moteur Web ancien » a été montré : une seule fois par lancement de l'application. */
