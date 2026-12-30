@@ -72,6 +72,7 @@ import com.example.novastream.util.BrowsingData
 import com.example.novastream.util.ExternalLinks
 import com.example.novastream.util.displayUrl
 import com.example.novastream.util.isHttpsUrl
+import com.example.novastream.util.isFacebookHost
 import com.example.novastream.util.isOutdatedWebView
 import com.example.novastream.util.resolveWebAddress
 import com.example.novastream.util.webViewMajorVersion
@@ -298,6 +299,20 @@ fun BrowserScreen(
                     onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
                 )
+                if (isFacebookHost(state.url) && state.diagnostics.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("Diagnostic Facebook", style = MaterialTheme.typography.labelLarge)
+                            state.diagnostics.takeLast(5).forEach { line ->
+                                Text(line, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                            }
+                        }
+                    }
+                }
                 val error = state.error
                 if (error != null) {
                     BrowserErrorOverlay(
