@@ -1,6 +1,7 @@
 package com.example.novastream.ui.browser
 
 import android.content.Context
+import android.net.Uri
 import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
 import com.example.novastream.download.FLOATING_DOWNLOAD_DELAY_MS
+import com.example.novastream.download.isFacebookHost
 import com.example.novastream.download.parseDownloadRequest
 import com.example.novastream.download.requestForLink
 import com.example.novastream.download.showsFloatingDownload
@@ -298,6 +300,20 @@ fun BrowserScreen(
                     onClick = { state.webView?.evaluateJavascript("window.__novaPick&&window.__novaPick()", null) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
                 )
+                if (isFacebookHost(Uri.parse(state.url).host) && state.diagnostics.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("Diagnostic WebView Facebook", style = MaterialTheme.typography.labelLarge)
+                            state.diagnostics.takeLast(6).forEach { line ->
+                                Text(line, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                            }
+                        }
+                    }
+                }
                 val error = state.error
                 if (error != null) {
                     BrowserErrorOverlay(
