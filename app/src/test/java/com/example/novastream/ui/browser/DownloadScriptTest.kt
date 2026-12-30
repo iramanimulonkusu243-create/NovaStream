@@ -48,7 +48,8 @@ class DownloadScriptTest {
     fun leScriptNeSInstallePasSurLesSitesDeYouTubeEtCetteListeEstCelleDeLApplication() {
         val script = downloadButtonsScript("Télécharger")
         // Les « $ » du script (fin d'expression régulière) arrivent intacts : Kotlin ne les a pas pris pour un modèle de texte.
-        val expected = YOUTUBE_DOMAINS.joinToString("|") { it.replace(".", "\\.") }
+        val blockedDomains = YOUTUBE_DOMAINS + listOf("facebook.com", "fb.watch")
+        val expected = blockedDomains.joinToString("|") { it.replace(".", "\\.") }
         assertTrue(script, script.contains("($expected)\$/.test(hostName)"))
         for (domain in YOUTUBE_DOMAINS) assertTrue(domain, isYouTubeHost(domain))
     }
