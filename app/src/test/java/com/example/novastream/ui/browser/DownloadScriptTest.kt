@@ -54,6 +54,13 @@ class DownloadScriptTest {
     }
 
     @Test
+    fun leScriptNePosePasDeBoutonsDeTelechargementSurFacebook() {
+        val script = downloadButtonsScript("Télécharger")
+        assertTrue(script.contains("facebook\\.com"))
+        assertTrue(script.contains("fb\\.watch"))
+    }
+
+    @Test
     fun leScriptNeSeLanceQueSurLesPagesWebEtNeTouchePasAuxRetoursALaLigneDuTexte() {
         val script = downloadButtonsScript("Télécharger")
         assertTrue(script.contains("protocol !== 'http:' && protocol !== 'https:'"))
