@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
+import android.util.Log
 import android.os.Build
 import android.os.Message
 import android.view.View
@@ -74,6 +75,14 @@ class BrowserState {
     /** Détail technique de l'erreur (par exemple net::ERR_NAME_NOT_RESOLVED), montré en petit sous le message : il aide à comprendre ce qui échoue. */
     var errorDetail by mutableStateOf("")
 
+    /** Diagnostics temporaires Facebook : uniquement hôte, statut et message JS expurgé. */
+    var diagnostics by mutableStateOf(listOf<String>())
+    fun recordDiagnostic(message: String) {
+        val safe = message.take(180)
+        diagnostics = (diagnostics + safe).takeLast(8)
+        Log.w("NovaWebView", safe)
+    }
+
     /** Bandeau d'information de la page affichée (erreur HTTP, connexion Google refusée), ou null. */
     var notice by mutableStateOf<BrowserNotice?>(null)
 
@@ -114,6 +123,24 @@ class DownloadHooks(
  * bouton est en place avant même que la page ne s'exécute. Réservé aux WebView récents ; sans cette fonction, ou en cas de
  * refus, les lancements après chargement (voir [NovaWebView]) prennent le relais : le script ne s'installe qu'une fois.
  */
+private val FACEBOOK_DIAGNOSTIC_DOMAINS = setOf(
+    "facebook.com", "fb.com", "fb.watch", "fbcdn.net", "fbsbx.com", "fbsbx.net", "messenger.com", "m.me"
+)
+
+private fun isFacebookDiagnosticUrl(rawUrl: String?): Boolean {
+    val host = runCatching { Uri.parse(rawUrl).host?.lowercase()?.removeSuffix(".") }.getOrNull() ?: return false
+    return FACEBOOK_DIAGNOSTIC_DOMAINS.any { host == it || host.endsWith(".$it") }
+}
+
+private fun safeDiagnosticMessage(raw: String): String {
+    val secrets = Regex("(?i)(access_token|auth_token|token|session|fb_dtsg|jazoest|oauth_token|code|state)=([^&\\s]+)")
+    val redacted = secrets.replace(raw) { "${it.groupValues[1]}=[redacted]" }
+    return Regex("https?://[^\\s\\\"'<>]+", RegexOption.IGNORE_CASE).replace(redacted) { match ->
+        val uri = Uri.parse(match.value)
+        (uri.host ?: "url") + uri.path.orEmpty()
+    }.take(180)
+}
+
 private fun installDocumentStartScript(web: WebView, script: String) {
     try {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -207,6 +234,7 @@ fun NovaWebView(
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
+                    databaseEnabled = true
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -226,7 +254,15 @@ fun NovaWebView(
                 // Certains sites et fournisseurs de connexion compatibles avec les navigateurs intégrés peuvent dépendre de cookies tiers
                 // dans leurs redirections et fenêtres d'authentification (Chrome les accepte ; Android les refuse par défaut dans un WebView).
                 // Le réglage est limité à ce WebView.
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                CookieManager.getInstance().apply {
+                    setAcceptCookie(true)
+                    setAcceptThirdPartyCookies(web, true)
+                }
+                val activeUserAgent = settings.userAgentString.orEmpty()
+                val engineVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"
+                } else "version Android non exposée"
+                val userAgentDiagnostic = "Moteur Web $engineVersion · marqueur ; wv=${activeUserAgent.contains("; wv", ignoreCase = true)} · UA natif conservé"
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -277,6 +313,11 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        state.diagnostics = emptyList()
+                        if (isFacebookDiagnosticUrl(url)) {
+                            state.recordDiagnostic(userAgentDiagnostic)
+                            state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
+                        }
                         state.loading = true
                         state.error = null
                         state.errorDetail = ""
@@ -301,6 +342,9 @@ fun NovaWebView(
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
+                        if (isFacebookDiagnosticUrl(url)) {
+                            state.recordDiagnostic("Fin chargement · ${Uri.parse(url).host} · progression=${view?.progress ?: 0}%")
+                        }
                         if (url != null) state.url = url
                         if (unmuteMedia) view?.evaluateJavascript(UNMUTE_MEDIA_SCRIPT, null)
                         // Boutons de téléchargement : sur toutes les pages sauf YouTube, puis deux relances pour les pages qui
@@ -321,6 +365,11 @@ fun NovaWebView(
                     }
 
                     override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        val failedRequest = request
+                        if (failedRequest != null && (isFacebookDiagnosticUrl(view?.url) || isFacebookDiagnosticUrl(failedRequest.url.toString()))) {
+                            val kind = if (failedRequest.isForMainFrame) "page" else "ressource"
+                            state.recordDiagnostic("Réseau $kind · ${failedRequest.url.host ?: "hôte inconnu"} · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur"}")
+                        }
                         if (request?.isForMainFrame == true) {
                             state.loading = false
                             state.error = BrowserError.NETWORK
@@ -338,6 +387,10 @@ fun NovaWebView(
                         // lisible malgré le code (page de vérification, de connexion, 404 illustrée).
                         val req = request ?: return
                         val response = errorResponse ?: return
+                        if (isFacebookDiagnosticUrl(view?.url) || isFacebookDiagnosticUrl(req.url.toString())) {
+                            val kind = if (req.isForMainFrame) "page" else "ressource"
+                            state.recordDiagnostic("HTTP ${response.statusCode} $kind · ${req.url.host ?: "hôte inconnu"} · ${response.mimeType ?: "MIME inconnu"}")
+                        }
                         if (!req.isForMainFrame) return
                         if (isGoogleSignInUrl(req.url.toString())) return // l'avis « Google » est déjà posé
                         if (classifyHttpStatus(response.statusCode) != null) {
@@ -346,6 +399,9 @@ fun NovaWebView(
                     }
 
                     override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+                        if (isFacebookDiagnosticUrl(view?.url) || isFacebookDiagnosticUrl(error?.url)) {
+                            state.recordDiagnostic("SSL refusé · ${runCatching { Uri.parse(error?.url).host }.getOrNull() ?: "hôte inconnu"} · ${error?.primaryError ?: "erreur inconnue"}")
+                        }
                         handler?.cancel() // jamais de « continuer quand même »
                         if (error?.url == view?.url) {
                             state.loading = false
@@ -440,7 +496,15 @@ fun NovaWebView(
 
                     // Message de secours du bouton de téléchargement quand le pont n'est pas disponible (même confiance que le pont).
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                        val text = consoleMessage?.message()
+                        val console = consoleMessage
+                        if (console != null && (isFacebookDiagnosticUrl(web.url) || isFacebookDiagnosticUrl(console.sourceId()))) {
+                            val sourceHost = runCatching { Uri.parse(console.sourceId()).host }.getOrNull() ?: "script"
+                            val level = console.messageLevel().name
+                            if (console.messageLevel() == ConsoleMessage.MessageLevel.ERROR || console.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                                state.recordDiagnostic("JS $level · $sourceHost:${console.lineNumber()} · ${safeDiagnosticMessage(console.message())}")
+                            }
+                        }
+                        val text = console?.message()
                         if (bridge != null && text != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
                             bridge.accept(text.removePrefix(DOWNLOAD_CONSOLE_PREFIX))
                             return true
