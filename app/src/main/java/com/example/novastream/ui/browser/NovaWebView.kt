@@ -330,7 +330,9 @@ fun NovaWebView(
                         val req = request
                         if (req != null && isFacebookHost(view?.url)) {
                             val frame = if (req.isForMainFrame) "page" else "ressource"
-                            state.recordDiagnostic("Échec $frame · ${req.url.host ?: "hôte inconnu"} · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur réseau"}")
+                            // Le chemin aide à identifier la ressource bloquée ; les paramètres et fragments sont exclus.
+                            val path = req.url.encodedPath.orEmpty().take(90)
+                            state.recordDiagnostic("Échec $frame · ${req.method} · ${req.url.host ?: "hôte inconnu"}$path · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur réseau"}")
                         }
                         if (request?.isForMainFrame == true) {
                             state.loading = false
@@ -350,7 +352,10 @@ fun NovaWebView(
                         val req = request ?: return
                         val response = errorResponse ?: return
                         if (!req.isForMainFrame) {
-                            if (isFacebookHost(view?.url)) state.recordDiagnostic("HTTP ${response.statusCode} · ${req.url.host ?: "hôte inconnu"}")
+                            if (isFacebookHost(view?.url)) {
+                                val path = req.url.encodedPath.orEmpty().take(90)
+                                state.recordDiagnostic("HTTP ${response.statusCode} · ${response.mimeType ?: "type inconnu"} · ${req.url.host ?: "hôte inconnu"}$path")
+                            }
                             return
                         }
                         if (isGoogleSignInUrl(req.url.toString())) return // l'avis « Google » est déjà posé
