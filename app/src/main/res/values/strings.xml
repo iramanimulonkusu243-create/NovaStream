@@ -112,7 +112,7 @@
     <string name="download_section_files">Fichiers</string>
     <string name="download_size_unknown">Taille inconnue</string>
     <string name="download_audio_only">Son seulement (M4A)</string>
-    <string name="download_audio_only_hint">Télécharge d’abord la vidéo la plus légère (%1$s), en garde seulement le son, copié tel quel donc sans perte de qualité, puis supprime la vidéo.</string>
+    <string name="download_audio_only_hint">Télécharge la vidéo la plus légère (%1$s), en garde seulement le son dans un fichier M4A, sans perte de qualité, puis supprime la vidéo. Si le son n’est pas compatible, la vidéo est conservée.</string>
     <string name="download_file_generic">Fichier</string>
     <string name="download_analyzing">Recherche des qualités disponibles…</string>
     <string name="download_none_found">Aucun fichier à télécharger ici : l’adresse ne répond pas, ou le fichier est protégé.</string>
@@ -188,7 +188,7 @@
     <string name="audio_extract_title">Extraction du son</string>
     <string name="audio_extract_working">Extraction du son de « %1$s »…</string>
     <string name="audio_extract_done">Son enregistré dans Musique/NovaStream.</string>
-    <string name="audio_extract_no_aac">Le son de cette vidéo n’est pas de l’AAC : il ne peut pas être copié en M4A sans être recompressé. La vidéo est conservée.</string>
+    <string name="audio_extract_no_aac">Le son de cette vidéo n’est pas compatible avec le M4A (il n’est pas en AAC). La vidéo est conservée.</string>
     <string name="audio_extract_failed">L’extraction du son a échoué. La vidéo est conservée.</string>
     <string name="audio_extract_busy">Une extraction est déjà en cours.</string>
     <string name="files_action_page">Ouvrir la page d’origine</string>

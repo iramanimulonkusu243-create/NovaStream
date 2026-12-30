@@ -1,18 +1,26 @@
 package com.example.novastream.download
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioExtractionTest {
-    private fun file(url: String, kind: FileKind, quality: String = "", size: Long = -1L) = AnalyzedFile(
+    private fun file(
+        url: String,
+        kind: FileKind,
+        quality: String = "",
+        size: Long = -1L,
+        extension: String = "",
+        mime: String = ""
+    ) = AnalyzedFile(
         source = DownloadSource(url, quality, "", kind),
         url = url,
         sizeBytes = size,
-        mimeType = "",
+        mimeType = mime,
         kind = kind,
-        extension = "",
+        extension = extension,
         quality = quality,
         checked = true
     )
@@ -57,6 +65,62 @@ class AudioExtractionTest {
         assertEquals("chanson.m4a", m4aFileName("chanson.m4a"))
         assertEquals("audio.m4a", m4aFileName(""))
         assertEquals("audio.m4a", m4aFileName("///???"))
+    }
+
+    @Test
+    fun leNomDuM4aNeGardePasLExtensionDeLaVideo() {
+        assertEquals("clip.m4a", m4aFileName("clip.mp4"))
+        assertEquals("VID-20201010-WA0001.m4a", m4aFileName("VID-20201010-WA0001.mp4"))
+        assertEquals("Mon clip.m4a", m4aFileName("Mon clip.MKV "))
+        assertEquals("chanson.m4a", m4aFileName("chanson.mp3"))
+        // Un « ? » ou un « : » avant l'extension ne la cache pas.
+        assertEquals("Pourquoi Le clip.m4a", m4aFileName("Pourquoi ? Le clip.mp4"))
+    }
+
+    @Test
+    fun uneFinQuiNEstPasUneExtensionDeMediaResteDansLeNom() {
+        assertEquals("Musique 3.5.m4a", m4aFileName("Musique 3.5"))
+        assertEquals("archive.zip.m4a", m4aFileName("archive.zip"))
+        assertEquals("Mix 2020.m4a", m4aFileName("Mix 2020"))
+        assertEquals("Fin.m4a", m4aFileName("Fin."))
+    }
+
+    @Test
+    fun sansExtensionDeMediaLeTitreResteTelQuel() {
+        assertEquals("clip", withoutMediaExtension("clip.mp4"))
+        assertEquals("clip", withoutMediaExtension("  clip.webm  "))
+        assertEquals("clip", withoutMediaExtension("clip"))
+        assertEquals(".mp4", withoutMediaExtension(".mp4"))
+        assertEquals("", withoutMediaExtension("   "))
+        assertEquals("fichier.pdf", withoutMediaExtension("fichier.pdf"))
+    }
+
+    @Test
+    fun lesFichiersProvisoiresOublisSontReconnusParLeurNomEtLeurAge() {
+        val now = 10_000_000_000L
+        val old = now - TEMP_AUDIO_MAX_AGE_MS - 1L
+        assertEquals("audio-123.m4a", tempAudioName(123L))
+        assertTrue(tempAudioName(987_654_321L).startsWith(TEMP_AUDIO_PREFIX))
+        // Trop vieux : supprimé ; récent (extraction en cours) : gardé.
+        assertTrue(isStaleTempAudio(tempAudioName(5L), old, now))
+        assertFalse(isStaleTempAudio(tempAudioName(5L), now - 1_000L, now))
+        assertFalse(isStaleTempAudio(tempAudioName(5L), now - TEMP_AUDIO_MAX_AGE_MS, now))
+        // Une date dans le futur (horloge changée) n'est pas « vieille ».
+        assertFalse(isStaleTempAudio(tempAudioName(5L), now + 5_000L, now))
+        // Un nombre négatif (nanoTime peut l'être) fait toujours partie des noms provisoires.
+        assertTrue(isStaleTempAudio(tempAudioName(-42L), old, now))
+    }
+
+    @Test
+    fun seulsLesNomsProvisoiresDeNovaStreamSontSupprimables() {
+        val now = 10_000_000_000L
+        val old = now - TEMP_AUDIO_MAX_AGE_MS - 1L
+        assertFalse(isStaleTempAudio("audio-12.mp3", old, now))
+        assertFalse(isStaleTempAudio("audio-.m4a", old, now))
+        assertFalse(isStaleTempAudio("audio-12a.m4a", old, now))
+        assertFalse(isStaleTempAudio("mon audio-12.m4a", old, now))
+        assertFalse(isStaleTempAudio("clip.m4a", old, now))
+        assertFalse(isStaleTempAudio("", old, now))
     }
 
     @Test
@@ -126,18 +190,78 @@ class AudioExtractionTest {
     }
 
     @Test
-    fun lesExtractionsEnAttenteSontLesTelechargementsTerminesMarques() {
-        val metas = listOf(meta(5, true), meta(4, false), meta(3, true), meta(2, true))
-        // Le 2 n'est pas terminé ; le 4 n'est pas marqué ; l'ordre de la liste est gardé.
-        assertEquals(listOf(5L, 3L), pendingExtractions(metas, completedIds = setOf(5L, 4L, 3L), busyIds = emptySet()).map { it.id })
+    fun unWebmPlusLegerNEstPasChoisiQuandUnMp4Existe() {
+        val files = listOf(
+            file("https://a.com/v.webm", FileKind.VIDEO, "240P", 2_000_000L, extension = "webm"),
+            file("https://a.com/v.mp4", FileKind.VIDEO, "360P", 9_000_000L, extension = "mp4")
+        )
+        // Le WebM n'a pas de son AAC : le télécharger pour s'entendre dire « non compatible » gaspillerait des données.
+        assertEquals("https://a.com/v.mp4", lightestVideo(files)?.url)
     }
 
     @Test
-    fun uneExtractionDejaEnCoursNeRepartPas() {
+    fun sansConteneurCompatibleOnNeProposePasSonSeulement() {
+        val files = listOf(
+            file("https://a.com/a.webm", FileKind.VIDEO, "360P", 3_000_000L, extension = "webm"),
+            file("https://a.com/b.avi", FileKind.VIDEO, "480P", 5_000_000L, extension = "avi"),
+            file("https://a.com/c.flv", FileKind.VIDEO, "720P HD", 8_000_000L, extension = "flv")
+        )
+        assertNull(lightestVideo(files))
+    }
+
+    @Test
+    fun leMp4EstPrefereAuxConteneursIncertains() {
+        val files = listOf(
+            file("https://a.com/v.mkv", FileKind.VIDEO, "240P", 1_000_000L, extension = "mkv"),
+            file("https://a.com/v.3gp", FileKind.VIDEO, "144P", 500_000L, extension = "3gp"),
+            file("https://a.com/v.mp4", FileKind.VIDEO, "720P HD", 50_000_000L, extension = "mp4")
+        )
+        assertEquals("https://a.com/v.mp4", lightestVideo(files)?.url)
+    }
+
+    @Test
+    fun unConteneurIncertainResteUtilisableQuandIlEstSeul() {
+        val files = listOf(
+            file("https://a.com/v.mkv", FileKind.VIDEO, "480P", 7_000_000L, extension = "mkv"),
+            file("https://a.com/v.3gp", FileKind.VIDEO, "144P", 500_000L, extension = "3gp"),
+            file("https://a.com/v.webm", FileKind.VIDEO, "144P", 100_000L, extension = "webm")
+        )
+        // Le WebM est écarté ; entre le 3GP et le MKV, le plus léger gagne.
+        assertEquals("https://a.com/v.3gp", lightestVideo(files)?.url)
+    }
+
+    @Test
+    fun leConteneurVientDuTypeMimeSansExtension() {
+        val webm = file("https://a.com/stream", FileKind.VIDEO, size = 1_000L, mime = "video/webm")
+        val mp4 = file("https://a.com/other", FileKind.VIDEO, size = 9_000L, mime = "video/mp4; codecs=avc1")
+        assertEquals(AacOdds.UNLIKELY, aacOdds(webm))
+        assertEquals(AacOdds.LIKELY, aacOdds(mp4))
+        assertEquals("https://a.com/other", lightestVideo(listOf(webm, mp4))?.url)
+    }
+
+    @Test
+    fun leConteneurVientDeLAdresseEnDernierRecours() {
+        assertEquals(AacOdds.LIKELY, aacOdds(file("https://a.com/clip.MP4?token=1", FileKind.VIDEO)))
+        assertEquals(AacOdds.UNLIKELY, aacOdds(file("https://a.com/clip.webm", FileKind.VIDEO)))
+        // Ni extension, ni type, ni adresse parlante : on ne sait pas, on tente.
+        assertEquals(AacOdds.UNKNOWN, aacOdds(file("https://a.com/download?id=7", FileKind.VIDEO)))
+        assertEquals(AacOdds.UNKNOWN, aacOdds(file("https://a.com/clip.3gp", FileKind.VIDEO, extension = "3gp")))
+    }
+
+    @Test
+    fun lesExtractionsEnAttenteSontLesTelechargementsTerminesMarques() {
+        val metas = listOf(meta(5, true), meta(4, false), meta(3, true), meta(2, true))
+        // Le 2 n'est pas terminé ; le 4 n'est pas marqué ; l'ordre de la liste est gardé.
+        assertEquals(listOf(5L, 3L), pendingExtractions(metas, completedIds = setOf(5L, 4L, 3L)).map { it.id })
+    }
+
+    @Test
+    fun sansTelechargementTermineIlNyARienAExtraire() {
         val metas = listOf(meta(5, true), meta(3, true))
-        assertEquals(listOf(3L), pendingExtractions(metas, setOf(5L, 3L), busyIds = setOf(5L)).map { it.id })
-        assertTrue(pendingExtractions(metas, emptySet(), emptySet()).isEmpty())
-        assertTrue(pendingExtractions(emptyList(), setOf(1L), emptySet()).isEmpty())
+        assertTrue(pendingExtractions(metas, emptySet()).isEmpty())
+        assertTrue(pendingExtractions(emptyList(), setOf(1L)).isEmpty())
+        // Un téléchargement terminé mais non marqué « son seulement » n'est jamais touché.
+        assertTrue(pendingExtractions(listOf(meta(1, false)), setOf(1L)).isEmpty())
     }
 
     @Test

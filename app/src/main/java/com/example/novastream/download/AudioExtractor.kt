@@ -8,6 +8,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -18,10 +19,13 @@ import com.example.novastream.data.SavedMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -36,7 +40,7 @@ import kotlin.coroutines.coroutineContext
  */
 object AudioExtractor {
     sealed interface Outcome {
-        /** Le M4A est enregistré ; [media] est la ligne à ajouter à la liste des fichiers enregistrés. */
+        /** Le M4A est enregistré (et déjà inscrit par `onSaved`) ; [media] est la ligne de la liste des fichiers enregistrés. */
         data class Saved(val media: SavedMedia) : Outcome
 
         /** La vidéo n'a pas de piste son AAC. */
@@ -56,12 +60,23 @@ object AudioExtractor {
 
     /**
      * Extrait le son de la vidéo [source] et l'enregistre sous le nom tiré de [title]. [sourceKey] relie le M4A à son
-     * origine dans la liste des fichiers enregistrés. Annulable : une annulation supprime le fichier provisoire.
+     * origine dans la liste des fichiers enregistrés.
+     *
+     * [onSaved] est appelé dès que le M4A est enregistré, sans point d'arrêt possible entre l'écriture du fichier et cet appel :
+     * une annulation ne peut donc jamais laisser un M4A que la liste ne connaît pas. Annulable : une annulation supprime le
+     * fichier provisoire, et le M4A lui-même s'il vient juste d'être écrit.
      */
-    suspend fun extractToMusic(context: Context, source: Uri, title: String, sourceKey: String): Outcome =
+    suspend fun extractToMusic(
+        context: Context,
+        source: Uri,
+        title: String,
+        sourceKey: String,
+        onSaved: (SavedMedia) -> Unit
+    ): Outcome =
         withContext(Dispatchers.IO) {
             if (needsLegacyPermission(context)) return@withContext Outcome.NeedsPermission
-            val temporary = File(context.cacheDir, "audio-" + System.nanoTime() + "." + M4A_EXTENSION)
+            purgeStaleTemporaries(context)
+            val temporary = File(context.cacheDir, tempAudioName(System.nanoTime()))
             try {
                 when (copyAacTrack(context, source, temporary)) {
                     Copy.NO_AAC -> Outcome.NoAac
@@ -71,15 +86,20 @@ object AudioExtractor {
                         if (saved == null) {
                             Outcome.Failed
                         } else {
-                            Outcome.Saved(
-                                SavedMedia(
-                                    uri = saved.uri.toString(),
-                                    name = saved.name,
-                                    mimeType = M4A_MIME_TYPE,
-                                    savedAt = System.currentTimeMillis(),
-                                    source = sourceKey
-                                )
+                            val media = SavedMedia(
+                                uri = saved.uri.toString(),
+                                name = saved.name,
+                                mimeType = M4A_MIME_TYPE,
+                                savedAt = System.currentTimeMillis(),
+                                source = sourceKey
                             )
+                            // Annulé pendant l'écriture : « Annuler » ne laisse rien derrière lui, le M4A est retiré.
+                            if (!coroutineContext.isActive) {
+                                discard(context, saved)
+                                coroutineContext.ensureActive()
+                            }
+                            onSaved(media)
+                            Outcome.Saved(media)
                         }
                     }
                 }
@@ -87,6 +107,16 @@ object AudioExtractor {
                 temporary.delete()
             }
         }
+
+    /** Supprime les fichiers provisoires oubliés par une extraction interrompue (application arrêtée en cours de route). */
+    private fun purgeStaleTemporaries(context: Context) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            context.cacheDir.listFiles()?.forEach { file ->
+                if (file.isFile && isStaleTempAudio(file.name, file.lastModified(), now)) file.delete()
+            }
+        }
+    }
 
     private enum class Copy { DONE, NO_AAC, FAILED }
 
@@ -146,6 +176,9 @@ object AudioExtractor {
             throw cancelled
         } catch (failure: Exception) {
             return Copy.FAILED
+        } catch (memory: OutOfMemoryError) {
+            // Téléphone à court de mémoire : un échec propre (la vidéo est gardée) plutôt qu'un arrêt de l'application.
+            return Copy.FAILED
         } finally {
             if (started) runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
@@ -153,7 +186,8 @@ object AudioExtractor {
         }
     }
 
-    private class SavedFile(val uri: Uri, val name: String)
+    /** Un M4A enregistré : son adresse, le nom qu'il porte vraiment, et le fichier lui-même quand c'est un fichier ordinaire (Android 9 et inférieur). */
+    private class SavedFile(val uri: Uri, val name: String, val file: File? = null)
 
     private fun save(context: Context, source: File, displayName: String, title: String): SavedFile? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -163,6 +197,12 @@ object AudioExtractor {
         }
     } catch (failure: Exception) {
         null
+    }
+
+    /** Retire un M4A déjà enregistré (extraction annulée juste après l'écriture). */
+    private fun discard(context: Context, saved: SavedFile) {
+        runCatching { if (saved.uri.scheme == "content") context.contentResolver.delete(saved.uri, null, null) }
+        runCatching { saved.file?.delete() }
     }
 
     /** Android 10 et plus : Musique/NovaStream via MediaStore, sans autorisation. */
@@ -184,12 +224,23 @@ object AudioExtractor {
             output.use { destination -> source.inputStream().use { input -> input.copyTo(destination) } }
             val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             resolver.update(target, done, null, null)
-            SavedFile(target, displayName)
+            SavedFile(target, storedName(context, target) ?: displayName)
         } catch (failure: Exception) {
             resolver.delete(target, null, null)
             null
         }
     }
+
+    /**
+     * Le nom que MediaStore a vraiment donné au fichier : il en ajoute un numéro (« clip (1).m4a ») quand le nom est déjà
+     * pris dans le dossier, et c'est ce nom-là que la liste « Mes dossiers » doit montrer. Null si on ne peut pas le lire.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun storedName(context: Context, target: Uri): String? = runCatching {
+        context.contentResolver.query(target, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /** Android 9 et inférieur : copie dans Musique/NovaStream (autorisation de stockage déjà accordée), puis inscription dans MediaStore. */
     @Suppress("DEPRECATION")
@@ -203,11 +254,16 @@ object AudioExtractor {
             destination.delete()
             return null
         }
+        val seconds = System.currentTimeMillis() / 1000L
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DATA, destination.absolutePath)
             put(MediaStore.MediaColumns.DISPLAY_NAME, destination.name)
             put(MediaStore.MediaColumns.MIME_TYPE, M4A_MIME_TYPE)
             put(MediaStore.MediaColumns.TITLE, title)
+            // Sans taille ni dates, la ligne resterait à 0 octet et mal classée jusqu'au prochain passage du scanner.
+            put(MediaStore.MediaColumns.SIZE, destination.length())
+            put(MediaStore.MediaColumns.DATE_ADDED, seconds)
+            put(MediaStore.MediaColumns.DATE_MODIFIED, seconds)
             put(MediaStore.Audio.Media.IS_MUSIC, 1)
         }
         // Une adresse content:// plutôt que file:// : c'est la seule qu'une autre application peut recevoir en partage.
@@ -216,6 +272,26 @@ object AudioExtractor {
         } catch (failure: Exception) {
             null
         }
-        return SavedFile(inserted ?: Uri.fromFile(destination), destination.name)
+        // Le scanner de médias complète la ligne (durée, album…) ; si l'inscription a échoué, c'est lui qui la crée.
+        val scanned = scanFile(context, destination, waitForUri = inserted == null)
+        return SavedFile(inserted ?: scanned ?: Uri.fromFile(destination), destination.name, destination)
     }
+
+    /** Demande au scanner de médias d'indexer [file] ; attend son adresse (3 secondes au plus) quand [waitForUri]. */
+    private fun scanFile(context: Context, file: File, waitForUri: Boolean): Uri? {
+        val latch = if (waitForUri) CountDownLatch(1) else null
+        var found: Uri? = null
+        try {
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(M4A_MIME_TYPE)) { _, uri ->
+                found = uri
+                latch?.countDown()
+            }
+            latch?.await(SCAN_WAIT_SECONDS, TimeUnit.SECONDS)
+        } catch (failure: Exception) {
+            return null
+        }
+        return if (waitForUri) found else null
+    }
+
+    private const val SCAN_WAIT_SECONDS = 3L
 }

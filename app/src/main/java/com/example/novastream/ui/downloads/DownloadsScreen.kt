@@ -219,8 +219,9 @@ fun DownloadsScreen(
     var info by remember { mutableStateOf<FileItem?>(null) }
     var moving by remember { mutableStateOf<FileItem?>(null) }
     var extraction by remember { mutableStateOf<AudioJob?>(null) }
-    // Android 9 et inférieur : la vidéo dont l'extraction attend l'autorisation d'écrire dans le stockage.
-    var pendingExtract by remember { mutableStateOf<FileItem?>(null) }
+    // Android 9 et inférieur : la clé de la vidéo dont l'extraction attend l'autorisation d'écrire dans le stockage. Elle est
+    // sauvegardée : si l'écran est recréé pendant que la fenêtre d'autorisation est ouverte, l'extraction repart quand même.
+    var pendingExtractKey by rememberSaveable { mutableStateOf<String?>(null) }
     val afterStoragePermission = remember { arrayOfNulls<(FileItem) -> Unit>(1) }
 
     // --- Les listes -------------------------------------------------------------------------------------------------
@@ -435,9 +436,14 @@ fun DownloadsScreen(
 
     // Android 9 et inférieur : écrire dans Musique demande l'autorisation de stockage, demandée ici au premier besoin.
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val waiting = pendingExtract
-        pendingExtract = null
-        if (granted && waiting != null) afterStoragePermission[0]?.invoke(waiting) else toast(R.string.download_permission_denied)
+        val waitingKey = pendingExtractKey
+        pendingExtractKey = null
+        if (!granted) {
+            toast(R.string.download_permission_denied)
+        } else {
+            // Autorisation accordée : on relance l'extraction de la vidéo qui l'attendait (retrouvée par sa clé).
+            doneItems.firstOrNull { it.key == waitingKey }?.let { waiting -> afterStoragePermission[0]?.invoke(waiting) }
+        }
     }
 
     /** Remet la case « son seulement » à faux : la vidéo reste dans « Mes dossiers » comme un téléchargement ordinaire. */
@@ -455,13 +461,15 @@ fun DownloadsScreen(
         extraction = current
         current.job = scope.launch {
             val outcome = try {
-                AudioExtractor.extractToMusic(context, uri, title, sourceKey)
+                // Le M4A est inscrit dans la liste dès qu'il est écrit (rappel « onSaved ») : même annulée au dernier moment,
+                // l'extraction ne peut pas laisser un fichier que la liste ne connaît pas.
+                AudioExtractor.extractToMusic(context, uri, title, sourceKey, onSaved = { media -> savedMedia.add(media) })
             } finally {
-                extraction = null
+                // Seulement si c'est encore elle : après une annulation, une nouvelle extraction a pu démarrer entre-temps.
+                if (extraction === current) extraction = null
             }
             when (outcome) {
                 is AudioExtractor.Outcome.Saved -> {
-                    savedMedia.add(outcome.media)
                     if (downloadId != null) {
                         repository.remove(downloadId)
                         downloadMeta.remove(downloadId)
@@ -496,7 +504,7 @@ fun DownloadsScreen(
             return
         }
         if (AudioExtractor.needsLegacyPermission(context)) {
-            pendingExtract = item
+            pendingExtractKey = item.key
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
@@ -517,7 +525,7 @@ fun DownloadsScreen(
         entries.filter { it.state == DownloadState.COMPLETED }.map { it.id }.toSet()
     }
     val nextExtraction = remember(metaList, completedIds) {
-        pendingExtractions(metaList, completedIds, emptySet()).firstOrNull()
+        pendingExtractions(metaList, completedIds).firstOrNull()
     }
     LaunchedEffect(nextExtraction?.id, extraction == null) {
         val meta = nextExtraction
