@@ -262,7 +262,7 @@ fun NovaWebView(
                 val engineVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"
                 } else "version Android non exposée"
-                state.recordDiagnostic("Moteur Web $engineVersion · marqueur ; wv=${activeUserAgent.contains(\"; wv\", ignoreCase = true)} · UA natif conservé")
+                val userAgentDiagnostic = "Moteur Web $engineVersion · marqueur ; wv=${activeUserAgent.contains(\"; wv\", ignoreCase = true)} · UA natif conservé"
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -315,6 +315,7 @@ fun NovaWebView(
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         state.diagnostics = emptyList()
                         if (isFacebookDiagnosticUrl(url)) {
+                            state.recordDiagnostic(userAgentDiagnostic)
                             state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
                         }
                         state.loading = true
