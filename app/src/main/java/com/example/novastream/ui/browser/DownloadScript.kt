@@ -47,7 +47,7 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var protocol = String(location.protocol || '');
     if (protocol !== 'http:' && protocol !== 'https:') { return; }
     var hostName = String(location.hostname || '').toLowerCase();
-    if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch)$/.test(hostName)) { return; }
+    if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch|fb\.com|fbcdn\.net|fbsbx\.com|fbsbx\.net|messenger\.com|m\.me)$/.test(hostName)) { return; }
     window.__novaDownloads = true;
   } catch (guardError) { return; }
 
