@@ -56,7 +56,7 @@ fun hostOfWebUrl(url: String?): String? {
 private const val HOST_FORBIDDEN = "<>\"%^|{}`"
 
 /** Domaines officiels de Facebook, y compris le domaine court fb.watch. */
-internal val FACEBOOK_DOMAINS = listOf("facebook.com", "fb.watch")
+internal val FACEBOOK_DOMAINS = listOf("facebook.com", "fb.watch", "fb.com", "fbcdn.net", "fbsbx.com", "fbsbx.net", "messenger.com", "m.me")
 
 /** Vrai pour Facebook et ses sous-domaines (www.facebook.com, m.facebook.com, etc.). */
 fun isFacebookHost(host: String?): Boolean {
