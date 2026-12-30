@@ -46,6 +46,7 @@ import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.classifyHttpStatus
 import com.example.novastream.util.decideNavigation
 import com.example.novastream.util.isGoogleSignInUrl
+import com.example.novastream.util.isFacebookHost
 
 /** Pourquoi la page n'a pas pu s'afficher (écran plein). Le texte vu par l'utilisateur est choisi par l'interface. */
 enum class BrowserError { NETWORK, SECURITY }
@@ -76,6 +77,10 @@ class BrowserState {
 
     /** Bandeau d'information de la page affichée (erreur HTTP, connexion Google refusée), ou null. */
     var notice by mutableStateOf<BrowserNotice?>(null)
+
+    /** Diagnostics temporaires des erreurs de chargement utiles pour analyser Facebook. */
+    var diagnostics by mutableStateOf(listOf<String>())
+    fun recordDiagnostic(message: String) { diagnostics = (diagnostics + message.take(180)).takeLast(8) }
 
     /** Dernière page qui n'était pas une page de connexion Google : celle qu'on propose d'ouvrir dans le navigateur du téléphone. */
     var lastSiteUrl: String? = null
@@ -280,6 +285,7 @@ fun NovaWebView(
                         state.loading = true
                         state.error = null
                         state.errorDetail = ""
+                        state.diagnostics = emptyList()
                         state.pageFiles = 0
                         state.pageButtons = 0
                         if (url != null) {
@@ -321,6 +327,11 @@ fun NovaWebView(
                     }
 
                     override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        val req = request
+                        if (req != null && isFacebookHost(view?.url)) {
+                            val frame = if (req.isForMainFrame) "page" else "ressource"
+                            state.recordDiagnostic("Échec $frame · ${req.url.host ?: "hôte inconnu"} · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur réseau"}")
+                        }
                         if (request?.isForMainFrame == true) {
                             state.loading = false
                             state.error = BrowserError.NETWORK
@@ -338,7 +349,10 @@ fun NovaWebView(
                         // lisible malgré le code (page de vérification, de connexion, 404 illustrée).
                         val req = request ?: return
                         val response = errorResponse ?: return
-                        if (!req.isForMainFrame) return
+                        if (!req.isForMainFrame) {
+                            if (isFacebookHost(view?.url)) state.recordDiagnostic("HTTP ${response.statusCode} · ${req.url.host ?: "hôte inconnu"}")
+                            return
+                        }
                         if (isGoogleSignInUrl(req.url.toString())) return // l'avis « Google » est déjà posé
                         if (classifyHttpStatus(response.statusCode) != null) {
                             state.notice = BrowserNotice.Http(response.statusCode, req.url.host.orEmpty())
@@ -440,12 +454,17 @@ fun NovaWebView(
 
                     // Message de secours du bouton de téléchargement quand le pont n'est pas disponible (même confiance que le pont).
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                        val text = consoleMessage?.message()
-                        if (bridge != null && text != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
+                        val message = consoleMessage ?: return true
+                        if (isFacebookHost(web.url) && message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                            val sourceHost = runCatching { Uri.parse(message.sourceId()).host }.getOrNull() ?: "script"
+                            state.recordDiagnostic("JS · $sourceHost:${message.lineNumber()} · ${message.message()}")
+                        }
+                        val text = message.message()
+                        if (bridge != null && text.startsWith(DOWNLOAD_CONSOLE_PREFIX)) {
                             bridge.accept(text.removePrefix(DOWNLOAD_CONSOLE_PREFIX))
                             return true
                         }
-                        return super.onConsoleMessage(consoleMessage)
+                        return true
                     }
 
                     override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
