@@ -93,7 +93,7 @@ class DownloadHostsTest {
 
     @Test
     fun facebookEtSesSousDomainesSontReconnuMaisPasLesDomainesQuiLImitent() {
-        listOf("facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch")
+        listOf("facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch", "fb.com", "m.fb.com", "fbcdn.net", "z-m-static.xx.fbcdn.net", "fbsbx.com", "lookaside.fbsbx.com", "messenger.com", "www.messenger.com", "m.me")
             .forEach { assertTrue(it, isFacebookHost(it)) }
         listOf("notfacebook.com", "facebook.com.evil.org", "evilfacebook.com", "example.com", "")
             .forEach { assertFalse(it, isFacebookHost(it)) }
@@ -106,7 +106,10 @@ class DownloadHostsTest {
             "https://facebook.com/watch/",
             "https://www.facebook.com/video.php",
             "https://m.facebook.com/reel/123",
-            "https://fb.watch/abc"
+            "https://fb.watch/abc",
+            "https://z-m-static.xx.fbcdn.net/rsrc.php",
+            "https://lookaside.fbsbx.com/file",
+            "https://www.messenger.com/"
         ).forEach { assertFalse(it, canOfferDownloads(it)) }
         assertTrue(canOfferDownloads("https://instagram.com/reel/123"))
         assertTrue(canOfferDownloads("https://example.com/video.mp4"))
