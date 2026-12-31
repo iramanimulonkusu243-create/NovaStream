@@ -50,6 +50,9 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var pathName = String(location.pathname || '').toLowerCase();
     var authRoute = /(^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|registration|inscription|connexion|auth|oauth|authenticate|authentication|forgot-password|password-reset|reset-password|recover|recovery|mot-de-passe-oublie)(\/|$)/i.test(pathName);
     var passwordForm = !!document.querySelector('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+    if (window.top === window) {
+      try { if (window.NovaDownload && window.NovaDownload.setAuthenticationPage) window.NovaDownload.setAuthenticationPage(authRoute || passwordForm); } catch (authBridgeError) { }
+    }
     if (authRoute || passwordForm) { return; }
     if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch|fb\.com|fbcdn\.net|fbsbx\.com|fbsbx\.net|messenger\.com|m\.me)$/.test(hostName)) { return; }
     window.__novaDownloads = true;
