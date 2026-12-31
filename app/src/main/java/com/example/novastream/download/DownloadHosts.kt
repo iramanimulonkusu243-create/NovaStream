@@ -85,10 +85,27 @@ fun isAuthenticationPage(url: String?): Boolean {
     return segments.any { it in authSegments }
 }
 
+/**
+ * Pages et services Web appartenant à Google (Search, Images, Lens, Drive, Photos,
+ * Maps, Traduction, comptes, etc.), y compris les domaines nationaux et leurs sous-domaines.
+ */
+fun isGoogleHost(host: String?): Boolean {
+    val name = host?.trim()?.trimEnd('.')?.lowercase(Locale.ROOT).orEmpty()
+    if (name.isEmpty()) return false
+    val googleCountryDomain = Regex("""(^|\.)google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$""")
+    if (googleCountryDomain.containsMatchIn(name)) return true
+    val googleOwnedDomains = listOf(
+        "googleusercontent.com", "gstatic.com", "googleapis.com",
+        "googleadservices.com", "googlesyndication.com", "google-analytics.com",
+        "withgoogle.com", "blog.google"
+    )
+    return googleOwnedDomains.any { name == it || name.endsWith(".$it") }
+}
+
 /** Vrai pour une adresse http(s) qui peut proposer un téléchargement sur une page ordinaire. */
 fun canOfferDownloads(url: String?): Boolean {
     val host = hostOfWebUrl(url) ?: return false
-    return !isYouTubeHost(host) && !isFacebookHost(host) && !isAuthenticationPage(url)
+    return !isYouTubeHost(host) && !isFacebookHost(host) && !isGoogleHost(host) && !isAuthenticationPage(url)
 }
 
 /** L'adresse en https : NovaStream ne charge que du https (http devient https, le reste est refusé : null). */
