@@ -63,6 +63,7 @@ private val MIME_SHAPE = Regex("""^[a-z0-9][a-z0-9.+-]{0,40}/[a-z0-9][a-z0-9.+-]
 fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
     val pageHost = hostOfWebUrl(pageUrl) ?: return RequestParse.Invalid
     if (isYouTubeHost(pageHost)) return RequestParse.Unsupported(UnsupportedReason.YOUTUBE)
+    if (isGoogleHost(pageHost)) return RequestParse.Unsupported(UnsupportedReason.NOTHING)
     if (isAuthenticationPage(pageUrl)) return RequestParse.Unsupported(UnsupportedReason.NOTHING)
     if (json.isNullOrBlank() || json.length > MAX_JSON_CHARS) return RequestParse.Invalid
     val root = try {
