@@ -150,6 +150,8 @@ object DownloadAnalyzer {
         }
         val detected = kindOf(mime, url)
         val kind = if (detected != FileKind.OTHER) detected else source.kind
+        if (kind != FileKind.VIDEO && kind != FileKind.IMAGE) return Probe.Rejected
+        if (isStickerResource(url, source.label)) return Probe.Rejected
         return Probe.Found(
             AnalyzedFile(
                 source = source,
