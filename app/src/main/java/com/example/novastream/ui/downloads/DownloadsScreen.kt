@@ -97,6 +97,7 @@ import com.example.novastream.download.DownloadsRepository
 import com.example.novastream.download.FileFilter
 import com.example.novastream.download.FileItem
 import com.example.novastream.download.FileKind
+import com.example.novastream.download.PrivateLockType
 import com.example.novastream.download.PrivateStore
 import com.example.novastream.download.SortOrder
 import com.example.novastream.download.SpeedTracker
@@ -106,6 +107,7 @@ import com.example.novastream.download.matches
 import com.example.novastream.download.privateFileItemOf
 import com.example.novastream.download.privateId
 import com.example.novastream.download.savedStatusItemOf
+import com.example.novastream.download.serializePattern
 import com.example.novastream.download.sortItems
 import com.example.novastream.ui.common.CollapsingHeader
 import com.example.novastream.ui.common.EmptyState
@@ -188,6 +190,7 @@ fun DownloadsScreen(
     val metaList by downloadMeta.items.collectAsStateWithLifecycle()
     val privateItems by privateStore.items.collectAsStateWithLifecycle()
     val unlocked by privateStore.unlocked.collectAsStateWithLifecycle()
+    val lockType by privateStore.lock.collectAsStateWithLifecycle()
 
     val tab = if (selectedTab in TAB_DOWNLOADS..TAB_LIBRARY) selectedTab else TAB_DOWNLOADS
 
@@ -265,14 +268,24 @@ fun DownloadsScreen(
         unlockLauncher.launch(intent)
     }
 
+    // Verrou choisi dans l'application (code, schéma ou mot de passe) : l'écran de saisie remplace le verrou du téléphone.
+    var unlocking by remember { mutableStateOf(false) }
+    var changingLock by remember { mutableStateOf(false) }
+    var settingLock by remember { mutableStateOf<PrivateLockType?>(null) }
+
     // Se referme en quittant l'onglet ; l'ouverture est proposée dès qu'on arrive sur l'onglet (ou qu'on y revient).
     LaunchedEffect(tab) {
         selecting = false
         selectedKeys = emptySet()
         if (tab != TAB_PRIVATE) privateStore.lock()
     }
-    LaunchedEffect(tab, unlocked, deviceSecure) {
-        if (tab == TAB_PRIVATE && !unlocked && deviceSecure) askUnlock()
+    LaunchedEffect(tab, unlocked, deviceSecure, lockType) {
+        if (tab == TAB_PRIVATE && !unlocked) {
+            when (lockType) {
+                PrivateLockType.DEVICE -> if (deviceSecure) askUnlock()
+                else -> unlocking = true
+            }
+        }
     }
     // Se referme aussi en quittant l'écran, sauf pour lire un fichier privé : le retour du lecteur retrouve l'espace ouvert.
     val keepUnlocked = remember { BooleanArray(1) }
@@ -441,8 +454,12 @@ fun DownloadsScreen(
         } else {
             add(
                 RowAction(labelPrivate, Icons.Outlined.Lock) {
-                    // Sans verrouillage d'écran, rien ne protégerait l'espace privé : on n'y cache pas de fichier.
-                    if (deviceSecure) moving = item else toast(R.string.files_private_no_lock_message)
+                    // Sans verrou (celui du téléphone ou celui choisi dans l'appli), rien ne protégerait l'espace privé.
+                    val protected = when (lockType) {
+                        PrivateLockType.DEVICE -> deviceSecure
+                        else -> true
+                    }
+                    if (protected) moving = item else toast(R.string.files_private_no_lock_message)
                 }
             )
         }
@@ -562,8 +579,14 @@ fun DownloadsScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 privateLocked -> PrivateLocked(
+                    lockType = lockType,
                     deviceSecure = deviceSecure,
-                    onUnlock = { askUnlock() },
+                    onUnlock = {
+                        when (lockType) {
+                            PrivateLockType.DEVICE -> askUnlock()
+                            else -> unlocking = true
+                        }
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> LazyColumn(
@@ -572,7 +595,9 @@ fun DownloadsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (tab == TAB_PRIVATE) {
-                        item(key = "private_bar") { PrivateBar(onLock = { privateStore.lock() }) }
+                        item(key = "private_bar") {
+                            PrivateBar(onLock = { privateStore.lock() }, onChangeLock = { changingLock = true })
+                        }
                     }
                     if (tab == TAB_DOWNLOADS && activeItems.isNotEmpty()) {
                         item(key = "active_header") {
@@ -671,6 +696,63 @@ fun DownloadsScreen(
                 TextButton(onClick = { moving = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
+    }
+
+
+    if (unlocking) {
+        PrivateUnlockDialog(
+            type = lockType,
+            check = { value -> privateStore.verify(value) },
+            checkPattern = { cells ->
+                val serialized = serializePattern(cells)
+                serialized != null && privateStore.verify(serialized)
+            },
+            onUnlocked = {
+                privateStore.unlock()
+                unlocking = false
+            },
+            onDismiss = { unlocking = false }
+        )
+    }
+
+    if (changingLock) {
+        PrivateLockChoiceDialog(
+            current = lockType,
+            onPick = { type ->
+                changingLock = false
+                if (type == PrivateLockType.DEVICE) {
+                    if (deviceSecure) {
+                        privateStore.setLock(PrivateLockType.DEVICE, null)
+                    } else {
+                        toast(R.string.files_private_no_lock_message)
+                    }
+                } else {
+                    settingLock = type
+                }
+            },
+            onDismiss = { changingLock = false }
+        )
+    }
+
+    settingLock?.let { type ->
+        if (type == PrivateLockType.PATTERN) {
+            PrivatePatternSetupDialog(
+                onSet = { cells ->
+                    privateStore.setLock(type, serializePattern(cells))
+                    settingLock = null
+                },
+                onDismiss = { settingLock = null }
+            )
+        } else {
+            PrivateSecretSetupDialog(
+                type = type,
+                onSet = { secret ->
+                    privateStore.setLock(type, secret)
+                    settingLock = null
+                },
+                onDismiss = { settingLock = null }
+            )
+        }
     }
 
     if (toDelete.isNotEmpty()) {
@@ -804,9 +886,14 @@ private fun EmptyForTab(tab: Int) {
     EmptyState(icon = icon, title = stringResource(title), message = stringResource(message))
 }
 
-/** L'onglet « Privé » tant qu'il est fermé : explication, et bouton pour ouvrir avec le code du téléphone. */
+/** L'onglet « Privé » tant qu'il est fermé : explication, et bouton pour ouvrir (verrou du téléphone ou verrou choisi). */
 @Composable
-private fun PrivateLocked(deviceSecure: Boolean, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+private fun PrivateLocked(
+    lockType: PrivateLockType,
+    deviceSecure: Boolean,
+    onUnlock: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier.padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -831,15 +918,20 @@ private fun PrivateLocked(deviceSecure: Boolean, onUnlock: () -> Unit, modifier:
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(8.dp))
+        val message = when {
+            lockType == PrivateLockType.PIN -> R.string.files_private_locked_pin_message
+            lockType == PrivateLockType.PATTERN -> R.string.files_private_locked_pattern_message
+            lockType == PrivateLockType.PASSWORD -> R.string.files_private_locked_password_message
+            deviceSecure -> R.string.files_private_locked_message
+            else -> R.string.files_private_no_lock_message
+        }
         Text(
-            stringResource(
-                if (deviceSecure) R.string.files_private_locked_message else R.string.files_private_no_lock_message
-            ),
+            stringResource(message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        if (deviceSecure) {
+        if (lockType != PrivateLockType.DEVICE || deviceSecure) {
             Spacer(Modifier.height(20.dp))
             Button(onClick = onUnlock) { Text(stringResource(R.string.files_private_unlock)) }
         }
@@ -848,7 +940,7 @@ private fun PrivateLocked(deviceSecure: Boolean, onUnlock: () -> Unit, modifier:
 
 /** La barre en tête de l'espace privé ouvert, avec le bouton pour le refermer tout de suite. */
 @Composable
-private fun PrivateBar(onLock: () -> Unit) {
+private fun PrivateBar(onLock: () -> Unit, onChangeLock: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
             .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
@@ -867,6 +959,7 @@ private fun PrivateBar(onLock: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
+        TextButton(onClick = onChangeLock) { Text(stringResource(R.string.files_private_lock_type)) }
         TextButton(onClick = onLock) { Text(stringResource(R.string.files_private_lock)) }
     }
 }
