@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
+import com.example.novastream.download.isAuthenticationPage
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.allowsSubFrameLoad
@@ -177,8 +178,8 @@ private class FileChooserHolder {
  * [allowPopups] : navigateur intégré seulement. Les fenêtres demandées par un geste de la personne depuis une page https
  * s'ouvrent : fenêtre visible reliée à la page pour les connexions ([BrowserState.popup]), ou adresse chargée dans la page
  * pour un lien target=_blank. Sans cela (onglet Shorts), toute demande de fenêtre est refusée.
- * [downloads] : navigateur intégré seulement. Pose un bouton de téléchargement rond et rouge sur les images, vidéos, sons et
- * fichiers de la page (jamais sur YouTube) et transmet les téléchargements demandés par la page ; voir [DownloadHooks].
+ * [downloads] : navigateur intégré seulement. Pose un bouton de téléchargement rond et rouge sur les images et vidéos éligibles
+ * (jamais sur YouTube ni sur les pages d'authentification) et transmet les demandes validées ; voir [DownloadHooks].
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -272,8 +273,20 @@ fun NovaWebView(
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
                 val bridge = if (downloadScript == null) null else DownloadBridge(
                     // Le pont ne fait qu'ouvrir la feuille de choix ; l'adresse de la page est lue ici, jamais prise dans le message.
-                    onMessage = { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
-                    onStatus = { files, buttons -> downloadHooks?.onStatus?.invoke(files, buttons) }
+                    onMessage = { json ->
+                        val pageUrl = web.url
+                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl)) {
+                            downloadHooks?.onRequest?.invoke(json, pageUrl)
+                        }
+                    },
+                    onStatus = { files, buttons ->
+                        val pageUrl = web.url
+                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl)) {
+                            downloadHooks?.onStatus?.invoke(files, buttons)
+                        } else {
+                            downloadHooks?.onStatus?.invoke(0, 0)
+                        }
+                    }
                 )
                 if (bridge != null && downloadScript != null) {
                     addJavascriptInterface(bridge, DOWNLOAD_BRIDGE_NAME)
@@ -283,13 +296,14 @@ fun NovaWebView(
                 fun injectDownloadButtons(view: WebView?, pageUrl: String?) {
                     val code = downloadScript ?: return
                     val target = view ?: return
-                    if (!canOfferDownloads(pageUrl ?: target.url)) return
+                    val currentPage = pageUrl ?: target.url
+                    if (!canOfferDownloads(currentPage) || isAuthenticationPage(currentPage)) return
                     target.evaluateJavascript(code, null)
                 }
                 setDownloadListener { fileUrl, _, disposition, mimeType, _ ->
                     val hooks = downloadHooks
                     val page = web.url
-                    if (hooks != null && canOfferDownloads(page)) {
+                    if (hooks != null && canOfferDownloads(page) && !isAuthenticationPage(page) && bridge?.isAuthenticationPage != true) {
                         hooks.onFile(fileUrl, mimeType, disposition, page)
                     } else {
                         downloadBlocked()
@@ -317,6 +331,8 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        bridge?.resetAuthenticationPage()
+                        if (isAuthenticationPage(url)) bridge?.setAuthenticationPage(true)
                         state.diagnostics = emptyList()
                         val facebookPage = isFacebookDiagnosticUrl(url)
                         val activeUserAgent = view?.settings?.userAgentString.orEmpty()

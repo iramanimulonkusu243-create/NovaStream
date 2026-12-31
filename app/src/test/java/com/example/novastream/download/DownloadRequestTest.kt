@@ -51,9 +51,38 @@ class DownloadRequestTest {
     }
 
     @Test
-    fun lIndiceDeFamilleServQuandLAdresseNEnDitRien() {
-        val request = ready(body(item("https://a.com/stream/123", "", "", "audio")))
-        assertEquals(FileKind.AUDIO, request.sources[0].kind)
+    fun seulsLesVideosEtLesImagesSontAcceptes() {
+        val request = ready(
+            body(
+                item("https://a.com/video.mp4", "", "", "video"),
+                item("https://a.com/photo.jpg", "", "", "image"),
+                item("https://a.com/audio.mp3", "", "", "audio"),
+                item("https://a.com/report.pdf", "", "", "file"),
+                item("https://a.com/archive.zip", "", "", "file")
+            )
+        )
+        assertEquals(2, request.sources.size)
+        assertEquals(listOf(FileKind.VIDEO, FileKind.IMAGE), request.sources.map { it.kind })
+    }
+
+    @Test
+    fun lesStickersEtEmojisSontExclus() {
+        val result = parseDownloadRequest(
+            body(
+                item("https://cdn.example.org/stickers/hello.webp", "Sticker", "image/webp", "image"),
+                item("https://cdn.example.org/emoji/smile.png", "Emoji", "image/png", "image"),
+                item("https://cdn.example.org/photo.jpg", "Photo", "image/jpeg", "image")
+            ),
+            page
+        )
+        assertTrue(result is RequestParse.Ready)
+        assertEquals(listOf("https://cdn.example.org/photo.jpg"), (result as RequestParse.Ready).request.sources.map { it.url })
+    }
+
+    @Test
+    fun unIndiceAudioOuDocumentNePeutPasFairePasserUnFichierInconnu() {
+        val result = parseDownloadRequest(body(item("https://a.com/unknown", "", "", "audio")), page)
+        assertEquals(RequestParse.Unsupported(UnsupportedReason.NOTHING), result)
     }
 
     @Test
@@ -139,13 +168,15 @@ class DownloadRequestTest {
     }
 
     @Test
-    fun unLienDeFichierDonneUneDemandeAUneVersion() {
+    fun unLienDeDocumentEstRefuse() {
         val result = requestForLink(page, "http://a.com/files/rapport.pdf", "application/pdf", "attachment; filename=\"Rapport 2026.pdf\"")
-        assertTrue(result is RequestParse.Ready)
-        val request = (result as RequestParse.Ready).request
-        assertEquals(listOf("https://a.com/files/rapport.pdf"), request.sources.map { it.url })
-        assertEquals(FileKind.DOCUMENT, request.sources[0].kind)
-        assertEquals("Rapport 2026", request.title)
+        assertEquals(RequestParse.Unsupported(UnsupportedReason.NOTHING), result)
+    }
+
+    @Test
+    fun unLienVideoOuImageEstAccepteParLeListenerNatif() {
+        assertTrue(requestForLink(page, "https://a.com/video.mp4", "video/mp4", null) is RequestParse.Ready)
+        assertTrue(requestForLink(page, "https://a.com/photo.jpg", "image/jpeg", null) is RequestParse.Ready)
     }
 
     @Test

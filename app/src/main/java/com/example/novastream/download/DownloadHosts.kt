@@ -65,10 +65,47 @@ fun isFacebookHost(host: String?): Boolean {
     return FACEBOOK_DOMAINS.any { name == it || name.endsWith(".$it") }
 }
 
-/** Vrai pour une adresse http(s) qui n'est ni YouTube ni Facebook : seules celles-là peuvent proposer un téléchargement. */
+/**
+ * Vrai pour une page d'authentification (connexion, inscription ou récupération de compte), quel que soit le site.
+ * La détection porte sur les segments du chemin, pas sur le nom d'hôte ni sur le texte arbitraire de la page.
+ */
+fun isAuthenticationPage(url: String?): Boolean {
+    val text = url?.trim().orEmpty()
+    if (hostOfWebUrl(text) == null) return false
+    val afterAuthority = text.substringAfter("://").substringAfter('/', "")
+    val path = "/" + afterAuthority.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+    val segments = path.split('/').filter { it.isNotBlank() }
+    val authSegments = setOf(
+        "login", "log-in", "signin", "sign-in", "signup", "sign-up",
+        "register", "registration", "inscription", "connexion",
+        "auth", "oauth", "authenticate", "authentication",
+        "forgot-password", "password-reset", "reset-password",
+        "recover", "recovery", "mot-de-passe-oublie", "users_sign_in", "users_sign_up"
+    )
+    return segments.any { it in authSegments }
+}
+
+/**
+ * Pages et services Web appartenant à Google (Search, Images, Lens, Drive, Photos,
+ * Maps, Traduction, comptes, etc.), y compris les domaines nationaux et leurs sous-domaines.
+ */
+fun isGoogleHost(host: String?): Boolean {
+    val name = host?.trim()?.trimEnd('.')?.lowercase(Locale.ROOT).orEmpty()
+    if (name.isEmpty()) return false
+    val googleCountryDomain = Regex("""(^|\.)google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$""")
+    if (googleCountryDomain.containsMatchIn(name)) return true
+    val googleOwnedDomains = listOf(
+        "googleusercontent.com", "gstatic.com", "googleapis.com",
+        "googleadservices.com", "googlesyndication.com", "google-analytics.com",
+        "withgoogle.com", "blog.google"
+    )
+    return googleOwnedDomains.any { name == it || name.endsWith(".$it") }
+}
+
+/** Vrai pour une adresse http(s) qui peut proposer un téléchargement sur une page ordinaire. */
 fun canOfferDownloads(url: String?): Boolean {
     val host = hostOfWebUrl(url) ?: return false
-    return !isYouTubeHost(host) && !isFacebookHost(host)
+    return !isYouTubeHost(host) && !isFacebookHost(host) && !isGoogleHost(host) && !isAuthenticationPage(url)
 }
 
 /** L'adresse en https : NovaStream ne charge que du https (http devient https, le reste est refusé : null). */

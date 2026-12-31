@@ -63,6 +63,8 @@ private val MIME_SHAPE = Regex("""^[a-z0-9][a-z0-9.+-]{0,40}/[a-z0-9][a-z0-9.+-]
 fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
     val pageHost = hostOfWebUrl(pageUrl) ?: return RequestParse.Invalid
     if (isYouTubeHost(pageHost)) return RequestParse.Unsupported(UnsupportedReason.YOUTUBE)
+    if (isGoogleHost(pageHost)) return RequestParse.Unsupported(UnsupportedReason.NOTHING)
+    if (isAuthenticationPage(pageUrl)) return RequestParse.Unsupported(UnsupportedReason.NOTHING)
     if (json.isNullOrBlank() || json.length > MAX_JSON_CHARS) return RequestParse.Invalid
     val root = try {
         JSONObject(json)
@@ -97,19 +99,17 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
             continue
         }
         if (sources.any { it.url == url }) continue
+        val label = item.optString("label").replace(Regex("""\s+"""), " ").trim().take(40)
+        if (isStickerResource(url, label)) continue
         val hint = when (item.optString("kind")) {
             "video" -> FileKind.VIDEO
-            "audio" -> FileKind.AUDIO
             "image" -> FileKind.IMAGE
             else -> FileKind.OTHER
         }
         val detected = kindOf(mime, url)
-        sources += DownloadSource(
-            url = url,
-            label = item.optString("label").replace(Regex("""\s+"""), " ").trim().take(40),
-            mimeType = mime,
-            kind = if (detected == FileKind.OTHER) hint else detected
-        )
+        val finalKind = if (detected == FileKind.OTHER) hint else detected
+        if (finalKind != FileKind.VIDEO && finalKind != FileKind.IMAGE) continue
+        sources += DownloadSource(url = url, label = label, mimeType = mime, kind = finalKind)
     }
     if (sources.isEmpty()) {
         val reason = when {

@@ -95,3 +95,10 @@ fun extensionForMime(mimeType: String?): String =
         "application/zip" -> "zip"
         else -> ""
     }
+
+
+/** Ressource explicitement identifiée comme sticker, emoji ou réaction plutôt que média de contenu. */
+fun isStickerResource(url: String, label: String = ""): Boolean {
+    val marker = Regex("""(sticker|emoji|emoticon|reaction|giphy|tenor)""", RegexOption.IGNORE_CASE)
+    return marker.containsMatchIn(url) || marker.containsMatchIn(label)
+}

@@ -18,10 +18,29 @@ class DownloadBridge(
     private val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    var isAuthenticationPage: Boolean = false
+        private set
+
     private var lastAcceptedAt = 0L
     private var statusPending = false
     private var latestFiles = 0
     private var latestButtons = 0
+
+    // Le document principal signale aussi les formulaires de connexion dont l'URL ne contient pas « login ».
+    @JavascriptInterface
+    fun setAuthenticationPage(value: Boolean) {
+        // Une page Web peut signaler « authentification », mais ne peut pas lever elle-même ce verrou.
+        if (value) {
+            isAuthenticationPage = true
+            mainHandler.post { onStatus(0, 0) }
+        }
+    }
+
+    /** Réinitialisé uniquement par l'application au début d'une nouvelle navigation principale. */
+    fun resetAuthenticationPage() {
+        isAuthenticationPage = false
+    }
 
     // Appelé par WebView sur un fil à lui, jamais sur le fil principal.
     @JavascriptInterface
@@ -33,8 +52,8 @@ class DownloadBridge(
     @JavascriptInterface
     fun status(files: Int, buttons: Int) {
         synchronized(this) {
-            latestFiles = files.coerceIn(0, MAX_COUNT)
-            latestButtons = buttons.coerceIn(0, MAX_COUNT)
+            latestFiles = if (isAuthenticationPage) 0 else files.coerceIn(0, MAX_COUNT)
+            latestButtons = if (isAuthenticationPage) 0 else buttons.coerceIn(0, MAX_COUNT)
             if (statusPending) return
             statusPending = true
         }
@@ -55,6 +74,7 @@ class DownloadBridge(
      * Cette méthode n'a pas l'annotation de WebView : la page ne peut pas l'appeler elle-même.
      */
     fun accept(json: String?) {
+        if (isAuthenticationPage) return
         val text = json ?: return
         if (text.length > MAX_MESSAGE_CHARS) return
         val now = SystemClock.elapsedRealtime()

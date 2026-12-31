@@ -47,6 +47,16 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var protocol = String(location.protocol || '');
     if (protocol !== 'http:' && protocol !== 'https:') { return; }
     var hostName = String(location.hostname || '').toLowerCase();
+    var pathName = String(location.pathname || '').toLowerCase();
+    var authRoute = /(^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|registration|inscription|connexion|auth|oauth|authenticate|authentication|forgot-password|password-reset|reset-password|recover|recovery|mot-de-passe-oublie)(\/|$)/i.test(pathName);
+    var passwordForm = !!document.querySelector('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+    if (window.top === window) {
+      try { if (window.NovaDownload && window.NovaDownload.setAuthenticationPage) window.NovaDownload.setAuthenticationPage(authRoute || passwordForm); } catch (authBridgeError) { }
+    }
+    if (authRoute || passwordForm) { return; }
+    var googleHost = /(^|\.)google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/i.test(hostName) ||
+      /(^|\.)(googleusercontent\.com|gstatic\.com|googleapis\.com|googleadservices\.com|googlesyndication\.com|google-analytics\.com|withgoogle\.com|blog\.google)$/i.test(hostName);
+    if (googleHost) { return; }
     if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch|fb\.com|fbcdn\.net|fbsbx\.com|fbsbx\.net|messenger\.com|m\.me)$/.test(hostName)) { return; }
     window.__novaDownloads = true;
   } catch (guardError) { return; }
@@ -69,10 +79,11 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var MAX_ITEMS = 12;
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var IS_TOP = (window.top === window);
-    var SELECTOR = 'img,video,audio,a[href],a[download],embed[src],object[data],iframe[src]';
+    var SELECTOR = 'img,video,a[href],a[download]';
 
-    var EXT = /\.(mp4|m4v|mkv|webm|avi|mov|wmv|flv|3gp|3g2|mpg|mpeg|ogv|mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|amr|mka|jpg|jpeg|png|gif|webp|bmp|svg|avif|heic|heif|pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|rtf|csv|epub|mobi|zip|rar|7z|tar|gz|tgz|bz2|xz|iso|apk|xapk|apks)$/i;
+    var VIDEO_EXT = /\.(mp4|m4v|mkv|webm|avi|mov|wmv|flv|3gp|3g2|mpg|mpeg|ogv)$/i;
     var IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i;
+    var STICKER_HINT = /(sticker|stickers|emoji|emoticon|reaction|giphy|tenor)/i;
     // Lien dont le texte dit « Télécharger » / « Download »… (les noms au pluriel et « téléchargement » ne comptent pas).
     var DL_LATIN = /\b(t.l.charger|download|descargar|baixar|scarica|herunterladen|indir|unduh)\b/i;
     var DL_OTHER = /(\u0441\u043a\u0430\u0447\u0430\u0442\u044c|\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c|\u4e0b\u8f7d|\u4e0b\u8f09|\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9|\ub2e4\uc6b4\ub85c\ub4dc|\u062a\u062d\u0645\u064a\u0644|\u062a\u0646\u0632\u064a\u0644)/;
@@ -129,7 +140,7 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       return '';
     }
     // Libellé de qualité d'une version : « 720 », « HD »… Le titre d'une balise <source> en tient lieu chez certains lecteurs ;
-    // celui d'une balise <video> ou <audio> est le titre du contenu, pas une qualité.
+    // celui d'une balise <video> est le titre du contenu, pas une qualité.
     function labelOf(node, withTitle) {
       var names = ['data-quality', 'data-res', 'data-height', 'res', 'size', 'label', 'data-label'];
       if (withTitle) { names.push('title'); }
@@ -188,45 +199,40 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     }
 
     // ----- Quels éléments reçoivent un bouton -----
+    function isStickerAsset(url, label) {
+      return STICKER_HINT.test(String(url || '') + ' ' + String(label || ''));
+    }
     function isFileLink(a) {
       var raw = a.getAttribute('href') || '';
       if (!raw || raw.charAt(0) === '#' || NOT_WEB.test(raw)) { return false; }
-      var named = a.hasAttribute('download');
       var wraps = false;
       try { wraps = !!a.querySelector('img,video,picture'); } catch (e) { }
-      if (wraps && !named) { return false; }       // l'image ou la vidéo du lien a son propre bouton
-      if (named) { return true; }
+      if (wraps) { return false; }
       var full = abs(raw);
       if (!/^https?:/i.test(full)) { return false; }
       var p = parts(full);
-      if (EXT.test(p.path)) { return true; }
-      var type = a.getAttribute('type') || '';
-      if (/^(video|audio)\//i.test(type) || /^application\/(pdf|zip|octet-stream|x-|vnd\.|msword|epub)/i.test(type)) { return true; }
-      if (STORE_HOST.test(p.host)) { return false; }
-      if (HREF_PATH.test(p.path) || HREF_QUERY.test(p.search)) { return true; }
-      var text = String(a.getAttribute('aria-label') || a.getAttribute('title') || a.textContent || '').replace(/\s+/g, ' ').trim();
-      return text.length > 0 && text.length <= 40 && (DL_LATIN.test(text) || DL_OTHER.test(text));
+      var label = a.getAttribute('aria-label') || a.getAttribute('title') || a.textContent;
+      if (isStickerAsset(full, label)) { return false; }
+      var type = String(a.getAttribute('type') || '').toLowerCase();
+      return VIDEO_EXT.test(p.path) || IMAGE_EXT.test(p.path) || /^video\//.test(type) || /^image\/(jpeg|png|gif|webp|bmp|avif|heic|heif)$/.test(type);
     }
     function isCandidate(el) {
       var tag = el.tagName;
-      if (tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IMG') { return true; }
+      if (tag === 'VIDEO' || tag === 'IMG') {
+        var source = tag === 'VIDEO' ? (el.currentSrc || el.getAttribute('src') || '') : (el.currentSrc || el.src || '');
+        var label = tag === 'IMG' ? (el.getAttribute('alt') || el.getAttribute('title') || el.className || '') : '';
+        return !isStickerAsset(source, label);
+      }
       if (tag === 'A') { return isFileLink(el); }
-      if (tag === 'EMBED') { return EXT.test(pathOf(el.getAttribute('src'))); }
-      if (tag === 'OBJECT') { return EXT.test(pathOf(el.getAttribute('data'))); }
-      if (tag === 'IFRAME') { return EXT.test(pathOf(el.getAttribute('src'))); }
       return false;
     }
-    // Fichier « sûr » : vidéo, son, document intégré, ou lien dont l'adresse ou la balise dit clairement que c'est un fichier.
-    // Les images et les liens devinés d'après leur texte (« Télécharger ») n'en font pas partie : ils reçoivent leur bouton
-    // quand ils sont à l'écran, mais n'appellent pas le bouton flottant de l'application quand on est loin d'eux.
     function isStrong(el) {
-      var tag = el.tagName;
-      if (tag === 'IMG') { return false; }
-      if (tag !== 'A') { return true; }
-      if (el.hasAttribute('download')) { return true; }
-      var type = el.getAttribute('type') || '';
-      if (/^(video|audio)\//i.test(type) || /^application\/(pdf|zip|octet-stream|x-|vnd\.|msword|epub)/i.test(type)) { return true; }
-      return EXT.test(parts(abs(el.getAttribute('href') || '')).path);
+      if (el.tagName === 'VIDEO') { return true; }
+      if (el.tagName === 'IMG') { return false; }
+      if (el.tagName !== 'A') { return false; }
+      var full = abs(el.getAttribute('href') || '');
+      var type = String(el.getAttribute('type') || '').toLowerCase();
+      return VIDEO_EXT.test(parts(full).path) || IMAGE_EXT.test(parts(full).path) || /^video\//.test(type) || /^image\/(jpeg|png|gif|webp|bmp|avif|heic|heif)$/.test(type);
     }
     // Assez grand pour être un vrai contenu (pas une icône, un pixel de suivi ou un lien invisible).
     function sizeOk(el, rect) {
@@ -298,7 +304,18 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       }
       records = keep;
     }
+    function isAuthenticationDocument() {
+      try {
+        var path = String(location.pathname || '').toLowerCase();
+        if (/(^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|registration|inscription|connexion|auth|oauth|authenticate|authentication|forgot-password|password-reset|reset-password|recover|recovery|mot-de-passe-oublie)(\/|$)/i.test(path)) return true;
+        return !!document.querySelector('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+      } catch (e) { return false; }
+    }
     function scan() {
+      if (isAuthenticationDocument()) {
+        for (var j = 0; j < records.length; j++) { dropButton(records[j]); }
+        return;
+      }
       scans++;
       if (scans % 12 === 1) { rejected = makeSet(); }
       var nodes = [];
@@ -332,8 +349,8 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
         var full = abs(url);
         if (full) { items.push({ url: full, label: String(label || ''), type: String(type || ''), kind: itemKind }); }
       }
-      if (tag === 'VIDEO' || tag === 'AUDIO') {
-        kind = tag === 'VIDEO' ? 'video' : 'audio';
+      if (tag === 'VIDEO') {
+        kind = 'video';
         add(el.currentSrc || el.getAttribute('src'), labelOf(el, false), '', kind);
         var sources = el.querySelectorAll('source');
         for (var i = 0; i < sources.length; i++) {
@@ -345,7 +362,8 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       } else if (tag === 'IMG') {
         kind = 'image';
         var shown = el.currentSrc || el.src;
-        add(shown, el.naturalWidth ? el.naturalWidth + ' px' : '', '', 'image');
+        var imageLabel = el.getAttribute('alt') || el.getAttribute('title') || '';
+        add(shown, imageLabel || (el.naturalWidth ? el.naturalWidth + ' px' : ''), '', 'image');
         var best = '';
         var bestWidth = 0;
         String(el.getAttribute('srcset') || '').split(',').forEach(function (part) {
@@ -355,19 +373,10 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
         });
         if (best) { add(best, bestWidth + ' px', '', 'image'); }
         var link = el.closest ? el.closest('a[href]') : null;
-        if (link && (IMAGE_EXT.test(pathOf(link.getAttribute('href'))) || link.hasAttribute('download'))) {
+        if (link && IMAGE_EXT.test(pathOf(link.getAttribute('href'))) && !isStickerAsset(link.getAttribute('href'), link.getAttribute('aria-label') || link.getAttribute('title'))) {
           add(link.getAttribute('href'), 'Original', '', 'image');
         }
         title = el.getAttribute('alt') || el.getAttribute('title') || '';
-      } else if (tag === 'EMBED') {
-        add(el.getAttribute('src'), '', el.getAttribute('type'), 'file');
-        title = el.getAttribute('title') || '';
-      } else if (tag === 'OBJECT') {
-        add(el.getAttribute('data'), '', el.getAttribute('type'), 'file');
-        title = el.getAttribute('title') || '';
-      } else if (tag === 'IFRAME') {
-        add(el.getAttribute('src'), '', '', 'file');
-        title = el.getAttribute('title') || '';
       } else {
         var named = el.getAttribute('download');
         add(el.getAttribute('href'), '', el.getAttribute('type'), 'file');
