@@ -44,8 +44,8 @@ class DownloadBridge(
     @JavascriptInterface
     fun status(files: Int, buttons: Int) {
         synchronized(this) {
-            latestFiles = files.coerceIn(0, MAX_COUNT)
-            latestButtons = buttons.coerceIn(0, MAX_COUNT)
+            latestFiles = if (isAuthenticationPage) 0 else files.coerceIn(0, MAX_COUNT)
+            latestButtons = if (isAuthenticationPage) 0 else buttons.coerceIn(0, MAX_COUNT)
             if (statusPending) return
             statusPending = true
         }
