@@ -258,11 +258,15 @@ fun NovaWebView(
                     setAcceptCookie(true)
                     setAcceptThirdPartyCookies(web, true)
                 }
-                val activeUserAgent = settings.userAgentString.orEmpty()
+                val nativeUserAgent = settings.userAgentString.orEmpty()
+                // Expérience ciblée Facebook : retirer uniquement le marqueur WebView et le jeton historique
+                // Version/4.0, sans inventer une autre version de Chrome ni modifier le moteur Chromium.
+                val facebookCompatibleUserAgent = nativeUserAgent
+                    .replace(Regex(";\\s*wv", RegexOption.IGNORE_CASE), "")
+                    .replace("Version/4.0 ", "")
                 val engineVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"
                 } else "version Android non exposée"
-                val userAgentDiagnostic = "Moteur Web $engineVersion · marqueur ; wv=${activeUserAgent.contains("; wv", ignoreCase = true)} · UA natif conservé"
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -314,8 +318,22 @@ fun NovaWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         state.diagnostics = emptyList()
-                        if (isFacebookDiagnosticUrl(url)) {
-                            state.recordDiagnostic(userAgentDiagnostic)
+                        val facebookPage = isFacebookDiagnosticUrl(url)
+                        val activeUserAgent = view?.settings?.userAgentString.orEmpty()
+                        if (facebookPage && activeUserAgent.contains("; wv", ignoreCase = true)) {
+                            // Recharger une seule fois avec l'UA mobile Chromium sans le marqueur ; wv.
+                            // Le test est limité à Facebook ; l'UA natif est restauré hors Facebook.
+                            view?.settings?.userAgentString = facebookCompatibleUserAgent
+                            state.recordDiagnostic("UA expérimental Facebook · marqueur ; wv retiré")
+                            view?.stopLoading()
+                            view?.reload()
+                            return
+                        }
+                        if (!facebookPage && view?.settings?.userAgentString != nativeUserAgent) {
+                            view?.settings?.userAgentString = nativeUserAgent
+                        }
+                        if (facebookPage) {
+                            state.recordDiagnostic("Moteur Web $engineVersion · marqueur ; wv=${view?.settings?.userAgentString.orEmpty().contains("; wv", ignoreCase = true)}")
                             state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
                         }
                         state.loading = true
