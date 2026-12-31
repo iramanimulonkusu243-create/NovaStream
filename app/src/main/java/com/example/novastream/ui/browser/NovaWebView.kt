@@ -275,7 +275,7 @@ fun NovaWebView(
                     // Le pont ne fait qu'ouvrir la feuille de choix ; l'adresse de la page est lue ici, jamais prise dans le message.
                     onMessage = { json ->
                         val pageUrl = web.url
-                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl) && bridge?.isAuthenticationPage != true) {
+                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl)) {
                             downloadHooks?.onRequest?.invoke(json, pageUrl)
                         }
                     },
