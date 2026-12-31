@@ -54,6 +54,9 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       try { if (window.NovaDownload && window.NovaDownload.setAuthenticationPage) window.NovaDownload.setAuthenticationPage(authRoute || passwordForm); } catch (authBridgeError) { }
     }
     if (authRoute || passwordForm) { return; }
+    var googleHost = /(^|\.)google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/i.test(hostName) ||
+      /(^|\.)(googleusercontent\.com|gstatic\.com|googleapis\.com|googleadservices\.com|googlesyndication\.com|google-analytics\.com|withgoogle\.com|blog\.google)$/i.test(hostName);
+    if (googleHost) { return; }
     if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch|fb\.com|fbcdn\.net|fbsbx\.com|fbsbx\.net|messenger\.com|m\.me)$/.test(hostName)) { return; }
     window.__novaDownloads = true;
   } catch (guardError) { return; }
