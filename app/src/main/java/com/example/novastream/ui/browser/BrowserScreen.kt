@@ -325,7 +325,13 @@ fun BrowserScreen(
                         }
                     )
                 }
-                if (bareTest) BareWebViewTest(url = "https://m.facebook.com/", onClose = { bareTest = false })
+                if (bareTest) {
+                    BareWebViewTest(
+                        startUrl = "https://m.facebook.com/",
+                        engineLine = engineLine,
+                        onClose = { bareTest = false }
+                    )
+                }
             }
 
             Surface(color = MaterialTheme.colorScheme.surface) {

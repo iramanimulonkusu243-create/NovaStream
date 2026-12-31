@@ -8,6 +8,7 @@ import android.net.http.SslError
 import android.util.Log
 import android.os.Build
 import android.os.Message
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -305,6 +306,8 @@ fun NovaWebView(
                     }
                 }
 
+                // Diagnostic Facebook : instant du début de chargement, pour dater le premier affichage et la fin.
+                var diagnosticStartedAt = 0L
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
@@ -328,6 +331,7 @@ fun NovaWebView(
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         state.diagnostics = emptyList()
                         if (isFacebookDiagnosticUrl(url)) {
+                            diagnosticStartedAt = SystemClock.elapsedRealtime()
                             state.recordDiagnostic(userAgentDiagnostic)
                             state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
                         }
@@ -350,16 +354,22 @@ fun NovaWebView(
 
                     // Premier affichage de la page : le script du bouton se lance déjà, sans attendre la fin du chargement.
                     override fun onPageCommitVisible(view: WebView?, url: String?) {
+                        if (isFacebookDiagnosticUrl(url)) {
+                            // Si cette ligne manque dans le diagnostic, le moteur n'a jamais dessiné la page.
+                            state.recordDiagnostic("Premier affichage · ${diagnosticAddress(url)} · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
+                        }
                         injectDownloadButtons(view, url)
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
                         if (isFacebookDiagnosticUrl(url)) {
-                            state.recordDiagnostic("Fin chargement · ${Uri.parse(url).host} · progression=${view?.progress ?: 0}%")
+                            state.recordDiagnostic("Fin chargement · ${Uri.parse(url).host} · progression=${view?.progress ?: 0}% · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
                         }
                         if (view != null && isFacebookDiagnosticUrl(url)) {
-                            // « Blanche » veut-elle dire « vide » (0 élément) ou « présente mais invisible » ? Deux mesures.
+                            // « Blanche » veut-elle dire « vide » (0 élément) ou « présente mais invisible » ? Trois mesures, chacune
+                            // avec le contenu (« Page ») et ce qui est réellement affiché (« Vue »).
+                            view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "1,5 s") }, 1500L)
                             view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "4 s") }, 4000L)
                             view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "10 s") }, 10000L)
                         }

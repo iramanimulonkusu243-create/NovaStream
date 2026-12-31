@@ -4,6 +4,11 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.SystemClock
+import android.view.View
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -25,6 +30,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +102,64 @@ internal const val DOM_PROBE_SCRIPT: String = """
 })()
 """
 
+/**
+ * Lit ce qui est réellement affiché : taille et visibilité du corps de la page, premiers éléments, élément au centre de
+ * l'écran, champs de saisie visibles. Il sert à distinguer « présente mais cachée » de « présente mais non dessinée ».
+ * Aucun texte de la page n'est lu : seulement des tailles, des compteurs et des noms de balises ou de classes.
+ */
+internal const val VIEW_PROBE_SCRIPT: String = """
+(function () {
+  try {
+    var d = document, b = d.body, h = d.documentElement;
+    if (!b || !h) { return 'pas de corps'; }
+    function box(el) {
+      var r = el.getBoundingClientRect();
+      return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height);
+    }
+    function look(el) {
+      var s = getComputedStyle(el);
+      return s.display + '/' + s.visibility + '/' + s.opacity;
+    }
+    function name(el) {
+      var id = el.id ? '#' + String(el.id).slice(0, 24) : '';
+      var cls = '';
+      if (typeof el.className === 'string' && el.className.trim()) { cls = '.' + el.className.trim().split(/\s+/)[0].slice(0, 24); }
+      return el.tagName + id + cls;
+    }
+    var w = window.innerWidth, v = window.innerHeight;
+    var mid = d.elementFromPoint(w / 2, v / 2);
+    var midText = 'aucun';
+    if (mid) {
+      var ms = getComputedStyle(mid);
+      midText = name(mid) + ' ' + ms.position + ' ' + ms.backgroundColor + ' ' + look(mid);
+    }
+    var fields = d.querySelectorAll('input'), shown = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var fr = fields[i].getBoundingClientRect();
+      if (fr.width > 0 && fr.height > 0 && fields[i].type !== 'hidden') { shown++; }
+    }
+    var kids = [], skip = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1 };
+    for (var j = 0; j < b.children.length && kids.length < 4; j++) {
+      var c = b.children[j];
+      if (skip[c.tagName]) { continue; }
+      kids.push(name(c) + ' ' + box(c) + ' ' + look(c));
+    }
+    var meta = d.querySelector('meta[name=viewport]');
+    return JSON.stringify({
+      vue: w + 'x' + v + '@' + window.devicePixelRatio,
+      meta: meta ? String(meta.getAttribute('content') || '').slice(0, 60) : 'aucune',
+      visible: d.visibilityState,
+      corps: box(b) + ' ' + look(b),
+      racine: box(h) + ' ' + look(h) + ' defil ' + h.scrollWidth + 'x' + h.scrollHeight,
+      texte: String(b.innerText || '').length,
+      champs: fields.length + '/' + shown,
+      centre: midText,
+      enfants: kids
+    });
+  } catch (error) { return 'erreur ' + error.message; }
+})()
+"""
+
 /** Installe le script passif sur facebook.com seulement (aucun effet ailleurs). Sans WebView assez récent : rien, sans erreur. */
 internal fun installFacebookDiagnostics(web: WebView) {
     try {
@@ -110,10 +175,16 @@ internal fun installFacebookDiagnostics(web: WebView) {
     }
 }
 
-/** Ajoute au diagnostic le nombre d'éléments de la page affichée ([label] : le moment de la mesure). */
+/**
+ * Ajoute au diagnostic deux mesures de la page ([label] : le moment de la mesure) : « Page » (le contenu : nombre d'éléments,
+ * taille du code) et « Vue » (ce qui est réellement affiché : tailles, visibilité, élément au centre de l'écran).
+ */
 internal fun probeFacebookPage(view: WebView, state: BrowserState, label: String) {
     view.evaluateJavascript(DOM_PROBE_SCRIPT) { result ->
         state.recordDiagnostic("Page ($label) · " + tidyJsResult(result))
+    }
+    view.evaluateJavascript(VIEW_PROBE_SCRIPT) { result ->
+        state.recordDiagnostic("Vue ($label) · " + tidyJsResult(result))
     }
 }
 
@@ -189,18 +260,33 @@ internal fun FacebookDiagnosticsPanel(
  * Plein cadre sous la barre du haut : un WebView « nu » (JavaScript et stockage des sites, rien d'autre : ni scripts, ni pont,
  * ni fenêtres multiples, ni réglage de cookies) qui charge Facebook. Si Facebook s'affiche ici mais pas dans le navigateur de
  * NovaStream, un réglage de l'application est en cause ; s'il reste blanc ici aussi, la cause est hors de l'application.
+ *
+ * Les mesures (début, premier affichage, fin, puis « Page » et « Vue » à 1,5 s, 5 s et 11 s) s'écrivent en haut et se copient
+ * avec « Copier ». « Mode logiciel » recharge la page en dessin logiciel (sans carte graphique) pour écarter un défaut
+ * d'affichage matériel. Le client de navigation ne fait que noter ces événements : il ne change aucun comportement.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun BareWebViewTest(url: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BareWebViewTest(startUrl: String, engineLine: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onClose)
-    var probe by remember { mutableStateOf("mesure dans 5 s…") }
+    val context = LocalContext.current
+    val lines = remember { mutableStateListOf<String>() }
+    var software by remember { mutableStateOf(false) }
     val holder = remember { arrayOfNulls<WebView>(1) }
-    LaunchedEffect(Unit) {
-        delay(5000L)
-        holder[0]?.evaluateJavascript(DOM_PROBE_SCRIPT) { result -> probe = "5 s · " + tidyJsResult(result) }
+    val startedAt = remember(software) { SystemClock.elapsedRealtime() }
+
+    fun measure(label: String) {
+        val view = holder[0] ?: return
+        view.evaluateJavascript(DOM_PROBE_SCRIPT) { result -> lines.add("Page ($label) · " + tidyJsResult(result)) }
+        view.evaluateJavascript(VIEW_PROBE_SCRIPT) { result -> lines.add("Vue ($label) · " + tidyJsResult(result)) }
+    }
+    LaunchedEffect(software) {
+        delay(1500L)
+        measure("1,5 s")
+        delay(3500L)
+        measure("5 s")
         delay(6000L)
-        holder[0]?.evaluateJavascript(DOM_PROBE_SCRIPT) { result -> probe = "11 s · " + tidyJsResult(result) }
+        measure("11 s")
     }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,23 +297,73 @@ internal fun BareWebViewTest(url: String, onClose: () -> Unit, modifier: Modifie
             )
             TextButton(onClick = onClose) { Text("Fermer") }
         }
-        Text("Page : $probe", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp))
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    webViewClient = WebViewClient()
-                    holder[0] = this
-                    loadUrl(url)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = {
+                    val report = buildString {
+                        appendLine("NovaStream · test WebView nu (Facebook)")
+                        appendLine(engineLine)
+                        appendLine("Agent : " + holder[0]?.settings?.userAgentString.orEmpty())
+                        appendLine("Mode logiciel : " + (if (software) "oui" else "non"))
+                        lines.forEach { appendLine(it) }
+                    }
+                    copyDiagnostic(context, report)
                 }
-            },
-            onRelease = { view ->
-                holder[0] = null
-                view.stopLoading()
-                view.destroy()
-            }
-        )
+            ) { Text("Copier") }
+            TextButton(
+                onClick = {
+                    lines.clear()
+                    software = !software
+                }
+            ) { Text(if (software) "Mode logiciel : oui" else "Mode logiciel : non") }
+        }
+        Column(Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            if (lines.isEmpty()) Text("Mesures à 1,5 s, 5 s et 11 s…", style = MaterialTheme.typography.labelSmall)
+            lines.forEach { line -> Text(line, style = MaterialTheme.typography.labelSmall) }
+        }
+        key(software) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        if (software) setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        webViewClient = object : WebViewClient() {
+                            private fun since(): String = "+" + (SystemClock.elapsedRealtime() - startedAt) + " ms"
+
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                lines.add("Début · ${diagnosticAddress(url)} · ${since()}")
+                            }
+
+                            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                                lines.add("Premier affichage · ${diagnosticAddress(url)} · ${since()}")
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                lines.add("Fin · ${diagnosticAddress(url)} · ${since()} · progression=${view?.progress ?: 0}%")
+                            }
+
+                            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                                val crash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) "plantage=${detail?.didCrash()}" else "détail indisponible"
+                                lines.add("Processus de rendu arrêté · $crash · ${since()}")
+                                return true
+                            }
+                        }
+                        holder[0] = this
+                        loadUrl(startUrl)
+                    }
+                },
+                onRelease = { view ->
+                    if (holder[0] === view) holder[0] = null
+                    try {
+                        view.stopLoading()
+                        view.destroy()
+                    } catch (ignored: Throwable) {
+                        // Un moteur de rendu déjà arrêté peut refuser ces appels : sans importance pour un test.
+                    }
+                }
+            )
+        }
     }
 }
