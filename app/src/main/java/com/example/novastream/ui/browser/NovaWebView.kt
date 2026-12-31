@@ -331,6 +331,8 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        bridge?.resetAuthenticationPage()
+                        if (isAuthenticationPage(url)) bridge?.setAuthenticationPage(true)
                         state.diagnostics = emptyList()
                         val facebookPage = isFacebookDiagnosticUrl(url)
                         val activeUserAgent = view?.settings?.userAgentString.orEmpty()
