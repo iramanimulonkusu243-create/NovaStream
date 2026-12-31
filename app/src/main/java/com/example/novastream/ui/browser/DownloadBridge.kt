@@ -18,10 +18,21 @@ class DownloadBridge(
     private val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    var isAuthenticationPage: Boolean = false
+        private set
+
     private var lastAcceptedAt = 0L
     private var statusPending = false
     private var latestFiles = 0
     private var latestButtons = 0
+
+    // Le document principal signale aussi les formulaires de connexion dont l'URL ne contient pas « login ».
+    @JavascriptInterface
+    fun setAuthenticationPage(value: Boolean) {
+        isAuthenticationPage = value
+        if (value) mainHandler.post { onStatus(0, 0) }
+    }
 
     // Appelé par WebView sur un fil à lui, jamais sur le fil principal.
     @JavascriptInterface
@@ -55,6 +66,7 @@ class DownloadBridge(
      * Cette méthode n'a pas l'annotation de WebView : la page ne peut pas l'appeler elle-même.
      */
     fun accept(json: String?) {
+        if (isAuthenticationPage) return
         val text = json ?: return
         if (text.length > MAX_MESSAGE_CHARS) return
         val now = SystemClock.elapsedRealtime()
