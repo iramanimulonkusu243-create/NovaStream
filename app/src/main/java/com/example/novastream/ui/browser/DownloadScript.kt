@@ -47,6 +47,10 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var protocol = String(location.protocol || '');
     if (protocol !== 'http:' && protocol !== 'https:') { return; }
     var hostName = String(location.hostname || '').toLowerCase();
+    var pathName = String(location.pathname || '').toLowerCase();
+    var authRoute = /(^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|registration|inscription|connexion|auth|oauth|authenticate|authentication|forgot-password|password-reset|reset-password|recover|recovery|mot-de-passe-oublie)(\/|$)/i.test(pathName);
+    var passwordForm = !!document.querySelector('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+    if (authRoute || passwordForm) { return; }
     if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|facebook\.com|fb\.watch|fb\.com|fbcdn\.net|fbsbx\.com|fbsbx\.net|messenger\.com|m\.me)$/.test(hostName)) { return; }
     window.__novaDownloads = true;
   } catch (guardError) { return; }
@@ -298,7 +302,18 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       }
       records = keep;
     }
+    function isAuthenticationDocument() {
+      try {
+        var path = String(location.pathname || '').toLowerCase();
+        if (/(^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|registration|inscription|connexion|auth|oauth|authenticate|authentication|forgot-password|password-reset|reset-password|recover|recovery|mot-de-passe-oublie)(\/|$)/i.test(path)) return true;
+        return !!document.querySelector('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+      } catch (e) { return false; }
+    }
     function scan() {
+      if (isAuthenticationDocument()) {
+        for (var j = 0; j < records.length; j++) { dropButton(records[j]); }
+        return;
+      }
       scans++;
       if (scans % 12 === 1) { rejected = makeSet(); }
       var nodes = [];
