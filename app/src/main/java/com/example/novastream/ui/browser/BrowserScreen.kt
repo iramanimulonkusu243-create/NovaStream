@@ -88,8 +88,8 @@ import kotlinx.coroutines.delay
  * cacher la page, et la personne peut choisir d'ouvrir la page dans le navigateur du téléphone (icône de la barre du bas).
  * Les fenêtres de connexion ouvertes par une page (window.open) s'affichent par-dessus le navigateur ([BrowserPopupOverlay]).
  *
- * Téléchargements : sur toutes les pages sauf YouTube, un bouton rond et rouge profond apparaît en bas à droite de chaque
- * image, vidéo, son ou fichier. Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes dossiers » une
+ * Téléchargements : sur les pages éligibles sauf YouTube et les pages d'authentification, un bouton rond et rouge profond apparaît
+ * sur les images et vidéos (hors stickers détectables). Un appui ouvre la feuille de choix de qualité ; [onOpenDownloads] ouvre « Mes dossiers » une
  * fois le téléchargement lancé. Quand la page contient un fichier mais qu'aucun bouton de la page n'est visible à l'écran,
  * un bouton rond flottant de l'application, en bas à droite, prend le relais (voir [DownloadFab]). Sans [onOpenDownloads]
  * (lien lu avant d'accepter la politique de confidentialité), il n'y a aucun bouton de téléchargement.
