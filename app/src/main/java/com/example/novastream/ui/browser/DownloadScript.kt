@@ -134,7 +134,7 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       return '';
     }
     // Libellé de qualité d'une version : « 720 », « HD »… Le titre d'une balise <source> en tient lieu chez certains lecteurs ;
-    // celui d'une balise <video> ou <audio> est le titre du contenu, pas une qualité.
+    // celui d'une balise <video> est le titre du contenu, pas une qualité.
     function labelOf(node, withTitle) {
       var names = ['data-quality', 'data-res', 'data-height', 'res', 'size', 'label', 'data-label'];
       if (withTitle) { names.push('title'); }
@@ -356,7 +356,8 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
       } else if (tag === 'IMG') {
         kind = 'image';
         var shown = el.currentSrc || el.src;
-        add(shown, el.naturalWidth ? el.naturalWidth + ' px' : '', '', 'image');
+        var imageLabel = el.getAttribute('alt') || el.getAttribute('title') || '';
+        add(shown, imageLabel || (el.naturalWidth ? el.naturalWidth + ' px' : ''), '', 'image');
         var best = '';
         var bestWidth = 0;
         String(el.getAttribute('srcset') || '').split(',').forEach(function (part) {
