@@ -117,6 +117,27 @@ class DownloadHostsTest {
     }
 
     @Test
+    fun lesPagesDeConnexionEtDInscriptionSontReconnuesSurTousLesSites() {
+        listOf(
+            "https://m.facebook.com/login/",
+            "https://accounts.google.com/signin/v2/identifier",
+            "https://example.com/sign-in",
+            "https://example.com/signup",
+            "https://example.com/register",
+            "https://example.com/inscription",
+            "https://example.com/connexion",
+            "https://example.com/account/password-reset"
+        ).forEach { assertTrue(it, isAuthenticationPage(it)); assertFalse(it, canOfferDownloads(it)) }
+
+        listOf(
+            "https://example.com/videos",
+            "https://example.com/description/film",
+            "https://example.com/downloads/video.mp4",
+            "https://example.com/profile"
+        ).forEach { assertFalse(it, isAuthenticationPage(it)); assertTrue(it, canOfferDownloads(it)) }
+    }
+
+    @Test
     fun httpDevientHttpsEtLeResteEstRefuse() {
         assertEquals("https://a.com/x", toHttpsUrl("http://a.com/x"))
         assertEquals("https://a.com/x", toHttpsUrl("https://a.com/x"))
