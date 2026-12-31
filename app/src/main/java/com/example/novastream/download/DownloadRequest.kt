@@ -98,7 +98,7 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
             continue
         }
         if (sources.any { it.url == url }) continue
-        val label = item.optString("label").replace(Regex("""\\s+"""), " ").trim().take(40)
+        val label = item.optString("label").replace(Regex("""\s+"""), " ").trim().take(40)
         if (isStickerResource(url, label)) continue
         val hint = when (item.optString("kind")) {
             "video" -> FileKind.VIDEO
