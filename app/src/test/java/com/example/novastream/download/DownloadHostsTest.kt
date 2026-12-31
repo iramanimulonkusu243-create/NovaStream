@@ -82,11 +82,24 @@ class DownloadHostsTest {
     }
 
     @Test
-    fun lesTelechargementsSontProposesPartoutSaufSurYouTube() {
+    fun lesTelechargementsSontProposesHorsYouTubeGoogleEtPagesInterdites() {
         assertTrue(canOfferDownloads("https://example.com/page"))
         assertTrue(canOfferDownloads("http://example.com/page"))
         assertFalse(canOfferDownloads("https://www.youtube.com/watch?v=abc"))
         assertFalse(canOfferDownloads("https://music.youtube.com/"))
+        listOf(
+            "https://www.google.com/search?q=video",
+            "https://images.google.com/",
+            "https://lens.google.com/",
+            "https://accounts.google.com/signin/",
+            "https://drive.google.com/",
+            "https://www.google.cd/",
+            "https://www.google.co.uk/",
+            "https://photos.google.com/",
+            "https://www.googleusercontent.com/"
+        ).forEach { assertFalse(it, canOfferDownloads(it)) }
+        listOf("https://notgoogle.com/", "https://google.com.evil.example/", "https://example.com/google.com/")
+            .forEach { assertTrue(it, canOfferDownloads(it)) }
         assertFalse(canOfferDownloads("about:blank"))
         assertFalse(canOfferDownloads(null))
     }
