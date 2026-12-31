@@ -30,8 +30,16 @@ class DownloadBridge(
     // Le document principal signale aussi les formulaires de connexion dont l'URL ne contient pas « login ».
     @JavascriptInterface
     fun setAuthenticationPage(value: Boolean) {
-        isAuthenticationPage = value
-        if (value) mainHandler.post { onStatus(0, 0) }
+        // Une page Web peut signaler « authentification », mais ne peut pas lever elle-même ce verrou.
+        if (value) {
+            isAuthenticationPage = true
+            mainHandler.post { onStatus(0, 0) }
+        }
+    }
+
+    /** Réinitialisé uniquement par l'application au début d'une nouvelle navigation principale. */
+    fun resetAuthenticationPage() {
+        isAuthenticationPage = false
     }
 
     // Appelé par WebView sur un fil à lui, jamais sur le fil principal.
