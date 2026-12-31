@@ -178,8 +178,8 @@ private class FileChooserHolder {
  * [allowPopups] : navigateur intégré seulement. Les fenêtres demandées par un geste de la personne depuis une page https
  * s'ouvrent : fenêtre visible reliée à la page pour les connexions ([BrowserState.popup]), ou adresse chargée dans la page
  * pour un lien target=_blank. Sans cela (onglet Shorts), toute demande de fenêtre est refusée.
- * [downloads] : navigateur intégré seulement. Pose un bouton de téléchargement rond et rouge sur les images, vidéos, sons et
- * fichiers de la page (jamais sur YouTube) et transmet les téléchargements demandés par la page ; voir [DownloadHooks].
+ * [downloads] : navigateur intégré seulement. Pose un bouton de téléchargement rond et rouge sur les images et vidéos éligibles
+ * (jamais sur YouTube ni sur les pages d'authentification) et transmet les demandes validées ; voir [DownloadHooks].
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
