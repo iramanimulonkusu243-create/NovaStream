@@ -275,7 +275,7 @@ fun NovaWebView(
                     // Le pont ne fait qu'ouvrir la feuille de choix ; l'adresse de la page est lue ici, jamais prise dans le message.
                     onMessage = { json ->
                         val pageUrl = web.url
-                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl)) {
+                        if (canOfferDownloads(pageUrl) && !isAuthenticationPage(pageUrl) && bridge?.isAuthenticationPage != true) {
                             downloadHooks?.onRequest?.invoke(json, pageUrl)
                         }
                     },
@@ -303,7 +303,7 @@ fun NovaWebView(
                 setDownloadListener { fileUrl, _, disposition, mimeType, _ ->
                     val hooks = downloadHooks
                     val page = web.url
-                    if (hooks != null && canOfferDownloads(page) && !isAuthenticationPage(page)) {
+                    if (hooks != null && canOfferDownloads(page) && !isAuthenticationPage(page) && bridge?.isAuthenticationPage != true) {
                         hooks.onFile(fileUrl, mimeType, disposition, page)
                     } else {
                         downloadBlocked()
