@@ -28,7 +28,7 @@ def load_strings() -> dict:
     for element in ET.parse(STRINGS).getroot():
         if element.tag == "string":
             text = "".join(element.itertext())
-            if "\\" in text:
+            if element.get("name", "").startswith("privacy_") and "\\" in text:
                 raise SystemExit(f"Échappement « \\ » non géré dans {element.get('name')} : utiliser du texte brut.")
             values[element.get("name")] = text
     return values
