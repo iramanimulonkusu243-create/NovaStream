@@ -114,10 +114,18 @@
     <string name="download_file_generic">Fichier</string>
     <string name="download_analyzing">Recherche des qualités disponibles…</string>
     <string name="download_none_found">Aucun fichier à télécharger ici : l’adresse ne répond pas, ou le fichier est protégé.</string>
-    <string name="download_unsupported_stream">Cette vidéo est diffusée en flux continu : la page ne donne pas de fichier à enregistrer.</string>
+    <string name="download_unsupported_stream">Cette vidéo est diffusée dans un format de flux (DASH ou autre) que NovaStream ne sait pas enregistrer.</string>
     <string name="download_unsupported_protected">Cette vidéo est protégée ou fabriquée par la page : il n’existe pas de fichier à télécharger.</string>
     <string name="download_unsupported_youtube">Le téléchargement n’est pas proposé pour YouTube : les règles de YouTube l’interdisent.</string>
     <string name="download_unsupported_nothing">Aucun fichier téléchargeable n’a été trouvé ici.</string>
+    <string name="hls_channel_name">Téléchargements de flux vidéo</string>
+    <string name="hls_notification_title">Téléchargement de flux vidéo</string>
+    <string name="hls_notification_text">%1$d en cours</string>
+    <string name="hls_unsupported_encrypted">Cette vidéo est chiffrée ou protégée : NovaStream ne contourne pas les protections, elle ne peut pas être enregistrée.</string>
+    <string name="hls_unsupported_live">Ce direct n’a pas de fin : il ne peut pas être enregistré.</string>
+    <string name="hls_unsupported_separate_audio">Le son de cette vidéo est séparé de l’image : NovaStream ne l’enregistre pas pour éviter un fichier muet.</string>
+    <string name="hls_unsupported_other">Cette vidéo en flux ne peut pas être enregistrée par NovaStream.</string>
+    <string name="hls_unreachable">La liste de lecture de la vidéo ne répond pas. Réessaie depuis la page.</string>
 
     <!-- Écran de recherche -->
     <string name="search_enter">ENTRER</string>
@@ -202,6 +210,27 @@
     <string name="files_private_title">Espace privé</string>
     <string name="files_private_locked_message">Les fichiers que tu déplaces ici disparaissent de la galerie et des autres applications. Ils s’ouvrent avec le code, le schéma ou l’empreinte de ton téléphone.</string>
     <string name="files_private_no_lock_message">Pour utiliser l’espace privé, active d’abord un verrouillage d’écran (code, schéma ou empreinte) dans les réglages du téléphone.</string>
+        <string name="files_private_lock_type">Verrou</string>
+    <string name="files_private_lock_choose_title">Type de verrou</string>
+    <string name="files_private_lock_device">Comme le téléphone (code, schéma ou empreinte)</string>
+    <string name="files_private_lock_pin">Code PIN</string>
+    <string name="files_private_lock_pattern">Schéma</string>
+    <string name="files_private_lock_password">Mot de passe</string>
+    <string name="files_private_unlock_pattern_title">Tracez votre schéma</string>
+    <string name="files_private_lock_wrong">Code incorrect.</string>
+    <string name="files_private_pattern_wrong">Schéma incorrect.</string>
+    <string name="files_private_lock_set_pin_title">Créer le code PIN de l\'espace privé</string>
+    <string name="files_private_lock_set_password_title">Créer le mot de passe de l\'espace privé</string>
+    <string name="files_private_lock_confirm_hint">Confirmer</string>
+    <string name="files_private_lock_mismatch">Les deux saisies sont différentes.</string>
+    <string name="files_private_pin_too_short">Le code doit contenir au moins 4 chiffres.</string>
+    <string name="files_private_password_too_short">Le mot de passe doit contenir au moins 4 caractères.</string>
+    <string name="files_private_pattern_setup_title">Tracez votre nouveau schéma</string>
+    <string name="files_private_pattern_confirm_title">Tracez-le une seconde fois pour confirmer</string>
+    <string name="files_private_pattern_too_short">Tracez au moins 4 points.</string>
+    <string name="files_private_locked_pin_message">L\'espace privé est protégé par votre code PIN.</string>
+    <string name="files_private_locked_pattern_message">L\'espace privé est protégé par votre schéma.</string>
+    <string name="files_private_locked_password_message">L\'espace privé est protégé par votre mot de passe.</string>
     <string name="files_private_unlock">Déverrouiller</string>
     <string name="files_private_lock">Verrouiller</string>
     <string name="files_private_unlocked">Espace privé ouvert</string>

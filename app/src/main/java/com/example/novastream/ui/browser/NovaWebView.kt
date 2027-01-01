@@ -14,6 +14,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
+import com.example.novastream.download.isSeenMediaUrl
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.decideNavigation
@@ -88,7 +90,11 @@ class DownloadHooks(
     /** La page elle-même a demandé un téléchargement (lien vers un fichier) : adresse, type, nom annoncé, page. */
     val onFile: (url: String, mimeType: String?, disposition: String?, pageUrl: String?) -> Unit,
     /** La page annonce combien de fichiers elle contient et combien de boutons ronds sont affichés (bouton flottant de secours). */
-    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
+    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> },
+    /** Un fichier vidéo ou son complet vient d'être demandé au réseau par la page (appelé sur un fil du WebView). */
+    val onMediaSeen: (url: String) -> Unit = {},
+    /** Une nouvelle page commence : la mémoire des fichiers vus est remise à zéro. */
+    val onPageStart: () -> Unit = {}
 )
 
 /**
@@ -136,6 +142,7 @@ fun NovaWebView(
     fullscreen: FullscreenController? = null,
     allowAutoplay: Boolean = false,
     unmuteMedia: Boolean = false,
+    allowUserInitiatedPopups: Boolean = false,
     onExternalLink: (String) -> Unit = {},
     onDownloadBlocked: () -> Unit = {},
     downloads: DownloadHooks? = null
@@ -168,7 +175,7 @@ fun NovaWebView(
                         allowContentAccess = false
                         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         javaScriptCanOpenWindowsAutomatically = false
-                        setSupportMultipleWindows(true)
+                        setSupportMultipleWindows(allowUserInitiatedPopups)
                         mediaPlaybackRequiresUserGesture = !allowAutoplay
                         setGeolocationEnabled(false)
                         setSupportZoom(true)
@@ -215,9 +222,8 @@ fun NovaWebView(
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
-                            val facebookPage = isFacebookHost(req.url.toString())
                             updateUserAgent(req.url.toString())
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -236,11 +242,21 @@ fun NovaWebView(
                         }
                     }
 
+                    // Note seulement les fichiers médias demandés par la page ; la requête n'est jamais modifiée (retour null).
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val req = request ?: return null
+                        val hooks = downloadHooks ?: return null
+                        if (!req.method.equals("GET", ignoreCase = true)) return null
+                        val address = req.url.toString()
+                        if (isSeenMediaUrl(address)) hooks.onMediaSeen(address)
+                        return null
+                    }
+
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        downloadHooks?.onPageStart?.invoke()
                         if (url != null) {
-                            val facebookPage = isFacebookHost(url)
                             updateUserAgent(url)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
                         }
                         state.loading = true
                         state.error = null
@@ -302,6 +318,7 @@ fun NovaWebView(
                         val message = resultMsg ?: return false
                         val transport = message.obj as? WebView.WebViewTransport ?: return false
                         if (
+                            !allowUserInitiatedPopups ||
                             source !== web ||
                             !isUserGesture ||
                             !source.url.orEmpty().startsWith("https://", ignoreCase = true) ||
@@ -457,6 +474,7 @@ internal fun chromeMobileUserAgent(default: String): String =
     default.replace("; wv", "")
         .replace(Regex("\\s*Version/\\d+\\.\\d+"), "")
         .trim()
+
 
 /** Agent Chrome mobile sur Facebook, agent normal du système partout ailleurs. */
 internal fun browserUserAgent(default: String, url: String?): String =

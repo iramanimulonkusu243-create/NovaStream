@@ -15,16 +15,20 @@ import kotlinx.coroutines.flow.flowOn
  * téléchargements d'Android). Android ne montre à chaque application que ses propres téléchargements.
  */
 class DownloadsRepository(context: Context) {
-    private val manager = context.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    private val appContext = context.applicationContext
+    private val manager = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    private val hls = HlsJobs.store(appContext)
 
     fun list(): List<DownloadEntry> {
         val cursor = try {
             manager.query(DownloadManager.Query())
         } catch (e: Exception) {
             null
-        } ?: return emptyList()
+        }
         val entries = ArrayList<DownloadEntry>()
-        cursor.use { c ->
+        // Les vidéos en flux (HLS) sont téléchargées par NovaStream lui-même : elles rejoignent la même liste.
+        hls.items.value.forEach { entries += it.toEntry() }
+        cursor?.use { c ->
             val id = c.getColumnIndex(DownloadManager.COLUMN_ID)
             val title = c.getColumnIndex(DownloadManager.COLUMN_TITLE)
             val status = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
@@ -33,7 +37,7 @@ class DownloadsRepository(context: Context) {
             val mime = c.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
             val modified = c.getColumnIndex(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP)
             val local = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
-            if (id < 0 || status < 0) return emptyList()
+            if (id < 0 || status < 0) return entries.sortedByDescending { it.modifiedAt }
             while (c.moveToNext()) {
                 entries += DownloadEntry(
                     id = c.getLong(id),
@@ -59,13 +63,13 @@ class DownloadsRepository(context: Context) {
             manager.query(query)
         } catch (e: Exception) {
             null
-        } ?: return 0
-        return cursor.use { it.count }
+        }
+        return (cursor?.use { it.count } ?: 0) + hls.items.value.count { it.active }
     }
 
     /** Adresse du fichier terminé, lisible par NovaStream (content://…), ou null s'il n'existe plus. */
     fun uriFor(id: Long): Uri? = try {
-        manager.getUriForDownloadedFile(id)
+        if (isHlsJobId(id)) hls.get(id)?.localUri?.let { Uri.parse(it) } else manager.getUriForDownloadedFile(id)
     } catch (e: Exception) {
         null
     }
@@ -73,7 +77,7 @@ class DownloadsRepository(context: Context) {
     /** Annule un téléchargement en cours, ou supprime le fichier d'un téléchargement terminé. */
     fun remove(id: Long) {
         try {
-            manager.remove(id)
+            if (isHlsJobId(id)) HlsJobs.remove(appContext, id) else manager.remove(id)
         } catch (e: Exception) {
             // Déjà supprimé : rien à faire.
         }
