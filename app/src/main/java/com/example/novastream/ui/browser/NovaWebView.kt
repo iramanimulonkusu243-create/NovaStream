@@ -146,11 +146,14 @@ fun NovaWebView(
                     loadWithOverviewMode = true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
+                val defaultUserAgent = settings.userAgentString
                 // Facebook sert une page vide à un agent qui s'annonce « WebView » : on présente un agent
-                // standard de Chrome mobile quand l'onglet démarre sur un domaine Facebook officiel.
-                if (isFacebookHost(startUrl)) {
-                    settings.userAgentString = chromeMobileUserAgent(settings.userAgentString)
+                // standard de Chrome mobile sur tous les domaines Facebook officiels. Si l'utilisateur quitte
+                // Facebook, on restaure l'agent du système pour ne modifier aucun autre site.
+                fun updateUserAgent(url: String?) {
+                    settings.userAgentString = browserUserAgent(defaultUserAgent, url)
                 }
+                updateUserAgent(startUrl)
                 // Les cookies tiers restent désactivés par défaut. Facebook en a besoin pour certaines redirections et sessions ;
                 // ils ne sont donc autorisés que lorsque le site principal est un domaine Facebook officiel.
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
@@ -187,7 +190,9 @@ fun NovaWebView(
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
+                            val facebookPage = isFacebookHost(req.url.toString())
+                            updateUserAgent(req.url.toString())
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -207,7 +212,11 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                        if (url != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
+                        if (url != null) {
+                            val facebookPage = isFacebookHost(url)
+                            updateUserAgent(url)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, facebookPage)
+                        }
                         state.loading = true
                         state.error = null
                         state.pageFiles = 0
@@ -307,3 +316,7 @@ internal fun chromeMobileUserAgent(default: String): String =
     default.replace("; wv", "")
         .replace(Regex("\\s*Version/\\d+\\.\\d+"), "")
         .trim()
+
+/** Agent Chrome mobile sur Facebook, agent normal du système partout ailleurs. */
+internal fun browserUserAgent(default: String, url: String?): String =
+    if (isFacebookHost(url)) chromeMobileUserAgent(default) else default

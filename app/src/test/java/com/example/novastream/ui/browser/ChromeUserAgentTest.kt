@@ -23,4 +23,14 @@ class ChromeUserAgentTest {
             "Chrome/120.0.0.0 Mobile Safari/537.36"
         assertEquals(chrome, chromeMobileUserAgent(chrome))
     }
+
+    @Test
+    fun `facebook change l agent puis les autres sites le restaurent`() {
+        val default = "Mozilla/5.0 (Linux; Android 13; Pixel 7; wv) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"
+        val facebook = browserUserAgent(default, "https://m.facebook.com/")
+        assertFalse(facebook.contains("; wv"))
+        assertFalse(facebook.contains("Version/"))
+        assertEquals(default, browserUserAgent(default, "https://www.google.com/"))
+    }
 }
