@@ -1,5 +1,6 @@
 package com.example.novastream.download
 
+import com.example.novastream.util.isFacebookHost
 import java.util.Locale
 
 // Fonctions pures (sans dépendance Android) : elles sont couvertes par des tests unitaires.
@@ -80,3 +81,17 @@ fun isSameSite(pageUrl: String?, fileUrl: String?): Boolean {
     val file = hostOfWebUrl(fileUrl) ?: return false
     return page == file || page.endsWith(".$file") || file.endsWith(".$page")
 }
+
+/**
+ * Adresse dont les cookies peuvent être envoyés avec une requête de téléchargement.
+ * Les cookies Facebook ne sont partagés avec un CDN que pour une page Facebook et des hôtes média Meta explicites.
+ */
+fun downloadCookieUrl(pageUrl: String?, fileUrl: String?): String? {
+    if (isSameSite(pageUrl, fileUrl)) return fileUrl
+    if (!isFacebookHost(pageUrl)) return null
+    val fileHost = hostOfWebUrl(fileUrl) ?: return null
+    if (facebookMediaDomains.none { fileHost == it || fileHost.endsWith(".$it") }) return null
+    return pageUrl
+}
+
+private val facebookMediaDomains = listOf("fbcdn.net", "fbsbx.com", "facebook.com", "fb.com")

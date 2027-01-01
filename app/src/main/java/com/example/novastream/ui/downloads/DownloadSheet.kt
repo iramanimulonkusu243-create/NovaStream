@@ -84,6 +84,7 @@ import com.example.novastream.download.DownloadRequest
 import com.example.novastream.download.FileKind
 import com.example.novastream.download.HlsJobs
 import com.example.novastream.download.HlsUnsupported
+import com.example.novastream.download.downloadCookieUrl
 import com.example.novastream.download.SAVE_SUBFOLDER
 import com.example.novastream.download.SaveFolder
 import com.example.novastream.download.defaultSelection
@@ -227,7 +228,8 @@ private fun DownloadBody(
             enqueueStream(file, name)
             return
         }
-        val cookie = CookieManager.getInstance().getCookie(file.url)
+        val cookieUrl = downloadCookieUrl(request.pageUrl, file.url)
+        val cookie = cookieUrl?.let { CookieManager.getInstance().getCookie(it) }
         val prepared = AuthorizedDownload.Prepared(
             uri = Uri.parse(file.url),
             fileName = name,

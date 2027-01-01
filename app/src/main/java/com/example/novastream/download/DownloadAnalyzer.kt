@@ -257,8 +257,8 @@ object DownloadAnalyzer {
             if (useRange) connection.setRequestProperty("Range", "bytes=0-0")
             if (userAgent.isNotBlank()) connection.setRequestProperty("User-Agent", clean(userAgent))
             if (pageUrl.isNotBlank()) connection.setRequestProperty("Referer", clean(pageUrl))
-            if (isSameSite(pageUrl, address)) {
-                cookieFor(address)?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Cookie", clean(it)) }
+            downloadCookieUrl(pageUrl, address)?.let { cookieAddress ->
+                cookieFor(cookieAddress)?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Cookie", clean(it)) }
             }
             val code = connection.responseCode
             val contentType = connection.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
@@ -292,6 +292,6 @@ fun downloadHeaders(pageUrl: String, fileUrl: String, userAgent: String, cookie:
     val headers = LinkedHashMap<String, String>()
     if (userAgent.isNotBlank()) headers["User-Agent"] = userAgent
     if (pageUrl.isNotBlank()) headers["Referer"] = pageUrl
-    if (!cookie.isNullOrBlank() && isSameSite(pageUrl, fileUrl)) headers["Cookie"] = cookie
+    if (!cookie.isNullOrBlank() && downloadCookieUrl(pageUrl, fileUrl) != null) headers["Cookie"] = cookie
     return headers
 }

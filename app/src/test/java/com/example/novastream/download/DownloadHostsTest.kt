@@ -111,4 +111,33 @@ class DownloadHostsTest {
         assertFalse(isSameSite("https://exemple.org/page", "ftp://exemple.org/f.pdf"))
         assertFalse(isSameSite(null, "https://exemple.org/f.pdf"))
     }
+
+    @Test
+    fun lesCookiesFacebookNeVontQuAuxDomainesMediaOfficiels() {
+        val facebookPage = "https://m.facebook.com/watch"
+        assertEquals(
+            facebookPage,
+            downloadCookieUrl(facebookPage, "https://scontent.xx.fbcdn.net/video.mp4")
+        )
+        assertEquals(
+            facebookPage,
+            downloadCookieUrl("https://www.facebook.com/watch", "https://video.fbsbx.com/clip.mp4")
+        )
+        assertNull(downloadCookieUrl(facebookPage, "https://fbcdn.net.attacker.example/video.mp4"))
+        assertNull(downloadCookieUrl(facebookPage, "https://cdn.example/video.mp4"))
+        assertNull(downloadCookieUrl("https://example.com/watch", "https://scontent.xx.fbcdn.net/video.mp4"))
+    }
+
+    @Test
+    fun lesCookiesDeSessionFacebookSontAjoutesSeulementPourLeurCdn() {
+        val cookies = "c_user=123; xs=secret"
+        val facebookPage = "https://m.facebook.com/watch"
+        assertEquals(
+            cookies,
+            downloadHeaders(facebookPage, "https://scontent.xx.fbcdn.net/video.mp4", "", cookies)["Cookie"]
+        )
+        assertFalse(
+            downloadHeaders(facebookPage, "https://cdn.example/video.mp4", "", cookies).containsKey("Cookie")
+        )
+    }
 }
