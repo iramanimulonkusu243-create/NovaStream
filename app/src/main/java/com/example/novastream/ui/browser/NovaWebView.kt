@@ -96,10 +96,8 @@ fun WebView.loadChecked(rawUrl: String) {
  * aux fichiers de l'app, ni contenu mixte, ni cookies tiers sauf sur les domaines Facebook officiels, ni certificat invalide, ni http, ni liens vers d'autres
  * applications (intent:, market:…). La caméra, le micro et la position sont refusés ; les téléchargements ne passent que par [downloads] (feuille de choix, jamais en automatique).
  *
- * [allowAutoplay] : par défaut une page ne peut pas lancer un son ou une vidéo toute seule (il faut un appui). Seul l'onglet
- * Shorts l'autorise : sans cela YouTube y lance les vidéos muettes, sans le son.
- * [unmuteMedia] : onglet Shorts seulement, retire le mode muet des vidéos de la page (voir [UNMUTE_MEDIA_SCRIPT]) : même avec
- * la lecture automatique permise, YouTube démarre ses Shorts muets tant qu'on n'a pas touché au haut-parleur.
+ * [allowAutoplay] : autorise la lecture automatique native du site. Le site reste responsable du son et de ses commandes ;
+ * NovaStream ne modifie jamais l'état audio des médias intégrés.
  * [downloads] : navigateur intégré seulement. Pose un bouton de téléchargement rond et rouge sur les images, vidéos, sons et
  * fichiers de la page (jamais sur YouTube) et transmet les téléchargements demandés par la page ; voir [DownloadHooks].
  */
@@ -111,7 +109,6 @@ fun NovaWebView(
     modifier: Modifier = Modifier,
     fullscreen: FullscreenController? = null,
     allowAutoplay: Boolean = false,
-    unmuteMedia: Boolean = false,
     onExternalLink: (String) -> Unit = {},
     onDownloadBlocked: () -> Unit = {},
     downloads: DownloadHooks? = null
@@ -223,7 +220,6 @@ fun NovaWebView(
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
                         if (url != null) state.url = url
-                        if (unmuteMedia) view?.evaluateJavascript(UNMUTE_MEDIA_SCRIPT, null)
                         // Boutons de téléchargement : sur toutes les pages sauf YouTube, puis deux relances pour les pages qui
                         // se construisent après leur « fin » (applications à une page, contenus différés).
                         injectDownloadButtons(view, url)
