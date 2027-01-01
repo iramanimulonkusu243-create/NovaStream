@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - les cookies de la page ne sont envoyés qu'au même site (jamais à un autre domaine, même après une redirection) ;
  * - au plus quatre vérifications en parallèle et six secondes en tout : une version qui ne répond pas à temps reste
  *   proposée, avec une taille inconnue ;
+
+ * - un serveur qui refuse la vérification (401, 403, 405…) n'écarte pas la version : elle reste proposée, taille inconnue ;
  * - une adresse qui répond « introuvable » ou qui renvoie une page Web (et non un fichier) est écartée.
  */
 object DownloadAnalyzer {
@@ -35,6 +37,9 @@ object DownloadAnalyzer {
     /** Résultat de la vérification d'une version. */
     private sealed interface Probe {
         data class Found(val file: AnalyzedFile) : Probe
+
+        /** Une liste HLS principale : une version par qualité. */
+        data class FoundMany(val files: List<AnalyzedFile>) : Probe
 
         data object Rejected : Probe
     }
@@ -63,15 +68,17 @@ object DownloadAnalyzer {
             withTimeoutOrNull(OVERALL_DEADLINE_MS) { jobs.joinAll() }
             jobs.forEach { it.cancel() }
         }
-        val files = request.sources.mapIndexedNotNull { index, source ->
+        val files = request.sources.flatMapIndexed { index, source ->
             when (val outcome = results[index]) {
-                is Probe.Found -> outcome.file
-                Probe.Rejected -> null
+                is Probe.Found -> listOf(outcome.file)
+                is Probe.FoundMany -> outcome.files
+                Probe.Rejected -> emptyList()
                 // Pas de réponse à temps : la version reste proposée, sans sa taille.
-                null -> unchecked(source, source.url)
+                null -> listOf(unchecked(source, source.url))
             }
         }
-        return sortedForSheet(files)
+        // Une même adresse vue deux fois (liste trouvée seule, puis dans la liste principale) : celle qui a sa qualité passe d'abord.
+        return sortedForSheet(files.sortedByDescending { it.quality.isNotBlank() })
     }
 
     private fun unchecked(source: DownloadSource, url: String): AnalyzedFile {
@@ -82,7 +89,7 @@ object DownloadAnalyzer {
             sizeBytes = -1L,
             mimeType = source.mimeType,
             kind = kind,
-            extension = chooseExtension(url, null, source.mimeType),
+            extension = if (isHlsPlaylist(source.mimeType, url)) "ts" else chooseExtension(url, null, source.mimeType),
             quality = displayQuality(kind, source.label, url),
             checked = false
         )
@@ -104,6 +111,7 @@ object DownloadAnalyzer {
         cookieFor: (String) -> String?,
         deadline: Long
     ): Probe {
+        if (isHlsPlaylist(source.mimeType, source.url)) return probeHls(request, source, userAgent, cookieFor, deadline)
         var current = source.url
         var useRange = false
         var redirects = 0
@@ -131,11 +139,65 @@ object DownloadAnalyzer {
                 404, 410 -> return Probe.Rejected
                 // Certains serveurs refusent HEAD : une seconde tentative demande les premiers octets seulement.
                 405, 501, 400, 403, 401 -> {
-                    if (useRange) return Probe.Rejected
+                    // Certains serveurs refusent toute vérification à part (adresse signée, un seul accès) mais livrent le
+                    // fichier au vrai téléchargement : la version reste proposée, taille inconnue. Si le téléchargement
+                    // échoue, il l'indiquera (« Échec du téléchargement »).
+                    if (useRange) return Probe.Found(unchecked(source, current))
                     useRange = true
                 }
                 else -> return Probe.Found(unchecked(source, current))
             }
+        }
+    }
+
+    /** Une liste HLS : une version par qualité (liste principale) ou une seule (liste de morceaux) ; flux non enregistrable : écarté. */
+    private fun probeHls(
+        request: DownloadRequest,
+        source: DownloadSource,
+        userAgent: String,
+        cookieFor: (String) -> String?,
+        deadline: Long
+    ): Probe {
+        val remainingMs = (deadline - System.nanoTime()) / 1_000_000L
+        if (remainingMs < MIN_REQUEST_TIMEOUT_MS) return Probe.Found(unchecked(source, source.url))
+        val timeout = remainingMs.coerceAtMost(MAX_REQUEST_TIMEOUT_MS.toLong()).toInt()
+        val playlist = try {
+            HlsNetwork.fetchPlaylist(source.url, request.pageUrl, userAgent, cookieFor, timeout)
+        } catch (failure: IOException) {
+            return Probe.Found(unchecked(source, source.url))
+        } catch (failure: RuntimeException) {
+            return Probe.Found(unchecked(source, source.url))
+        }
+        return when (val parsed = parseHlsPlaylist(playlist.text, playlist.url)) {
+            is HlsParse.Master -> {
+                val files = usableVariants(parsed.variants).map { variant ->
+                    val kind = if (variant.audioOnly) FileKind.AUDIO else FileKind.VIDEO
+                    AnalyzedFile(
+                        source = DownloadSource(variant.url, hlsVariantLabel(variant), HLS_MIME_TYPE, kind),
+                        url = variant.url,
+                        sizeBytes = estimatedBytes(variant, request.durationSeconds.toDouble()),
+                        mimeType = HLS_MIME_TYPE,
+                        kind = kind,
+                        extension = "ts",
+                        quality = displayQuality(kind, hlsVariantLabel(variant), variant.url),
+                        checked = true
+                    )
+                }
+                if (files.isEmpty()) Probe.Rejected else Probe.FoundMany(files)
+            }
+            is HlsParse.Media -> Probe.Found(
+                AnalyzedFile(
+                    source = source,
+                    url = playlist.url,
+                    sizeBytes = -1L,
+                    mimeType = HLS_MIME_TYPE,
+                    kind = source.kind,
+                    extension = hlsExtension(parsed),
+                    quality = displayQuality(source.kind, source.label, playlist.url),
+                    checked = true
+                )
+            )
+            is HlsParse.Unsupported -> Probe.Rejected
         }
     }
 

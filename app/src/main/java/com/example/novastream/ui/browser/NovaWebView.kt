@@ -11,6 +11,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
+import com.example.novastream.download.isSeenMediaUrl
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.decideNavigation
@@ -64,7 +66,11 @@ class DownloadHooks(
     /** La page elle-même a demandé un téléchargement (lien vers un fichier) : adresse, type, nom annoncé, page. */
     val onFile: (url: String, mimeType: String?, disposition: String?, pageUrl: String?) -> Unit,
     /** La page annonce combien de fichiers elle contient et combien de boutons ronds sont affichés (bouton flottant de secours). */
-    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
+    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> },
+    /** Un fichier vidéo ou son complet vient d'être demandé au réseau par la page (appelé sur un fil du WebView). */
+    val onMediaSeen: (url: String) -> Unit = {},
+    /** Une nouvelle page commence : la mémoire des fichiers vus est remise à zéro. */
+    val onPageStart: () -> Unit = {}
 )
 
 /**
@@ -206,7 +212,18 @@ fun NovaWebView(
                         }
                     }
 
+                    // Note seulement les fichiers médias demandés par la page ; la requête n'est jamais modifiée (retour null).
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val req = request ?: return null
+                        val hooks = downloadHooks ?: return null
+                        if (!req.method.equals("GET", ignoreCase = true)) return null
+                        val address = req.url.toString()
+                        if (isSeenMediaUrl(address)) hooks.onMediaSeen(address)
+                        return null
+                    }
+
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        downloadHooks?.onPageStart?.invoke()
                         if (url != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
                         state.loading = true
                         state.error = null
