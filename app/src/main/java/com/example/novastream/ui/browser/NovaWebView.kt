@@ -51,6 +51,7 @@ import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.classifyHttpStatus
 import com.example.novastream.util.decideNavigation
 import com.example.novastream.util.diagnosticAddress
+import com.example.novastream.util.diagnosticNavigation
 import com.example.novastream.util.isGoogleSignInUrl
 import com.example.novastream.util.scrubDiagnosticText
 
@@ -308,13 +309,32 @@ fun NovaWebView(
 
                 // Diagnostic Facebook : instant du début de chargement, pour dater le premier affichage et la fin.
                 var diagnosticStartedAt = 0L
+                var lastHistoryAddress = ""
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         val target = req.url.toString()
+                        val watched = isFacebookDiagnosticUrl(target) || isFacebookDiagnosticUrl(view?.url)
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit (voir allowsSubFrameLoad), on ne redirige jamais la page.
-                        if (!req.isForMainFrame) return !allowsSubFrameLoad(target)
-                        return when (val decision = decideNavigation(target)) {
+                        if (!req.isForMainFrame) {
+                            val allowed = allowsSubFrameLoad(target)
+                            if (!allowed && watched) state.recordDiagnostic("Cadre REFUSÉ · ${diagnosticNavigation(target)}")
+                            return !allowed
+                        }
+                        val decision = decideNavigation(target)
+                        if (watched) {
+                            // Diagnostic : si NovaStream refuse ici une navigation dont Facebook a besoin (passage vers une application…), elle apparaît.
+                            val outcome = when (decision) {
+                                NavigationDecision.Load -> "chargée"
+                                is NavigationDecision.Upgrade -> "passée en https"
+                                is NavigationDecision.External -> "confiée à une autre application"
+                                NavigationDecision.Block -> "REFUSÉE"
+                            }
+                            val gesture = if (req.hasGesture()) " · geste" else ""
+                            val redirect = if (req.isRedirect) " · redirection" else ""
+                            state.recordDiagnostic("Navigation · ${diagnosticNavigation(target)} · $outcome$gesture$redirect")
+                        }
+                        return when (decision) {
                             NavigationDecision.Load -> false
                             is NavigationDecision.Upgrade -> {
                                 view?.loadUrl(decision.httpsUrl)
@@ -329,11 +349,19 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                        state.diagnostics = emptyList()
-                        if (isFacebookDiagnosticUrl(url)) {
-                            diagnosticStartedAt = SystemClock.elapsedRealtime()
-                            state.recordDiagnostic(userAgentDiagnostic)
-                            state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
+                        val facebookPage = isFacebookDiagnosticUrl(url)
+                        // Une redirection (www → m…) enchaîne des départs rapprochés : on garde alors les lignes pour voir toute la chaîne.
+                        val sameChain = facebookPage && diagnosticStartedAt != 0L && SystemClock.elapsedRealtime() - diagnosticStartedAt < 8000L
+                        if (!sameChain) {
+                            state.diagnostics = emptyList()
+                            lastHistoryAddress = ""
+                        }
+                        if (facebookPage) {
+                            if (!sameChain) {
+                                diagnosticStartedAt = SystemClock.elapsedRealtime()
+                                state.recordDiagnostic(userAgentDiagnostic)
+                            }
+                            state.recordDiagnostic("Début chargement · ${Uri.parse(url).host} · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
                         }
                         state.loading = true
                         state.error = null
@@ -388,6 +416,14 @@ fun NovaWebView(
 
                     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                         if (url != null) state.url = url
+                        if (url != null && isFacebookDiagnosticUrl(url)) {
+                            // Les changements d'adresse faits par la page elle-même (sans rechargement) ne passent pas par onPageStarted.
+                            val address = diagnosticAddress(url)
+                            if (address != lastHistoryAddress) {
+                                lastHistoryAddress = address
+                                state.recordDiagnostic("Adresse · $address")
+                            }
+                        }
                         state.canGoBack = view?.canGoBack() == true
                         state.canGoForward = view?.canGoForward() == true
                     }

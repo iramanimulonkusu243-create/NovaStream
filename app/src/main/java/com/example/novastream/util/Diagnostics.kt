@@ -26,6 +26,23 @@ fun diagnosticAddress(raw: String?): String {
     return withoutScheme.substringBefore('#').substringBefore('?').ifEmpty { "?" }.take(MAX_ADDRESS)
 }
 
+private val INTENT_PACKAGE = Regex(";package=([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+)")
+
+/**
+ * Adresse d'une navigation pour le diagnostic : l'hôte et le chemin d'une adresse http(s) ; pour une page vide, « about:blank » ;
+ * pour tout autre schéma (intent:, fb:, market:…) seulement le schéma, et pour intent: le nom de l'application visée. Le reste
+ * de ces adresses (identifiants, jetons) n'est jamais gardé. Sert à voir si NovaStream refuse une navigation dont une page a besoin.
+ */
+fun diagnosticNavigation(raw: String?): String {
+    val value = raw?.trim().orEmpty()
+    if (value.startsWith("https://", ignoreCase = true) || value.startsWith("http://", ignoreCase = true)) return diagnosticAddress(value)
+    val scheme = value.substringBefore(':', missingDelimiterValue = "").lowercase()
+    if (scheme.isEmpty() || scheme.length > 24 || !scheme.all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }) return "?"
+    if (scheme == "about") return value.substringBefore('#').substringBefore('?').lowercase().take(30)
+    val app = if (scheme == "intent") INTENT_PACKAGE.find(value)?.groupValues?.get(1) else null
+    return if (app != null) "intent: (application $app)" else "$scheme:…"
+}
+
 // Un « ? » suivi de paramètres, jusqu'à un espace, un guillemet ou une parenthèse. Les numéros « :ligne:colonne » qui terminent
 // une adresse dans une pile d'appels (…/a.js?x=1:62:1234) sont gardés : on arrête avant eux.
 private val QUERY_IN_TEXT = Regex("\\?[^\\s'\"<>)\\]]*?(?=(?::\\d+){0,2}(?:[\\s)\\]'\"]|$))")

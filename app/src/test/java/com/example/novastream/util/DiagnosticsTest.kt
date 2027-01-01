@@ -28,6 +28,35 @@ class DiagnosticsTest {
         assertEquals(160, diagnosticAddress("https://exemple.net/" + "a".repeat(500)).length)
     }
 
+    // ----- Adresse d'une navigation -----
+
+    @Test
+    fun uneNavigationHttpGardeSeulementLHoteEtLeChemin() {
+        assertEquals("m.facebook.com/unified/login_via/app/", diagnosticNavigation("https://m.facebook.com/unified/login_via/app/?token=abc#x"))
+        assertEquals("exemple.net/a", diagnosticNavigation("http://exemple.net/a?x=1"))
+    }
+
+    @Test
+    fun uneNavigationVersUneApplicationNeGardeNiIdentifiantNiJeton() {
+        assertEquals("fb:…", diagnosticNavigation("fb://profile/100012345678"))
+        assertEquals("market:…", diagnosticNavigation("market://details?id=com.facebook.katana"))
+        assertEquals("javascript:…", diagnosticNavigation("javascript:alert(document.cookie)"))
+        assertEquals(
+            "intent: (application com.facebook.katana)",
+            diagnosticNavigation("intent://profile/1234#Intent;scheme=fb;package=com.facebook.katana;S.token=secret;end")
+        )
+        assertEquals("intent:…", diagnosticNavigation("intent://profile/1234#Intent;scheme=fb;end"))
+    }
+
+    @Test
+    fun uneNavigationVideOuIncomprehensibleDonneUnPointDInterrogation() {
+        assertEquals("about:blank", diagnosticNavigation("about:blank#blocked"))
+        assertEquals("?", diagnosticNavigation(null))
+        assertEquals("?", diagnosticNavigation("   "))
+        assertEquals("?", diagnosticNavigation("pas une adresse"))
+        assertEquals("?", diagnosticNavigation("un schéma:invalide"))
+    }
+
     // ----- Texte sans paramètres d'adresse -----
 
     @Test

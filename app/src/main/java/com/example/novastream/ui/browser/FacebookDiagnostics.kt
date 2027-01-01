@@ -8,7 +8,9 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -257,6 +259,26 @@ internal fun FacebookDiagnosticsPanel(
 }
 
 /**
+ * Reproduit les réglages que le navigateur de NovaStream applique en plus des réglages par défaut (hors scripts, pont et
+ * fenêtres multiples), pour savoir si l'un d'eux change ce que Facebook affiche.
+ */
+private fun applyNovaStreamSettings(web: WebView) {
+    val s = web.settings
+    s.databaseEnabled = true
+    s.allowFileAccess = false
+    s.allowContentAccess = false
+    s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    s.setGeolocationEnabled(false)
+    s.setSupportZoom(true)
+    s.builtInZoomControls = true
+    s.displayZoomControls = false
+    s.useWideViewPort = true
+    s.loadWithOverviewMode = true
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) s.safeBrowsingEnabled = true
+    CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+}
+
+/**
  * Plein cadre sous la barre du haut : un WebView « nu » (JavaScript et stockage des sites, rien d'autre : ni scripts, ni pont,
  * ni fenêtres multiples, ni réglage de cookies) qui charge Facebook. Si Facebook s'affiche ici mais pas dans le navigateur de
  * NovaStream, un réglage de l'application est en cause ; s'il reste blanc ici aussi, la cause est hors de l'application.
@@ -272,15 +294,16 @@ internal fun BareWebViewTest(startUrl: String, engineLine: String, onClose: () -
     val context = LocalContext.current
     val lines = remember { mutableStateListOf<String>() }
     var software by remember { mutableStateOf(false) }
+    var novaSettings by remember { mutableStateOf(false) }
     val holder = remember { arrayOfNulls<WebView>(1) }
-    val startedAt = remember(software) { SystemClock.elapsedRealtime() }
+    val startedAt = remember(software, novaSettings) { SystemClock.elapsedRealtime() }
 
     fun measure(label: String) {
         val view = holder[0] ?: return
         view.evaluateJavascript(DOM_PROBE_SCRIPT) { result -> lines.add("Page ($label) · " + tidyJsResult(result)) }
         view.evaluateJavascript(VIEW_PROBE_SCRIPT) { result -> lines.add("Vue ($label) · " + tidyJsResult(result)) }
     }
-    LaunchedEffect(software) {
+    LaunchedEffect(software, novaSettings) {
         delay(1500L)
         measure("1,5 s")
         delay(3500L)
@@ -305,6 +328,7 @@ internal fun BareWebViewTest(startUrl: String, engineLine: String, onClose: () -
                         appendLine(engineLine)
                         appendLine("Agent : " + holder[0]?.settings?.userAgentString.orEmpty())
                         appendLine("Mode logiciel : " + (if (software) "oui" else "non"))
+                        appendLine("Réglages NovaStream : " + (if (novaSettings) "oui" else "non"))
                         lines.forEach { appendLine(it) }
                     }
                     copyDiagnostic(context, report)
@@ -316,12 +340,18 @@ internal fun BareWebViewTest(startUrl: String, engineLine: String, onClose: () -
                     software = !software
                 }
             ) { Text(if (software) "Mode logiciel : oui" else "Mode logiciel : non") }
+            TextButton(
+                onClick = {
+                    lines.clear()
+                    novaSettings = !novaSettings
+                }
+            ) { Text(if (novaSettings) "Réglages de NovaStream : oui" else "Réglages de NovaStream : non") }
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
             if (lines.isEmpty()) Text("Mesures à 1,5 s, 5 s et 11 s…", style = MaterialTheme.typography.labelSmall)
             lines.forEach { line -> Text(line, style = MaterialTheme.typography.labelSmall) }
         }
-        key(software) {
+        key(software, novaSettings) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { viewContext ->
@@ -329,6 +359,7 @@ internal fun BareWebViewTest(startUrl: String, engineLine: String, onClose: () -
                         if (software) setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        if (novaSettings) applyNovaStreamSettings(this)
                         webViewClient = object : WebViewClient() {
                             private fun since(): String = "+" + (SystemClock.elapsedRealtime() - startedAt) + " ms"
 
