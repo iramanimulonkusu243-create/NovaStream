@@ -86,7 +86,7 @@ class DownloadRequestTest {
         )
         assertEquals(
             RequestParse.Unsupported(UnsupportedReason.STREAM),
-            parseDownloadRequest(body(item("https://a.com/live/index.m3u8", "", "application/vnd.apple.mpegurl")), page)
+            parseDownloadRequest(body(item("https://a.com/live/manifest.mpd", "", "application/dash+xml")), page)
         )
         assertEquals(
             RequestParse.Unsupported(UnsupportedReason.NOTHING),
@@ -98,12 +98,19 @@ class DownloadRequestTest {
     fun unFluxMelangeAUnFichierGardeLeFichier() {
         val request = ready(
             body(
-                item("https://a.com/live/index.m3u8"),
+                item("https://a.com/live/manifest.mpd"),
                 item("blob:https://exemple.org/1"),
                 item("https://a.com/direct.mp4", "", "video/mp4")
             )
         )
         assertEquals(listOf("https://a.com/direct.mp4"), request.sources.map { it.url })
+    }
+
+    @Test
+    fun uneListeHlsEstGardeeCommeVideo() {
+        val request = ready(body(item("http://a.com/v/master.m3u8?t=1", "", "application/vnd.apple.mpegurl"), item("https://a.com/v/index.m3u8", "", "", "file")))
+        assertEquals(listOf("https://a.com/v/master.m3u8?t=1", "https://a.com/v/index.m3u8"), request.sources.map { it.url })
+        assertEquals(listOf(FileKind.VIDEO, FileKind.VIDEO), request.sources.map { it.kind })
     }
 
     @Test

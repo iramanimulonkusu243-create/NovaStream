@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,16 +82,20 @@ import com.example.novastream.download.AuthorizedDownload
 import com.example.novastream.download.DownloadMeta
 import com.example.novastream.download.DownloadRequest
 import com.example.novastream.download.FileKind
+import com.example.novastream.download.HlsJobs
+import com.example.novastream.download.HlsUnsupported
 import com.example.novastream.download.SAVE_SUBFOLDER
 import com.example.novastream.download.SaveFolder
 import com.example.novastream.download.defaultSelection
 import com.example.novastream.download.downloadFileName
 import com.example.novastream.download.downloadHeaders
 import com.example.novastream.download.formatEta
+import com.example.novastream.download.isHlsPlaylist
 import com.example.novastream.download.rowLabel
 import com.example.novastream.download.sectionOrder
 import com.example.novastream.download.shouldAddQualityToName
 import java.io.File
+import kotlinx.coroutines.launch
 
 /**
  * Feuille de choix de qualité du navigateur. Elle s'ouvre tout de suite avec le titre et la miniature, montre un
@@ -171,10 +176,57 @@ private fun DownloadBody(
     var pickingFolder by remember { mutableStateOf(false) }
 
     val toast: (Int) -> Unit = { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    val scope = rememberCoroutineScope()
+
+    // Vidéo diffusée en morceaux (HLS) : NovaStream assemble lui-même les morceaux ; flux protégé, direct ou à son séparé : message clair.
+    fun enqueueStream(file: AnalyzedFile, name: String) {
+        val params = HlsJobs.Params(
+            playlistUrl = file.url,
+            pageUrl = request.pageUrl,
+            userAgent = flow.userAgent,
+            fileName = name,
+            folder = folder,
+            cookieFor = { address -> CookieManager.getInstance().getCookie(address) }
+        )
+        scope.launch {
+            when (val prepared = HlsJobs.prepare(params)) {
+                is HlsJobs.Preparation.Ready -> {
+                    val id = HlsJobs.enqueue(context, params, prepared.plan)
+                    store.setFolder(file.kind, folder)
+                    store.put(
+                        DownloadMeta(
+                            id = id,
+                            title = title.trim().ifBlank { request.title },
+                            kind = file.kind,
+                            quality = file.quality,
+                            posterUrl = request.posterUrl.orEmpty(),
+                            pageUrl = request.pageUrl,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    flow.dismiss()
+                    onOpenDownloads()
+                }
+                is HlsJobs.Preparation.Unsupported -> toast(
+                    when (prepared.reason) {
+                        HlsUnsupported.ENCRYPTED -> R.string.hls_unsupported_encrypted
+                        HlsUnsupported.LIVE -> R.string.hls_unsupported_live
+                        HlsUnsupported.SEPARATE_AUDIO -> R.string.hls_unsupported_separate_audio
+                        else -> R.string.hls_unsupported_other
+                    }
+                )
+                HlsJobs.Preparation.Unreachable -> toast(R.string.hls_unreachable)
+            }
+        }
+    }
 
     fun enqueueNow(file: AnalyzedFile) {
         val list = files ?: return
         val name = downloadFileName(title, file.quality, file.extension, shouldAddQualityToName(list, file))
+        if (isHlsPlaylist(file.mimeType, file.url)) {
+            enqueueStream(file, name)
+            return
+        }
         val cookie = CookieManager.getInstance().getCookie(file.url)
         val prepared = AuthorizedDownload.Prepared(
             uri = Uri.parse(file.url),

@@ -30,7 +30,7 @@ data class DownloadRequest(
 
 /** Pourquoi il n'y a rien à télécharger ici. L'interface choisit le message. */
 enum class UnsupportedReason {
-    /** Lecture en flux (HLS, DASH…) : la page n'a pas de fichier à proposer. */
+    /** Lecture en flux DASH, Smooth ou autre (les listes HLS, elles, sont gérées) : la page n'a pas de fichier à proposer. */
     STREAM,
 
     /** Vidéo protégée ou fabriquée par la page (adresse blob:, data:) : aucun fichier n'existe sur un serveur. */
@@ -92,7 +92,9 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
             continue
         }
         val mime = item.optString("type").trim().lowercase(Locale.ROOT).takeIf { MIME_SHAPE.matches(it) }.orEmpty()
-        if (isStreamingManifest(mime, url)) {
+        val hls = isHlsPlaylist(mime, url)
+        // DASH et les autres flux ne s'enregistrent pas ; une liste HLS est gardée : NovaStream sait assembler ses morceaux.
+        if (isStreamingManifest(mime, url) && !hls) {
             streams++
             continue
         }
@@ -108,7 +110,11 @@ fun parseDownloadRequest(json: String?, pageUrl: String?): RequestParse {
             url = url,
             label = item.optString("label").replace(Regex("""\s+"""), " ").trim().take(40),
             mimeType = mime,
-            kind = if (detected == FileKind.OTHER) hint else detected
+            kind = when {
+                hls -> if (hint == FileKind.AUDIO) FileKind.AUDIO else FileKind.VIDEO
+                detected == FileKind.OTHER -> hint
+                else -> detected
+            }
         )
     }
     if (sources.isEmpty()) {

@@ -16,8 +16,8 @@ import java.util.UUID
 
 /**
  * L'espace privé de « Mes dossiers » : des fichiers copiés dans le stockage interne de NovaStream. Ils n'apparaissent ni
- * dans la galerie ni dans les autres applications ; l'écran ne les montre qu'après le code, le schéma ou l'empreinte du
- * téléphone. Ils ne sont pas chiffrés (le système Android les isole), et ils disparaissent si NovaStream est désinstallée
+ * dans la galerie ni dans les autres applications ; l'écran ne les montre qu'après le verrou choisi : celui du téléphone, ou un code PIN, un schéma ou un mot de passe définis dans
+ * l'application. Ils ne sont pas chiffrés (le système Android les isole), et ils disparaissent si NovaStream est désinstallée
  * ou si ses données sont effacées. Aucune copie ne quitte le téléphone.
  */
 class PrivateStore(context: Context) {
@@ -36,6 +36,10 @@ class PrivateStore(context: Context) {
     private val _unlocked = MutableStateFlow(false)
     val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
 
+    // Le verrou de l'espace privé : celui du téléphone par défaut, ou un code, schéma ou mot de passe de l'application.
+    private val _lock = MutableStateFlow(parsePrivateLockType(prefs.getString(KEY_LOCK_TYPE, null)))
+    val lock: StateFlow<PrivateLockType> = _lock.asStateFlow()
+
     fun unlock() {
         _unlocked.value = true
     }
@@ -44,8 +48,42 @@ class PrivateStore(context: Context) {
         _unlocked.value = false
     }
 
-    fun fileOf(item: PrivateItem): File = File(directory, item.id)
+    /**
+     * Définit le verrou de l'espace privé. Pour un code, un schéma ou un mot de passe, [secret] est la valeur déjà
+     * validée par l'interface (le schéma sérialisé par [serializePattern]) : seule son empreinte avec sel est gardée,
+     * jamais le secret lui-même. Pour le verrou du téléphone, tout secret mémorisé est effacé.
+     */
+    fun setLock(type: PrivateLockType, secret: String?) {
+        if (type == PrivateLockType.DEVICE) {
+            prefs.edit().remove(KEY_LOCK_SALT).remove(KEY_LOCK_HASH).putString(KEY_LOCK_TYPE, type.name).apply()
+            _lock.value = type
+            return
+        }
+        val value = secret?.trim().orEmpty()
+        val valid = when (type) {
+            PrivateLockType.PIN -> isValidPrivatePin(value)
+            PrivateLockType.PASSWORD -> isValidPrivatePassword(value)
+            PrivateLockType.PATTERN -> parsePattern(value) != null
+            else -> false
+        }
+        if (!valid) return
+        val salt = privateLockSalt()
+        prefs.edit()
+            .putString(KEY_LOCK_TYPE, type.name)
+            .putString(KEY_LOCK_SALT, salt)
+            .putString(KEY_LOCK_HASH, privateLockHash(value, salt))
+            .apply()
+        _lock.value = type
+    }
 
+    /** Vrai si [value] (code, mot de passe ou schéma sérialisé) correspond au verrou choisi dans l'application. */
+    fun verify(value: String): Boolean {
+        val salt = prefs.getString(KEY_LOCK_SALT, null) ?: return false
+        val hash = prefs.getString(KEY_LOCK_HASH, null) ?: return false
+        return verifyPrivateLock(value.trim(), salt, hash)
+    }
+
+    fun fileOf(item: PrivateItem): File = File(directory, item.id)
     /**
      * Copie [source] dans l'espace privé. Retourne l'élément créé, ou null si la copie a échoué (place insuffisante,
      * fichier illisible) : l'original n'est alors pas touché, c'est à l'appelant de le supprimer après un succès.
@@ -146,5 +184,8 @@ class PrivateStore(context: Context) {
         const val PREFS_NAME = "novastream_private"
         const val KEY_ITEMS = "items"
         const val DIRECTORY_NAME = "private"
+        const val KEY_LOCK_TYPE = "lockType"
+        const val KEY_LOCK_SALT = "lockSalt"
+        const val KEY_LOCK_HASH = "lockHash"
     }
 }
