@@ -135,11 +135,16 @@ data class ActiveItem(
     val bytes: Long,
     val totalBytes: Long,
     /** Vitesse lissée (octets par seconde), 0 tant qu'elle n'est pas connue. */
-    val bytesPerSecond: Long
+    val bytesPerSecond: Long,
+    /** Vrai pour un téléchargement « son seulement » : la ligne annonce un M4A au lieu de la qualité de la vidéo. */
+    val audioOnly: Boolean = false
 ) {
     /** Avancement de 0 à 1, ou null quand la taille totale est inconnue. */
     val progress: Float? get() =
         if (totalBytes > 0L) (bytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
+
+    /** Ce qui s'affiche en coin de miniature : « M4A » pour un son seulement, sinon la qualité choisie. */
+    val badge: String get() = if (audioOnly) M4A_EXTENSION.uppercase(java.util.Locale.ROOT) else quality
 }
 
 fun activeItemOf(entry: DownloadEntry, meta: DownloadMeta?, bytesPerSecond: Long): ActiveItem {
@@ -153,7 +158,8 @@ fun activeItemOf(entry: DownloadEntry, meta: DownloadMeta?, bytesPerSecond: Long
         state = entry.state,
         bytes = entry.bytes,
         totalBytes = entry.totalBytes,
-        bytesPerSecond = bytesPerSecond
+        bytesPerSecond = bytesPerSecond,
+        audioOnly = meta?.extractAudio == true
     )
 }
 

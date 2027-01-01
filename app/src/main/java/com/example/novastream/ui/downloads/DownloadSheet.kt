@@ -87,6 +87,7 @@ import com.example.novastream.download.defaultSelection
 import com.example.novastream.download.downloadFileName
 import com.example.novastream.download.downloadHeaders
 import com.example.novastream.download.formatEta
+import com.example.novastream.download.lightestVideo
 import com.example.novastream.download.rowLabel
 import com.example.novastream.download.sectionOrder
 import com.example.novastream.download.shouldAddQualityToName
@@ -165,7 +166,14 @@ private fun DownloadBody(
     // Nom proposé par la page ; « Renommer » le change (il devient le nom du fichier enregistré).
     var title by remember(request) { mutableStateOf(request.title) }
     var selectedUrl by remember(files) { mutableStateOf<String?>(null) }
-    val chosen = files?.firstOrNull { it.url == selectedUrl } ?: files?.let { defaultSelection(it) }
+    // « Son seulement (M4A) » : la vidéo la plus légère est téléchargée, puis NovaStream en extrait le son et la supprime.
+    var audioOnly by remember(files) { mutableStateOf(false) }
+    val lightest = remember(files) { files?.let { lightestVideo(it) } }
+    val chosen = if (audioOnly) {
+        lightest
+    } else {
+        files?.firstOrNull { it.url == selectedUrl } ?: files?.let { defaultSelection(it) }
+    }
     var folder by remember(chosen?.kind) { mutableStateOf(store.folderFor(chosen?.kind ?: FileKind.OTHER)) }
     var renaming by remember { mutableStateOf(false) }
     var pickingFolder by remember { mutableStateOf(false) }
@@ -176,18 +184,21 @@ private fun DownloadBody(
         val list = files ?: return
         val name = downloadFileName(title, file.quality, file.extension, shouldAddQualityToName(list, file))
         val cookie = CookieManager.getInstance().getCookie(file.url)
+        // « Son seulement » : la vidéo n'est qu'un intermédiaire, toujours téléchargée dans Téléchargements ; le M4A ira
+        // dans Musique/NovaStream. Ce choix ne remplace pas le dossier mémorisé pour les vidéos.
+        val extractAudio = audioOnly
         val prepared = AuthorizedDownload.Prepared(
             uri = Uri.parse(file.url),
             fileName = name,
             mimeType = file.mimeType.takeIf { it.isNotBlank() && it != "application/octet-stream" },
             headers = downloadHeaders(request.pageUrl, file.url, flow.userAgent, cookie),
-            folder = folder
+            folder = if (extractAudio) SaveFolder.DOWNLOADS else folder
         )
         // Menu Notifications : avancement puis fin du téléchargement, ou seulement la fin.
         val showProgress = container.preferences.downloadProgressNotification.value
         when (val outcome = AuthorizedDownload.enqueue(context, prepared, showProgress)) {
             is AuthorizedDownload.Outcome.Queued -> {
-                store.setFolder(file.kind, folder)
+                if (!extractAudio) store.setFolder(file.kind, folder)
                 store.put(
                     DownloadMeta(
                         id = outcome.downloadId,
@@ -196,7 +207,8 @@ private fun DownloadBody(
                         quality = file.quality,
                         posterUrl = request.posterUrl.orEmpty(),
                         pageUrl = request.pageUrl,
-                        createdAt = System.currentTimeMillis()
+                        createdAt = System.currentTimeMillis(),
+                        extractAudio = extractAudio
                     )
                 )
                 flow.dismiss()
@@ -251,7 +263,9 @@ private fun DownloadBody(
             }
         }
 
-        val folderPath = remember(folder) { folderDisplayPath(folder) }
+        // Pour « son seulement », le dossier annoncé est celui du M4A final (Musique/NovaStream).
+        val shownFolder = if (audioOnly) SaveFolder.MUSIC else folder
+        val folderPath = remember(shownFolder) { folderDisplayPath(shownFolder) }
         val freeSpace = remember { freeSpaceText(context) }
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
@@ -274,7 +288,7 @@ private fun DownloadBody(
                 }
             }
             // « Modifier » seulement s'il y a un vrai choix : dès Android 10 Téléchargements est le seul dossier accepté.
-            if (chosen != null && SaveFolder.optionsFor(chosen.kind, Build.VERSION.SDK_INT).size > 1) {
+            if (chosen != null && !audioOnly && SaveFolder.optionsFor(chosen.kind, Build.VERSION.SDK_INT).size > 1) {
                 TextButton(onClick = { pickingFolder = true }) { Text(stringResource(R.string.download_sheet_change)) }
             }
         }
@@ -286,10 +300,26 @@ private fun DownloadBody(
                 AnalyzingRows()
             } else {
                 val groups = files.groupBy { sectionOrder(it.kind) }
+                val audioSection = sectionOrder(FileKind.AUDIO)
+                // Une page avec une vidéo mais sans fichier son : la ligne « Son seulement » ouvre à elle seule la section Musique.
+                if (lightest != null && audioSection !in groups) {
+                    SectionTitle(stringResource(sectionTitle(audioSection)))
+                    AudioOnlyRow(selected = audioOnly, video = lightest, onSelect = { audioOnly = true })
+                }
                 for ((section, group) in groups) {
                     SectionTitle(stringResource(sectionTitle(section)))
+                    if (lightest != null && section == audioSection) {
+                        AudioOnlyRow(selected = audioOnly, video = lightest, onSelect = { audioOnly = true })
+                    }
                     for (file in group) {
-                        FileRow(file = file, selected = file.url == chosen?.url, onSelect = { selectedUrl = file.url })
+                        FileRow(
+                            file = file,
+                            selected = !audioOnly && file.url == chosen?.url,
+                            onSelect = {
+                                audioOnly = false
+                                selectedUrl = file.url
+                            }
+                        )
                     }
                 }
             }
@@ -454,6 +484,46 @@ private fun FileRow(file: AnalyzedFile, selected: Boolean, onSelect: () -> Unit)
         )
         Spacer(Modifier.width(12.dp))
         Text(size, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * « Son seulement (M4A) » : [video] (la plus légère de la page) est téléchargée, puis NovaStream n'en garde que le son. La
+ * ligne dit franchement ce qui est téléchargé, avec sa taille, quand elle est choisie.
+ */
+@Composable
+private fun AudioOnlyRow(selected: Boolean, video: AnalyzedFile, onSelect: () -> Unit) {
+    val context = LocalContext.current
+    val size = if (video.sizeBytes > 0L) {
+        Formatter.formatShortFileSize(context, video.sizeBytes)
+    } else {
+        stringResource(R.string.download_size_unknown)
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(R.string.download_audio_only),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (selected) {
+            Text(
+                stringResource(R.string.download_audio_only_hint, size),
+                modifier = Modifier.padding(start = 36.dp, top = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

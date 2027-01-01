@@ -151,6 +151,22 @@ class FileListTest {
     }
 
     @Test
+    fun unTelechargementSonSeulementAnnonceM4aAuLieuDeLaQualite() {
+        val normal = active(DownloadState.RUNNING, 250L, 1_000L)
+        assertEquals(false, normal.audioOnly)
+        assertEquals("720P HD", normal.badge)
+        val audio = activeItemOf(
+            entry(state = DownloadState.RUNNING, bytes = 250L, total = 1_000L),
+            meta().copy(extractAudio = true),
+            0L
+        )
+        assertEquals(true, audio.audioOnly)
+        assertEquals("M4A", audio.badge)
+        // Sans donnée enregistrée pour ce téléchargement : jamais « son seulement ».
+        assertEquals(false, activeItemOf(entry(), null, 0L).audioOnly)
+    }
+
+    @Test
     fun unCheminLocalSeDecodeEtUneAdresseContentNeDitRien() {
         assertEquals(
             "/storage/emulated/0/Download/NovaStream/Mon clip.mp4",

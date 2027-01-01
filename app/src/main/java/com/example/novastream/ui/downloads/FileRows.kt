@@ -237,7 +237,8 @@ internal fun ActiveRow(item: ActiveItem, actions: List<RowAction>) {
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FileThumb(item.kind, null, item.posterUrl, item.quality, 0L)
+        // « M4A » en coin de miniature pour un téléchargement « son seulement », sinon la qualité choisie.
+        FileThumb(item.kind, null, item.posterUrl, item.badge, 0L)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
