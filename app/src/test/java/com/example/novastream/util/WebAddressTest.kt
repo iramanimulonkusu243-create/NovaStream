@@ -92,6 +92,17 @@ class WebAddressTest {
     }
 
     @Test
+    fun fenetreSecondaireExigeHttpsEtGesteUtilisateur() {
+        assertTrue(canOpenSecurePopup("https://www.facebook.com/", true))
+        assertTrue(canOpenSecurePopup("https://accounts.example.com/oauth", true))
+        assertFalse(canOpenSecurePopup("https://accounts.example.com/oauth", false))
+        assertFalse(canOpenSecurePopup("http://example.com/", true))
+        assertFalse(canOpenSecurePopup("javascript:alert(1)", true))
+        assertFalse(canOpenSecurePopup("about:blank", true))
+        assertFalse(canOpenSecurePopup(null, true))
+    }
+
+    @Test
     fun navigationHttpsEtPageVierge() {
         assertEquals(NavigationDecision.Load, decideNavigation("https://www.google.com/"))
         assertEquals(NavigationDecision.Load, decideNavigation("HTTPS://EXAMPLE.COM/a?b=c"))

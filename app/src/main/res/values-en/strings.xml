@@ -356,6 +356,24 @@
     <string name="browser_error_security_title">Connection not secure</string>
     <string name="browser_error_security_message">This site’s certificate isn’t valid. NovaStream refuses to open it to protect your data.</string>
     <string name="browser_download_unsupported">File downloads aren’t available in the built-in browser.</string>
+    <string name="browser_open_external">Open in the phone’s browser</string>
+    <string name="browser_open_external_failed">No browser was found on this phone.</string>
+    <string name="browser_error_detail">Technical detail: %1$s</string>
+    <string name="browser_popup_close">Close window</string>
+    <string name="browser_notice_dismiss">Hide this notice</string>
+    <string name="browser_notice_http_title">The site replied with error %1$d</string>
+    <string name="browser_notice_http_bad_request">The site rejected the request. A common cause is an outdated or oversized cookie: clear this site’s data, then try again.</string>
+    <string name="browser_notice_http_denied">The site denies access to this page. It may require signing in, or refuse browsers embedded in apps.</string>
+    <string name="browser_notice_http_too_many">The site received too many requests. Wait a moment, then try again.</string>
+    <string name="browser_notice_http_server">The site’s server has a problem. Try again later.</string>
+    <string name="browser_notice_http_other">The page may be displayed incompletely. Try again.</string>
+    <string name="browser_notice_google_title">Google sign-in isn’t possible here</string>
+    <string name="browser_notice_google_message">Google doesn’t allow signing in to an account in an app’s embedded browser (“disallowed_useragent” error). Pick another sign-in method offered by the site, or open the page in the phone’s browser.</string>
+    <string name="browser_notice_engine_title">Outdated web engine</string>
+    <string name="browser_notice_engine_message">Version %1$d of your phone’s web engine is old: recent sites may display badly or fail to load. Update it from the Play Store.</string>
+    <string name="browser_notice_action_open_browser">Open in browser</string>
+    <string name="browser_notice_action_clear_site">Clear site data</string>
+    <string name="browser_notice_action_update">Update</string>
 
     <!-- Popular sites -->
     <string name="sites_title">Popular sites</string>
