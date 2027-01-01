@@ -9,6 +9,10 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Téléchargement d'une vidéo diffusée en morceaux (HLS) : un service au premier plan le garde en vie quand on quitte l'application. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- Android 11 et plus : sans cette déclaration, NovaStream ne peut pas voir si WhatsApp est installé pour l'ouvrir. -->
     <queries>
         <package android:name="com.whatsapp" />
@@ -40,6 +44,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".download.HlsDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!--
             Ouvrir un fichier de l'espace privé avec une autre application (PDF, archive…) : l'adresse est prêtée

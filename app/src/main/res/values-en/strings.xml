@@ -114,10 +114,18 @@
     <string name="download_file_generic">File</string>
     <string name="download_analyzing">Looking for available qualities…</string>
     <string name="download_none_found">Nothing to download here: the address doesn’t respond, or the file is protected.</string>
-    <string name="download_unsupported_stream">This video is streamed continuously: the page doesn’t provide a file to save.</string>
+    <string name="download_unsupported_stream">This video uses a stream format (DASH or other) that NovaStream can’t save.</string>
     <string name="download_unsupported_protected">This video is protected or built by the page: there is no file to download.</string>
     <string name="download_unsupported_youtube">Downloading isn’t offered for YouTube: YouTube’s rules forbid it.</string>
     <string name="download_unsupported_nothing">No downloadable file was found here.</string>
+    <string name="hls_channel_name">Video stream downloads</string>
+    <string name="hls_notification_title">Downloading video stream</string>
+    <string name="hls_notification_text">%1$d in progress</string>
+    <string name="hls_unsupported_encrypted">This video is encrypted or protected: NovaStream does not bypass protections, so it can’t be saved.</string>
+    <string name="hls_unsupported_live">This live stream has no end: it can’t be saved.</string>
+    <string name="hls_unsupported_separate_audio">This video’s sound is separate from the picture: NovaStream doesn’t save it to avoid a silent file.</string>
+    <string name="hls_unsupported_other">NovaStream can’t save this streamed video.</string>
+    <string name="hls_unreachable">The video’s playlist isn’t responding. Try again from the page.</string>
 
     <!-- Search screen -->
     <string name="search_enter">ENTER</string>

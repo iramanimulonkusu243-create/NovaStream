@@ -7,18 +7,18 @@ import org.json.JSONObject
 // Fonctions pures (sans dépendance Android autre que org.json) : elles sont couvertes par des tests unitaires.
 
 private const val MAX_SEEN = 12
-private val SEEN_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac")
+private val SEEN_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "m3u8")
 
 /**
- * Vrai pour l'adresse d'un fichier vidéo ou son COMPLET que la page a demandé au réseau : https, extension de fichier
- * média (pas de liste de lecture en flux, pas de morceau de flux), jamais un site de YouTube.
+ * Vrai pour l'adresse d'un fichier vidéo ou son COMPLET, ou d'une liste HLS (.m3u8), que la page a demandé au réseau :
+ * https, jamais un morceau de flux (.ts, .m4s), jamais DASH, jamais un site de YouTube.
  */
 fun isSeenMediaUrl(url: String?): Boolean {
     val text = url?.trim().orEmpty()
     if (!text.startsWith("https://", ignoreCase = true)) return false
     val host = hostOfWebUrl(text) ?: return false
     if (isYouTubeHost(host)) return false
-    if (isStreamingManifest(null, text)) return false
+    if (isStreamingManifest(null, text) && !isHlsPlaylist(null, text)) return false // DASH : pas géré ; HLS : oui
     return extensionOf(text).lowercase(Locale.ROOT) in SEEN_EXTENSIONS
 }
 

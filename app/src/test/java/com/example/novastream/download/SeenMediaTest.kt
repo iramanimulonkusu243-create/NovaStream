@@ -17,7 +17,8 @@ class SeenMediaTest {
         assertTrue(isSeenMediaUrl("https://cdn.exemple.org/v/clip_720p.mp4?token=abc"))
         assertTrue(isSeenMediaUrl("https://cdn.exemple.org/son.M4A"))
         assertFalse(isSeenMediaUrl("http://cdn.exemple.org/clip.mp4"))
-        assertFalse(isSeenMediaUrl("https://cdn.exemple.org/liste.m3u8"))
+        assertTrue(isSeenMediaUrl("https://cdn.exemple.org/v/master.m3u8?token=1"))
+        assertFalse(isSeenMediaUrl("https://cdn.exemple.org/manifest.mpd"))
         assertFalse(isSeenMediaUrl("https://cdn.exemple.org/seg/001.ts"))
         assertFalse(isSeenMediaUrl("https://cdn.exemple.org/seg/001.m4s"))
         assertFalse(isSeenMediaUrl("https://cdn.exemple.org/page.html"))
@@ -34,7 +35,7 @@ class SeenMediaTest {
         seen.record("https://cdn.exemple.org/a.mp4")
         seen.record("https://cdn.exemple.org/b.mp4")
         seen.record("https://cdn.exemple.org/a.mp4")
-        seen.record("https://cdn.exemple.org/liste.m3u8")
+        seen.record("https://cdn.exemple.org/manifest.mpd")
         assertEquals(listOf("https://cdn.exemple.org/a.mp4", "https://cdn.exemple.org/b.mp4"), seen.snapshot())
         for (i in 1..30) seen.record("https://cdn.exemple.org/v$i.mp4")
         assertEquals(12, seen.snapshot().size)
@@ -84,8 +85,8 @@ class SeenMediaTest {
     }
 
     @Test
-    fun un_flux_seul_prend_les_fichiers_vus_et_un_message_illisible_reste_illisible() {
-        val stream = body("video", "https://cdn.exemple.org/liste.m3u8")
+    fun un_flux_dash_seul_prend_les_fichiers_vus_et_un_message_illisible_reste_illisible() {
+        val stream = body("video", "https://cdn.exemple.org/manifest.mpd")
         assertTrue(
             parseDownloadRequestWithSeen(stream, page, listOf("https://cdn.exemple.org/a.mp4")) is RequestParse.Ready
         )
