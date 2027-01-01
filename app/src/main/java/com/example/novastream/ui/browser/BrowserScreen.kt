@@ -60,7 +60,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.novastream.R
 import com.example.novastream.download.FLOATING_DOWNLOAD_DELAY_MS
-import com.example.novastream.download.parseDownloadRequest
+import com.example.novastream.download.SeenMedia
+import com.example.novastream.download.parseDownloadRequestWithSeen
 import com.example.novastream.download.requestForLink
 import com.example.novastream.download.showsFloatingDownload
 import com.example.novastream.ui.common.EmptyState
@@ -123,6 +124,7 @@ fun BrowserScreen(
     // Feuille de téléchargement : la page envoie sa liste de fichiers, NovaStream interroge le serveur puis propose les qualités.
     val scope = rememberCoroutineScope()
     val downloadFlow = remember { DownloadFlow(scope) { address -> CookieManager.getInstance().getCookie(address) } }
+    val seenMedia = remember { SeenMedia() }
     val downloadLabel = stringResource(R.string.download_button_label)
     val downloadsEnabled = onOpenDownloads != null
     val downloadHooks = remember(downloadLabel, downloadsEnabled) {
@@ -132,7 +134,7 @@ fun BrowserScreen(
             DownloadHooks(
                 buttonLabel = downloadLabel,
                 onRequest = { json, page ->
-                    downloadFlow.show(parseDownloadRequest(json, page), state.webView?.settings?.userAgentString.orEmpty())
+                    downloadFlow.show(parseDownloadRequestWithSeen(json, page, seenMedia.snapshot()), state.webView?.settings?.userAgentString.orEmpty())
                 },
                 onFile = { fileUrl, mimeType, disposition, page ->
                     downloadFlow.show(
@@ -143,7 +145,9 @@ fun BrowserScreen(
                 onStatus = { files, buttons ->
                     state.pageFiles = files
                     state.pageButtons = buttons
-                }
+                },
+                onMediaSeen = { address -> seenMedia.record(address) },
+                onPageStart = { seenMedia.clear() }
             )
         }
     }

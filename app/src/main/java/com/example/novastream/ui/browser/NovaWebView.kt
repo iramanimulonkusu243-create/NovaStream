@@ -6,9 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
-import android.os.Message
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -39,12 +37,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
+import com.example.novastream.download.isSeenMediaUrl
 import com.example.novastream.ui.common.FullscreenController
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.allowsSubFrameLoad
 import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.classifyHttpStatus
 import com.example.novastream.util.decideNavigation
+import com.example.novastream.util.isFacebookHost
 import com.example.novastream.util.isGoogleSignInUrl
 
 /** Pourquoi la page n'a pas pu s'afficher (écran plein). Le texte vu par l'utilisateur est choisi par l'interface. */
@@ -106,7 +106,11 @@ class DownloadHooks(
     /** La page elle-même a demandé un téléchargement (lien vers un fichier) : adresse, type, nom annoncé, page. */
     val onFile: (url: String, mimeType: String?, disposition: String?, pageUrl: String?) -> Unit,
     /** La page annonce combien de fichiers elle contient et combien de boutons ronds sont affichés (bouton flottant de secours). */
-    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> }
+    val onStatus: (files: Int, buttons: Int) -> Unit = { _, _ -> },
+    /** Un fichier vidéo ou son complet vient d'être demandé au réseau par la page (appelé sur un fil du WebView). */
+    val onMediaSeen: (url: String) -> Unit = {},
+    /** Une nouvelle page commence : la mémoire des fichiers vus est remise à zéro. */
+    val onPageStart: () -> Unit = {}
 )
 
 /**
@@ -223,6 +227,11 @@ fun NovaWebView(
                     loadWithOverviewMode = true
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
+                // Facebook sert une page vide à un agent qui s'annonce « WebView » : on présente un agent
+                // standard de Chrome mobile quand l'onglet démarre sur un domaine Facebook officiel (PR n° 23).
+                if (isFacebookHost(startUrl)) {
+                    settings.userAgentString = chromeMobileUserAgent(settings.userAgentString)
+                }
                 // Certains sites et fournisseurs de connexion compatibles avec les navigateurs intégrés peuvent dépendre de cookies tiers
                 // dans leurs redirections et fenêtres d'authentification (Chrome les accepte ; Android les refuse par défaut dans un WebView).
                 // Le réglage est limité à ce WebView.
@@ -276,7 +285,18 @@ fun NovaWebView(
                         }
                     }
 
+                    // Note seulement les fichiers médias demandés par la page ; la requête n'est jamais modifiée (retour null).
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val req = request ?: return null
+                        val hooks = downloadHooks ?: return null
+                        if (!req.method.equals("GET", ignoreCase = true)) return null
+                        val address = req.url.toString()
+                        if (isSeenMediaUrl(address)) hooks.onMediaSeen(address)
+                        return null
+                    }
+
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        downloadHooks?.onPageStart?.invoke()
                         state.loading = true
                         state.error = null
                         state.errorDetail = ""
@@ -479,3 +499,13 @@ fun NovaWebView(
     )
     }
 }
+
+/**
+ * Agent « Chrome mobile » : celui du WebView sans ses marqueurs spécifiques (; wv et Version/x.y).
+ * Certains sites, Facebook notamment, servent une page vide ou dégradée à un agent qui s'annonce
+ * WebView ; un agent identique à celui de Chrome mobile reçoit la page normale.
+ */
+internal fun chromeMobileUserAgent(default: String): String =
+    default.replace("; wv", "")
+        .replace(Regex("\\s*Version/\\d+\\.\\d+"), "")
+        .trim()

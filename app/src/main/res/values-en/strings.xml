@@ -114,10 +114,18 @@
     <string name="download_file_generic">File</string>
     <string name="download_analyzing">Looking for available qualities…</string>
     <string name="download_none_found">Nothing to download here: the address doesn’t respond, or the file is protected.</string>
-    <string name="download_unsupported_stream">This video is streamed continuously: the page doesn’t provide a file to save.</string>
+    <string name="download_unsupported_stream">This video uses a stream format (DASH or other) that NovaStream can’t save.</string>
     <string name="download_unsupported_protected">This video is protected or built by the page: there is no file to download.</string>
     <string name="download_unsupported_youtube">Downloading isn’t offered for YouTube: YouTube’s rules forbid it.</string>
     <string name="download_unsupported_nothing">No downloadable file was found here.</string>
+    <string name="hls_channel_name">Video stream downloads</string>
+    <string name="hls_notification_title">Downloading video stream</string>
+    <string name="hls_notification_text">%1$d in progress</string>
+    <string name="hls_unsupported_encrypted">This video is encrypted or protected: NovaStream does not bypass protections, so it can’t be saved.</string>
+    <string name="hls_unsupported_live">This live stream has no end: it can’t be saved.</string>
+    <string name="hls_unsupported_separate_audio">This video’s sound is separate from the picture: NovaStream doesn’t save it to avoid a silent file.</string>
+    <string name="hls_unsupported_other">NovaStream can’t save this streamed video.</string>
+    <string name="hls_unreachable">The video’s playlist isn’t responding. Try again from the page.</string>
 
     <!-- Search screen -->
     <string name="search_enter">ENTER</string>
@@ -202,6 +210,27 @@
     <string name="files_private_title">Private space</string>
     <string name="files_private_locked_message">Files you move here disappear from the gallery and from other apps. They open with your phone’s PIN, pattern or fingerprint.</string>
     <string name="files_private_no_lock_message">To use the private space, first turn on a screen lock (PIN, pattern or fingerprint) in your phone’s settings.</string>
+        <string name="files_private_lock_type">Lock</string>
+    <string name="files_private_lock_choose_title">Lock type</string>
+    <string name="files_private_lock_device">Like the phone (PIN, pattern or fingerprint)</string>
+    <string name="files_private_lock_pin">PIN code</string>
+    <string name="files_private_lock_pattern">Pattern</string>
+    <string name="files_private_lock_password">Password</string>
+    <string name="files_private_unlock_pattern_title">Draw your pattern</string>
+    <string name="files_private_lock_wrong">Wrong code.</string>
+    <string name="files_private_pattern_wrong">Wrong pattern.</string>
+    <string name="files_private_lock_set_pin_title">Create the private folder PIN</string>
+    <string name="files_private_lock_set_password_title">Create the private folder password</string>
+    <string name="files_private_lock_confirm_hint">Confirm</string>
+    <string name="files_private_lock_mismatch">The two entries are different.</string>
+    <string name="files_private_pin_too_short">The code must contain at least 4 digits.</string>
+    <string name="files_private_password_too_short">The password must contain at least 4 characters.</string>
+    <string name="files_private_pattern_setup_title">Draw your new pattern</string>
+    <string name="files_private_pattern_confirm_title">Draw it a second time to confirm</string>
+    <string name="files_private_pattern_too_short">Connect at least 4 dots.</string>
+    <string name="files_private_locked_pin_message">The private folder is protected by your PIN.</string>
+    <string name="files_private_locked_pattern_message">The private folder is protected by your pattern.</string>
+    <string name="files_private_locked_password_message">The private folder is protected by your password.</string>
     <string name="files_private_unlock">Unlock</string>
     <string name="files_private_lock">Lock</string>
     <string name="files_private_unlocked">Private space is open</string>
