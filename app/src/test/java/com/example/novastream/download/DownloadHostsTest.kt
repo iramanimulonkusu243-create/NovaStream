@@ -120,7 +120,7 @@ class DownloadHostsTest {
             downloadCookieUrl(facebookPage, "https://scontent.xx.fbcdn.net/video.mp4")
         )
         assertEquals(
-            facebookPage,
+            "https://www.facebook.com/watch",
             downloadCookieUrl("https://www.facebook.com/watch", "https://video.fbsbx.com/clip.mp4")
         )
         assertNull(downloadCookieUrl(facebookPage, "https://fbcdn.net.attacker.example/video.mp4"))
