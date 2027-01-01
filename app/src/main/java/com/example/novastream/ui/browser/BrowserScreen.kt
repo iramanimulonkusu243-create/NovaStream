@@ -153,7 +153,7 @@ fun BrowserScreen(
         val text = field.text.trim()
         if (text.isNotEmpty()) {
             state.error = null
-            state.webView?.loadChecked(resolveWebAddress(text))
+            state.navigate(resolveWebAddress(text))
         }
         focusManager.clearFocus()
     }
@@ -272,7 +272,7 @@ fun BrowserScreen(
                 IconButton(
                     onClick = {
                         state.error = null
-                        state.webView?.loadChecked(BROWSER_HOME_URL)
+                        state.navigate(BROWSER_HOME_URL)
                     }
                 ) {
                     Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.browser_home))

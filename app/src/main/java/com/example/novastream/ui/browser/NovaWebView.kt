@@ -50,6 +50,15 @@ class BrowserState {
 
     /** Le WebView affiché (null quand l'écran n'est plus à l'écran). */
     var webView: WebView? = null
+    internal var startUrl: String? = null
+    internal var defaultUserAgent: String? = null
+
+    fun navigate(rawUrl: String) {
+        val view = webView ?: return
+        val systemUserAgent = defaultUserAgent ?: view.settings.userAgentString
+        view.settings.userAgentString = browserUserAgent(systemUserAgent, rawUrl)
+        view.loadChecked(rawUrl)
+    }
 }
 
 /**
@@ -147,6 +156,8 @@ fun NovaWebView(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                 }
                 val defaultUserAgent = settings.userAgentString
+                state.defaultUserAgent = defaultUserAgent
+                state.startUrl = startUrl
                 // Facebook sert une page vide à un agent qui s'annonce « WebView » : on présente un agent
                 // standard de Chrome mobile sur tous les domaines Facebook officiels. Si l'utilisateur quitte
                 // Facebook, on restaure l'agent du système pour ne modifier aucun autre site.
@@ -296,6 +307,12 @@ fun NovaWebView(
 
                 state.webView = this
                 loadChecked(startUrl)
+            }
+        },
+        update = { web ->
+            if (state.startUrl != startUrl) {
+                state.startUrl = startUrl
+                state.navigate(startUrl)
             }
         },
         onRelease = { webView ->
