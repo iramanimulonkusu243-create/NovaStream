@@ -149,15 +149,21 @@ fun BrowserScreen(
 
     // Retour : page précédente tant qu'il y en a une, puis fermeture du navigateur.
     BackHandler {
-        val web = state.webView
-        if (web != null && web.canGoBack()) web.goBack() else onClose()
+        val popup = state.popupWebView
+        val web = popup ?: state.webView
+        when {
+            popup != null && popup.canGoBack() -> popup.goBack()
+            popup != null -> state.closePopup()
+            web != null && web.canGoBack() -> web.goBack()
+            else -> onClose()
+        }
     }
 
     val submit: () -> Unit = {
         val text = field.text.trim()
         if (text.isNotEmpty()) {
             state.error = null
-            state.webView?.loadChecked(resolveWebAddress(text))
+            state.navigate(resolveWebAddress(text))
         }
         focusManager.clearFocus()
     }
@@ -168,7 +174,7 @@ fun BrowserScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose) {
+                IconButton(onClick = { if (state.popupWebView != null) state.closePopup() else onClose() }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.browser_close))
                 }
                 BasicTextField(
@@ -235,6 +241,7 @@ fun BrowserScreen(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
                 fullscreen = fullscreen,
+                allowUserInitiatedPopups = true,
                 onExternalLink = onOpenExternal,
                 onDownloadBlocked = {
                     Toast.makeText(context, R.string.browser_download_unsupported, Toast.LENGTH_SHORT).show()
@@ -264,10 +271,16 @@ fun BrowserScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { state.webView?.goBack() }, enabled = state.canGoBack) {
+                IconButton(
+                    onClick = { (state.popupWebView ?: state.webView)?.goBack() },
+                    enabled = (state.popupWebView ?: state.webView)?.canGoBack() == true
+                ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
                 }
-                IconButton(onClick = { state.webView?.goForward() }, enabled = state.canGoForward) {
+                IconButton(
+                    onClick = { (state.popupWebView ?: state.webView)?.goForward() },
+                    enabled = (state.popupWebView ?: state.webView)?.canGoForward() == true
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = stringResource(R.string.browser_forward)
@@ -276,7 +289,8 @@ fun BrowserScreen(
                 IconButton(
                     onClick = {
                         state.error = null
-                        state.webView?.loadChecked(BROWSER_HOME_URL)
+                        state.closePopup()
+                        state.navigate(BROWSER_HOME_URL)
                     }
                 ) {
                     Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.browser_home))
@@ -284,11 +298,11 @@ fun BrowserScreen(
                 IconButton(
                     onClick = {
                         if (state.loading) {
-                            state.webView?.stopLoading()
+                            (state.popupWebView ?: state.webView)?.stopLoading()
                             state.loading = false
                         } else {
                             state.error = null
-                            state.webView?.reload()
+                            (state.popupWebView ?: state.webView)?.reload()
                         }
                     }
                 ) {

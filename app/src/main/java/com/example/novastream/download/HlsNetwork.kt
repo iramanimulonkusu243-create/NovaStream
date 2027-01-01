@@ -13,6 +13,11 @@ object HlsNetwork {
     private const val MAX_REDIRECTS = 5
     private const val MAX_PLAYLIST_BYTES = 2_000_000
 
+    class HttpStatusException(val statusCode: Int) : IOException("réponse $statusCode") {
+        val isRetryable: Boolean
+            get() = statusCode == 408 || statusCode == 425 || statusCode == 429 || statusCode in 500..599
+    }
+
     /** Une réponse ouverte : [connection] doit être refermée (`disconnect`) par l'appelant ; [url] est l'adresse finale. */
     class Opened(val connection: HttpURLConnection, val url: String)
 
@@ -54,7 +59,7 @@ object HlsNetwork {
                     }
                     else -> {
                         connection.disconnect()
-                        throw IOException("réponse $code")
+                        throw HttpStatusException(code)
                     }
                 }
             } catch (failure: IOException) {

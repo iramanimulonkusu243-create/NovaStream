@@ -43,6 +43,8 @@ object HlsJobs {
     private const val SEGMENT_TIMEOUT_MS = 20_000
     private const val PLAYLIST_TIMEOUT_MS = 10_000
 
+    private class InvalidSegmentException(message: String) : IOException(message)
+
     /** Ce que la personne a choisi, et ce qu'il faut pour demander les morceaux comme le ferait la page. */
     class Params(
         val playlistUrl: String,
@@ -194,7 +196,15 @@ object HlsJobs {
                 val opened = HlsNetwork.open(address, params.pageUrl, params.userAgent, params.cookieFor, SEGMENT_TIMEOUT_MS)
                 try {
                     val type = opened.connection.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
-                    if (type.startsWith("text/html")) throw IOException("page Web au lieu d'un morceau")
+                    if (
+                        type.startsWith("text/") ||
+                        type == "application/json" ||
+                        type.endsWith("+json") ||
+                        type == "application/xml" ||
+                        type.endsWith("+xml")
+                    ) {
+                        throw InvalidSegmentException("réponse texte au lieu d'un morceau")
+                    }
                     val out = ByteArrayOutputStream()
                     val buffer = ByteArray(32 * 1024)
                     opened.connection.inputStream.use { input ->
@@ -202,13 +212,20 @@ object HlsJobs {
                             val read = input.read(buffer)
                             if (read < 0) break
                             out.write(buffer, 0, read)
-                            if (out.size() > MAX_SEGMENT_BYTES) throw IOException("morceau trop gros")
+                            if (out.size() > MAX_SEGMENT_BYTES) throw InvalidSegmentException("morceau trop gros")
                         }
                     }
+                    if (out.size() == 0) throw InvalidSegmentException("morceau vide")
                     return out.toByteArray()
                 } finally {
                     opened.connection.disconnect()
                 }
+            } catch (failure: InvalidSegmentException) {
+                throw failure
+            } catch (failure: HlsNetwork.HttpStatusException) {
+                lastFailure = failure
+                if (!failure.isRetryable || attempt == SEGMENT_ATTEMPTS) throw failure
+                delay(1_000L * attempt)
             } catch (failure: IOException) {
                 lastFailure = failure
                 if (attempt < SEGMENT_ATTEMPTS) delay(1_000L * attempt)
@@ -222,7 +239,7 @@ object HlsJobs {
     private class Output(
         val stream: OutputStream,
         /** Termine l'écriture et donne l'adresse du fichier. */
-        val finish: () -> String?,
+        val finish: () -> String,
         /** Jette le fichier en cours. */
         val abort: () -> Unit
     )
@@ -247,7 +264,9 @@ object HlsJobs {
                 stream = stream.buffered(256 * 1024),
                 finish = {
                     val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                    resolver.update(uri, done, null, null)
+                    if (resolver.update(uri, done, null, null) <= 0) {
+                        throw IOException("publication du fichier refusée")
+                    }
                     uri.toString()
                 },
                 abort = {

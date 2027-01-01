@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
 import android.os.Build
+import android.os.Message
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -52,6 +55,27 @@ class BrowserState {
 
     /** Le WebView affiché (null quand l'écran n'est plus à l'écran). */
     var webView: WebView? = null
+    var popupWebView by mutableStateOf<WebView?>(null)
+    internal var startUrl: String? = null
+    internal var defaultUserAgent: String? = null
+
+    fun navigate(rawUrl: String) {
+        val view = webView ?: return
+        val systemUserAgent = defaultUserAgent ?: view.settings.userAgentString
+        view.settings.userAgentString = browserUserAgent(systemUserAgent, rawUrl)
+        view.loadChecked(rawUrl)
+    }
+
+    fun closePopup() {
+        val popup = popupWebView ?: return
+        popupWebView = null
+        (popup.parent as? ViewGroup)?.removeView(popup)
+        popup.stopLoading()
+        popup.destroy()
+        url = webView?.url.orEmpty()
+        canGoBack = webView?.canGoBack() == true
+        canGoForward = webView?.canGoForward() == true
+    }
 }
 
 /**
@@ -118,6 +142,7 @@ fun NovaWebView(
     fullscreen: FullscreenController? = null,
     allowAutoplay: Boolean = false,
     unmuteMedia: Boolean = false,
+    allowUserInitiatedPopups: Boolean = false,
     onExternalLink: (String) -> Unit = {},
     onDownloadBlocked: () -> Unit = {},
     downloads: DownloadHooks? = null
@@ -127,72 +152,77 @@ fun NovaWebView(
     val downloadHooks by rememberUpdatedState(downloads)
 
     // Une page qui passe en arrière-plan n'a pas à continuer à jouer du son.
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { state.webView?.onPause() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.webView?.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        state.webView?.onPause()
+        state.popupWebView?.onPause()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        state.webView?.onResume()
+        state.popupWebView?.onResume()
+    }
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            WebView(context).apply {
-                val web = this
-                settings.apply {
-                    javaScriptEnabled = true
-                    domStorageEnabled = true
-                    allowFileAccess = false
-                    allowContentAccess = false
-                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(false)
-                    mediaPlaybackRequiresUserGesture = !allowAutoplay
-                    setGeolocationEnabled(false)
-                    setSupportZoom(true)
-                    builtInZoomControls = true
-                    displayZoomControls = false
-                    useWideViewPort = true
-                    loadWithOverviewMode = true
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
-                }
-                // Facebook sert une page vide à un agent qui s'annonce « WebView » : on présente un agent
-                // standard de Chrome mobile quand l'onglet démarre sur un domaine Facebook officiel.
-                if (isFacebookHost(startUrl)) {
-                    settings.userAgentString = chromeMobileUserAgent(settings.userAgentString)
-                }
-                // Les cookies tiers restent désactivés par défaut. Facebook en a besoin pour certaines redirections et sessions ;
-                // ils ne sont donc autorisés que lorsque le site principal est un domaine Facebook officiel.
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
-                // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
-                // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
-                val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
-                val bridge = if (downloadScript == null) null else DownloadBridge(
-                    // Le pont ne fait qu'ouvrir la feuille de choix ; l'adresse de la page est lue ici, jamais prise dans le message.
-                    onMessage = { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
-                    onStatus = { files, buttons -> downloadHooks?.onStatus?.invoke(files, buttons) }
-                )
-                if (bridge != null && downloadScript != null) {
-                    addJavascriptInterface(bridge, DOWNLOAD_BRIDGE_NAME)
-                    installDocumentStartScript(web, downloadScript)
-                }
-                // Lance le script sur la page affichée (sans effet s'il y est déjà, et jamais sur YouTube).
-                fun injectDownloadButtons(view: WebView?, pageUrl: String?) {
-                    val code = downloadScript ?: return
-                    val target = view ?: return
-                    if (!canOfferDownloads(pageUrl ?: target.url)) return
-                    target.evaluateJavascript(code, null)
-                }
-                setDownloadListener { fileUrl, _, disposition, mimeType, _ ->
-                    val hooks = downloadHooks
-                    val page = web.url
-                    if (hooks != null && canOfferDownloads(page)) {
-                        hooks.onFile(fileUrl, mimeType, disposition, page)
-                    } else {
-                        downloadBlocked()
+            FrameLayout(context).apply {
+                val container = this
+                val mainWebView = WebView(context).apply {
+                    val web = this
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        allowFileAccess = false
+                        allowContentAccess = false
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        javaScriptCanOpenWindowsAutomatically = false
+                        setSupportMultipleWindows(allowUserInitiatedPopups)
+                        mediaPlaybackRequiresUserGesture = !allowAutoplay
+                        setGeolocationEnabled(false)
+                        setSupportZoom(true)
+                        builtInZoomControls = true
+                        displayZoomControls = false
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                     }
-                }
+                    val defaultUserAgent = settings.userAgentString
+                    state.defaultUserAgent = defaultUserAgent
+                    state.startUrl = startUrl
+                    fun updateUserAgent(url: String?) {
+                        settings.userAgentString = browserUserAgent(defaultUserAgent, url)
+                    }
+                    updateUserAgent(startUrl)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
+                    val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
+                    val bridge = if (downloadScript == null) null else DownloadBridge(
+                        onMessage = { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
+                        onStatus = { files, buttons -> downloadHooks?.onStatus?.invoke(files, buttons) }
+                    )
+                    if (bridge != null && downloadScript != null) {
+                        addJavascriptInterface(bridge, DOWNLOAD_BRIDGE_NAME)
+                        installDocumentStartScript(web, downloadScript)
+                    }
+                    fun injectDownloadButtons(view: WebView?, pageUrl: String?) {
+                        val code = downloadScript ?: return
+                        val target = view ?: return
+                        if (!canOfferDownloads(pageUrl ?: target.url)) return
+                        target.evaluateJavascript(code, null)
+                    }
+                    setDownloadListener { fileUrl, _, disposition, mimeType, _ ->
+                        val hooks = downloadHooks
+                        val page = web.url
+                        if (hooks != null && canOfferDownloads(page)) {
+                            hooks.onFile(fileUrl, mimeType, disposition, page)
+                        } else {
+                            downloadBlocked()
+                        }
+                    }
 
-                webViewClient = object : WebViewClient() {
+                    webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         if (req.isForMainFrame) {
+                            updateUserAgent(req.url.toString())
                             CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
                         }
                         val decision = decideNavigation(req.url.toString())
@@ -224,7 +254,10 @@ fun NovaWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         downloadHooks?.onPageStart?.invoke()
-                        if (url != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
+                        if (url != null) {
+                            updateUserAgent(url)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
+                        }
                         state.loading = true
                         state.error = null
                         state.pageFiles = 0
@@ -272,9 +305,110 @@ fun NovaWebView(
                             state.error = BrowserError.SECURITY
                         }
                     }
-                }
+                    }
 
-                webChromeClient = object : WebChromeClient() {
+                    webChromeClient = object : WebChromeClient() {
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: Message?
+                    ): Boolean {
+                        val source = view ?: return false
+                        val message = resultMsg ?: return false
+                        val transport = message.obj as? WebView.WebViewTransport ?: return false
+                        if (
+                            !allowUserInitiatedPopups ||
+                            source !== web ||
+                            !isUserGesture ||
+                            !source.url.orEmpty().startsWith("https://", ignoreCase = true) ||
+                            state.popupWebView != null
+                        ) return false
+
+                        val popup = WebView(source.context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.mediaPlaybackRequiresUserGesture = true
+                            settings.setGeolocationEnabled(false)
+                            settings.userAgentString = browserUserAgent(defaultUserAgent, source.url)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
+                        }
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, isFacebookHost(source.url))
+                        popup.webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                state.loading = true
+                                state.error = null
+                                if (url != null) state.url = url
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                state.loading = false
+                                if (url != null) state.url = url
+                                state.canGoBack = view?.canGoBack() == true
+                                state.canGoForward = view?.canGoForward() == true
+                            }
+
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val req = request ?: return true
+                                if (!req.isForMainFrame) {
+                                    return decideNavigation(req.url.toString()) != NavigationDecision.Load
+                                }
+                                val facebookPage = isFacebookHost(req.url.toString())
+                                view?.settings?.userAgentString = browserUserAgent(defaultUserAgent, req.url.toString())
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, facebookPage)
+                                return when (val decision = decideNavigation(req.url.toString())) {
+                                    NavigationDecision.Load -> false
+                                    is NavigationDecision.Upgrade -> {
+                                        view?.loadUrl(decision.httpsUrl)
+                                        true
+                                    }
+                                    is NavigationDecision.External -> {
+                                        externalLink(decision.url)
+                                        true
+                                    }
+                                    NavigationDecision.Block -> true
+                                }
+                            }
+
+                            override fun onReceivedSslError(
+                                view: WebView?,
+                                handler: SslErrorHandler?,
+                                error: SslError?
+                            ) {
+                                handler?.cancel()
+                            }
+                        }
+                        popup.webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                state.progress = newProgress
+                            }
+
+                            override fun onCloseWindow(window: WebView?) {
+                                if (window === state.popupWebView) state.closePopup()
+                            }
+                        }
+                        state.popupWebView = popup
+                        container.addView(
+                            popup,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                        popup.bringToFront()
+                        transport.webView = popup
+                        message.sendToTarget()
+                        return true
+                    }
+
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         state.progress = newProgress
                     }
@@ -300,17 +434,33 @@ fun NovaWebView(
                     override fun onHideCustomView() {
                         fullscreen?.clear()
                     }
-                }
+                    }
 
-                state.webView = this
-                loadChecked(startUrl)
+                    state.webView = this
+                }
+                addView(
+                    mainWebView,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                mainWebView.loadChecked(startUrl)
             }
         },
-        onRelease = { webView ->
+        update = { container ->
+            if (state.startUrl != startUrl) {
+                state.startUrl = startUrl
+                state.navigate(startUrl)
+            }
+        },
+        onRelease = {
+            state.closePopup()
+            val webView = state.webView
             state.webView = null
-            webView.stopLoading()
-            webView.removeJavascriptInterface(DOWNLOAD_BRIDGE_NAME)
-            webView.destroy()
+            webView?.stopLoading()
+            webView?.removeJavascriptInterface(DOWNLOAD_BRIDGE_NAME)
+            webView?.destroy()
         }
     )
 }
@@ -324,3 +474,8 @@ internal fun chromeMobileUserAgent(default: String): String =
     default.replace("; wv", "")
         .replace(Regex("\\s*Version/\\d+\\.\\d+"), "")
         .trim()
+
+
+/** Agent Chrome mobile sur Facebook, agent normal du système partout ailleurs. */
+internal fun browserUserAgent(default: String, url: String?): String =
+    if (isFacebookHost(url)) chromeMobileUserAgent(default) else default
