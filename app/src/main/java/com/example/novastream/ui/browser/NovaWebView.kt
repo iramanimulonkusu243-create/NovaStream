@@ -8,6 +8,7 @@ import android.net.http.SslError
 import android.util.Log
 import android.os.Build
 import android.os.Message
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -41,12 +42,18 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.example.novastream.download.canOfferDownloads
 import com.example.novastream.ui.common.FullscreenController
+import com.example.novastream.util.DIAGNOSTIC_PREFIX
+import com.example.novastream.util.MAX_DIAGNOSTIC_TEXT
 import com.example.novastream.util.NavigationDecision
 import com.example.novastream.util.allowsSubFrameLoad
+import com.example.novastream.util.appendDiagnostic
 import com.example.novastream.util.canOpenSecurePopup
 import com.example.novastream.util.classifyHttpStatus
 import com.example.novastream.util.decideNavigation
+import com.example.novastream.util.diagnosticAddress
+import com.example.novastream.util.diagnosticNavigation
 import com.example.novastream.util.isGoogleSignInUrl
+import com.example.novastream.util.scrubDiagnosticText
 
 /** Pourquoi la page n'a pas pu s'afficher (écran plein). Le texte vu par l'utilisateur est choisi par l'interface. */
 enum class BrowserError { NETWORK, SECURITY }
@@ -75,13 +82,19 @@ class BrowserState {
     /** Détail technique de l'erreur (par exemple net::ERR_NAME_NOT_RESOLVED), montré en petit sous le message : il aide à comprendre ce qui échoue. */
     var errorDetail by mutableStateOf("")
 
-    /** Diagnostics temporaires Facebook : uniquement hôte, statut et message JS expurgé. */
+    /**
+     * Diagnostics temporaires Facebook : adresses sans paramètres, statuts, messages JS expurgés. Les 20 premières lignes
+     * (souvent la cause) et les 40 dernières sont gardées.
+     */
     var diagnostics by mutableStateOf(listOf<String>())
     fun recordDiagnostic(message: String) {
-        val safe = message.take(180)
-        diagnostics = (diagnostics + safe).takeLast(8)
-        Log.w("NovaWebView", safe)
+        diagnostics = appendDiagnostic(diagnostics, message)
+        Log.w("NovaWebView", message.take(MAX_DIAGNOSTIC_TEXT))
     }
+
+    /** Nombre de fois où le processus de rendu de la page est mort (page blanche possible) et ce qu'Android en dit. */
+    var renderGoneCount by mutableIntStateOf(0)
+    var renderGoneInfo by mutableStateOf("")
 
     /** Bandeau d'information de la page affichée (erreur HTTP, connexion Google refusée), ou null. */
     var notice by mutableStateOf<BrowserNotice?>(null)
@@ -138,7 +151,7 @@ private fun safeDiagnosticMessage(raw: String): String {
     return Regex("https?://[^\\s\\\"'<>]+", RegexOption.IGNORE_CASE).replace(redacted) { match ->
         val uri = Uri.parse(match.value)
         (uri.host ?: "url") + uri.path.orEmpty()
-    }.take(180)
+    }.take(MAX_DIAGNOSTIC_TEXT)
 }
 
 private fun installDocumentStartScript(web: WebView, script: String) {
@@ -263,6 +276,8 @@ fun NovaWebView(
                     WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"
                 } else "version Android non exposée"
                 val userAgentDiagnostic = "Moteur Web $engineVersion · marqueur ; wv=${activeUserAgent.contains("; wv", ignoreCase = true)} · UA natif conservé"
+                // Diagnostic passif (facebook.com seulement) : pile d'appels des erreurs de la page et fichiers non chargés.
+                installFacebookDiagnostics(web)
                 // Boutons de téléchargement : le pont vers l'application, puis le script (au début de chaque document quand le
                 // WebView le permet, et après chaque chargement : le script ne s'installe qu'une fois par page).
                 val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
@@ -292,13 +307,34 @@ fun NovaWebView(
                     }
                 }
 
+                // Diagnostic Facebook : instant du début de chargement, pour dater le premier affichage et la fin.
+                var diagnosticStartedAt = 0L
+                var lastHistoryAddress = ""
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                         val req = request ?: return true
                         val target = req.url.toString()
+                        val watched = isFacebookDiagnosticUrl(target) || isFacebookDiagnosticUrl(view?.url)
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit (voir allowsSubFrameLoad), on ne redirige jamais la page.
-                        if (!req.isForMainFrame) return !allowsSubFrameLoad(target)
-                        return when (val decision = decideNavigation(target)) {
+                        if (!req.isForMainFrame) {
+                            val allowed = allowsSubFrameLoad(target)
+                            if (!allowed && watched) state.recordDiagnostic("Cadre REFUSÉ · ${diagnosticNavigation(target)}")
+                            return !allowed
+                        }
+                        val decision = decideNavigation(target)
+                        if (watched) {
+                            // Diagnostic : si NovaStream refuse ici une navigation dont Facebook a besoin (passage vers une application…), elle apparaît.
+                            val outcome = when (decision) {
+                                NavigationDecision.Load -> "chargée"
+                                is NavigationDecision.Upgrade -> "passée en https"
+                                is NavigationDecision.External -> "confiée à une autre application"
+                                NavigationDecision.Block -> "REFUSÉE"
+                            }
+                            val gesture = if (req.hasGesture()) " · geste" else ""
+                            val redirect = if (req.isRedirect) " · redirection" else ""
+                            state.recordDiagnostic("Navigation · ${diagnosticNavigation(target)} · $outcome$gesture$redirect")
+                        }
+                        return when (decision) {
                             NavigationDecision.Load -> false
                             is NavigationDecision.Upgrade -> {
                                 view?.loadUrl(decision.httpsUrl)
@@ -313,10 +349,19 @@ fun NovaWebView(
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                        state.diagnostics = emptyList()
-                        if (isFacebookDiagnosticUrl(url)) {
-                            state.recordDiagnostic(userAgentDiagnostic)
-                            state.recordDiagnostic("Début chargement · ${Uri.parse(url).host}")
+                        val facebookPage = isFacebookDiagnosticUrl(url)
+                        // Une redirection (www → m…) enchaîne des départs rapprochés : on garde alors les lignes pour voir toute la chaîne.
+                        val sameChain = facebookPage && diagnosticStartedAt != 0L && SystemClock.elapsedRealtime() - diagnosticStartedAt < 8000L
+                        if (!sameChain) {
+                            state.diagnostics = emptyList()
+                            lastHistoryAddress = ""
+                        }
+                        if (facebookPage) {
+                            if (!sameChain) {
+                                diagnosticStartedAt = SystemClock.elapsedRealtime()
+                                state.recordDiagnostic(userAgentDiagnostic)
+                            }
+                            state.recordDiagnostic("Début chargement · ${Uri.parse(url).host} · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
                         }
                         state.loading = true
                         state.error = null
@@ -337,13 +382,24 @@ fun NovaWebView(
 
                     // Premier affichage de la page : le script du bouton se lance déjà, sans attendre la fin du chargement.
                     override fun onPageCommitVisible(view: WebView?, url: String?) {
+                        if (isFacebookDiagnosticUrl(url)) {
+                            // Si cette ligne manque dans le diagnostic, le moteur n'a jamais dessiné la page.
+                            state.recordDiagnostic("Premier affichage · ${diagnosticAddress(url)} · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
+                        }
                         injectDownloadButtons(view, url)
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         state.loading = false
                         if (isFacebookDiagnosticUrl(url)) {
-                            state.recordDiagnostic("Fin chargement · ${Uri.parse(url).host} · progression=${view?.progress ?: 0}%")
+                            state.recordDiagnostic("Fin chargement · ${Uri.parse(url).host} · progression=${view?.progress ?: 0}% · +${SystemClock.elapsedRealtime() - diagnosticStartedAt} ms")
+                        }
+                        if (view != null && isFacebookDiagnosticUrl(url)) {
+                            // « Blanche » veut-elle dire « vide » (0 élément) ou « présente mais invisible » ? Trois mesures, chacune
+                            // avec le contenu (« Page ») et ce qui est réellement affiché (« Vue »).
+                            view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "1,5 s") }, 1500L)
+                            view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "4 s") }, 4000L)
+                            view.postDelayed({ if (state.webView === view) probeFacebookPage(view, state, "10 s") }, 10000L)
                         }
                         if (url != null) state.url = url
                         if (unmuteMedia) view?.evaluateJavascript(UNMUTE_MEDIA_SCRIPT, null)
@@ -360,6 +416,14 @@ fun NovaWebView(
 
                     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                         if (url != null) state.url = url
+                        if (url != null && isFacebookDiagnosticUrl(url)) {
+                            // Les changements d'adresse faits par la page elle-même (sans rechargement) ne passent pas par onPageStarted.
+                            val address = diagnosticAddress(url)
+                            if (address != lastHistoryAddress) {
+                                lastHistoryAddress = address
+                                state.recordDiagnostic("Adresse · $address")
+                            }
+                        }
                         state.canGoBack = view?.canGoBack() == true
                         state.canGoForward = view?.canGoForward() == true
                     }
@@ -368,7 +432,7 @@ fun NovaWebView(
                         val failedRequest = request
                         if (failedRequest != null && (isFacebookDiagnosticUrl(view?.url) || isFacebookDiagnosticUrl(failedRequest.url.toString()))) {
                             val kind = if (failedRequest.isForMainFrame) "page" else "ressource"
-                            state.recordDiagnostic("Réseau $kind · ${failedRequest.url.host ?: "hôte inconnu"} · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur"}")
+                            state.recordDiagnostic("Réseau $kind · ${diagnosticAddress(failedRequest.url.toString())} · ${error?.errorCode ?: "?"} · ${error?.description ?: "erreur"}")
                         }
                         if (request?.isForMainFrame == true) {
                             state.loading = false
@@ -389,7 +453,7 @@ fun NovaWebView(
                         val response = errorResponse ?: return
                         if (isFacebookDiagnosticUrl(view?.url) || isFacebookDiagnosticUrl(req.url.toString())) {
                             val kind = if (req.isForMainFrame) "page" else "ressource"
-                            state.recordDiagnostic("HTTP ${response.statusCode} $kind · ${req.url.host ?: "hôte inconnu"} · ${response.mimeType ?: "MIME inconnu"}")
+                            state.recordDiagnostic("HTTP ${response.statusCode} $kind · ${diagnosticAddress(req.url.toString())} · ${response.mimeType ?: "MIME inconnu"}")
                         }
                         if (!req.isForMainFrame) return
                         if (isGoogleSignInUrl(req.url.toString())) return // l'avis « Google » est déjà posé
@@ -410,6 +474,13 @@ fun NovaWebView(
                     }
 
                     override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                        // Diagnostic : un processus de rendu tué (mémoire, plantage) donne aussi une page blanche.
+                        state.renderGoneCount += 1
+                        state.renderGoneInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            "plantage=${detail?.didCrash()} priorité=${detail?.rendererPriorityAtExit()}"
+                        } else {
+                            "détail indisponible"
+                        }
                         val failedView = view ?: return true
                         // Android interdit de réutiliser une WebView dont le processus de rendu est mort.
                         (failedView.parent as? ViewGroup)?.removeView(failedView)
@@ -498,10 +569,16 @@ fun NovaWebView(
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                         val console = consoleMessage
                         if (console != null && (isFacebookDiagnosticUrl(web.url) || isFacebookDiagnosticUrl(console.sourceId()))) {
-                            val sourceHost = runCatching { Uri.parse(console.sourceId()).host }.getOrNull() ?: "script"
+                            val raw = console.message().orEmpty()
+                            if (raw.startsWith(DIAGNOSTIC_PREFIX)) {
+                                // Note du script de diagnostic passif : pile d'appels d'une erreur de la page, ou fichier non chargé.
+                                state.recordDiagnostic("Pile · " + scrubDiagnosticText(raw.removePrefix(DIAGNOSTIC_PREFIX)))
+                                return true
+                            }
                             val level = console.messageLevel().name
                             if (console.messageLevel() == ConsoleMessage.MessageLevel.ERROR || console.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
-                                state.recordDiagnostic("JS $level · $sourceHost:${console.lineNumber()} · ${safeDiagnosticMessage(console.message())}")
+                                // Adresse complète du script (sans paramètres) : elle permet de retrouver la ligne fautive dans son fichier.
+                                state.recordDiagnostic("JS $level · ${diagnosticAddress(console.sourceId())}:${console.lineNumber()} · ${safeDiagnosticMessage(raw)}")
                             }
                         }
                         val text = console?.message()
