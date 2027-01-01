@@ -44,10 +44,29 @@ class DownloadRequestTest {
     }
 
     @Test
-    fun uneImageSansAfficheSertDAfficheElleMeme() {
-        val request = ready(body(item("https://a.com/photo.jpg", "Original", "", "image")))
-        assertEquals(FileKind.IMAGE, request.sources[0].kind)
-        assertEquals("https://a.com/photo.jpg", request.posterUrl)
+    fun lesImagesNeSontPasDesSourcesTelechargeables() {
+        assertEquals(
+            RequestParse.Unsupported(UnsupportedReason.NOTHING),
+            parseDownloadRequest(body(item("https://a.com/photo.png", "Original", "image/png", "image")), page)
+        )
+    }
+
+    @Test
+    fun seulesLesSourcesAudioEtVideoSontConservees() {
+        val request = ready(
+            body(
+                item("https://a.com/photo.png", "Image", "image/png", "image"),
+                item("https://a.com/guide.pdf", "Document", "application/pdf"),
+                item("https://a.com/music.mp3", "Audio", "audio/mpeg", "audio"),
+                item("https://a.com/movie.mp4", "Vidéo", "video/mp4", "video"),
+                item("https://a.com/archive.zip", "Archive", "application/zip")
+            )
+        )
+        assertEquals(listOf(FileKind.AUDIO, FileKind.VIDEO), request.sources.map { it.kind })
+        assertEquals(
+            listOf("https://a.com/music.mp3", "https://a.com/movie.mp4"),
+            request.sources.map { it.url }
+        )
     }
 
     @Test
@@ -139,13 +158,20 @@ class DownloadRequestTest {
     }
 
     @Test
-    fun unLienDeFichierDonneUneDemandeAUneVersion() {
-        val result = requestForLink(page, "http://a.com/files/rapport.pdf", "application/pdf", "attachment; filename=\"Rapport 2026.pdf\"")
+    fun unLienPdfEstRefuse() {
+        assertEquals(
+            RequestParse.Unsupported(UnsupportedReason.NOTHING),
+            requestForLink(page, "http://a.com/files/rapport.pdf", "application/pdf", "attachment; filename=\"Rapport 2026.pdf\"")
+        )
+    }
+
+    @Test
+    fun unLienVideoDirectResteAcceptable() {
+        val result = requestForLink(page, "http://a.com/files/movie.mp4", "video/mp4", null)
         assertTrue(result is RequestParse.Ready)
         val request = (result as RequestParse.Ready).request
-        assertEquals(listOf("https://a.com/files/rapport.pdf"), request.sources.map { it.url })
-        assertEquals(FileKind.DOCUMENT, request.sources[0].kind)
-        assertEquals("Rapport 2026", request.title)
+        assertEquals(listOf("https://a.com/files/movie.mp4"), request.sources.map { it.url })
+        assertEquals(FileKind.VIDEO, request.sources[0].kind)
     }
 
     @Test

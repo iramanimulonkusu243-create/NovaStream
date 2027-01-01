@@ -69,10 +69,9 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     var MAX_ITEMS = 12;
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var IS_TOP = (window.top === window);
-    var SELECTOR = 'img,video,audio,a[href],a[download],embed[src],object[data],iframe[src]';
+    var SELECTOR = 'video,audio,a[href],a[download]';
 
-    var EXT = /\.(mp4|m4v|mkv|webm|avi|mov|wmv|flv|3gp|3g2|mpg|mpeg|ogv|mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|amr|mka|jpg|jpeg|png|gif|webp|bmp|svg|avif|heic|heif|pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|rtf|csv|epub|mobi|zip|rar|7z|tar|gz|tgz|bz2|xz|iso|apk|xapk|apks)$/i;
-    var IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i;
+    var EXT = /\.(mp4|m4v|mkv|webm|avi|mov|wmv|flv|3gp|3g2|mpg|mpeg|ogv|mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|amr|mka)$/i;
     // Lien dont le texte dit « Télécharger » / « Download »… (les noms au pluriel et « téléchargement » ne comptent pas).
     var DL_LATIN = /\b(t.l.charger|download|descargar|baixar|scarica|herunterladen|indir|unduh)\b/i;
     var DL_OTHER = /(\u0441\u043a\u0430\u0447\u0430\u0442\u044c|\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c|\u4e0b\u8f7d|\u4e0b\u8f09|\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9|\ub2e4\uc6b4\ub85c\ub4dc|\u062a\u062d\u0645\u064a\u0644|\u062a\u0646\u0632\u064a\u0644)/;
@@ -191,29 +190,17 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     function isFileLink(a) {
       var raw = a.getAttribute('href') || '';
       if (!raw || raw.charAt(0) === '#' || NOT_WEB.test(raw)) { return false; }
-      var named = a.hasAttribute('download');
-      var wraps = false;
-      try { wraps = !!a.querySelector('img,video,picture'); } catch (e) { }
-      if (wraps && !named) { return false; }       // l'image ou la vidéo du lien a son propre bouton
-      if (named) { return true; }
       var full = abs(raw);
       if (!/^https?:/i.test(full)) { return false; }
       var p = parts(full);
-      if (EXT.test(p.path)) { return true; }
-      var type = a.getAttribute('type') || '';
-      if (/^(video|audio)\//i.test(type) || /^application\/(pdf|zip|octet-stream|x-|vnd\.|msword|epub)/i.test(type)) { return true; }
-      if (STORE_HOST.test(p.host)) { return false; }
-      if (HREF_PATH.test(p.path) || HREF_QUERY.test(p.search)) { return true; }
-      var text = String(a.getAttribute('aria-label') || a.getAttribute('title') || a.textContent || '').replace(/\s+/g, ' ').trim();
-      return text.length > 0 && text.length <= 40 && (DL_LATIN.test(text) || DL_OTHER.test(text));
+      var type = String(a.getAttribute('type') || '').toLowerCase();
+      // Un lien n'est admissible que si son URL ou son type MIME identifie clairement audio/vidéo.
+      return EXT.test(p.path) || /^(video|audio)\//i.test(type);
     }
     function isCandidate(el) {
       var tag = el.tagName;
-      if (tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IMG') { return true; }
+      if (tag === 'VIDEO' || tag === 'AUDIO') { return true; }
       if (tag === 'A') { return isFileLink(el); }
-      if (tag === 'EMBED') { return EXT.test(pathOf(el.getAttribute('src'))); }
-      if (tag === 'OBJECT') { return EXT.test(pathOf(el.getAttribute('data'))); }
-      if (tag === 'IFRAME') { return EXT.test(pathOf(el.getAttribute('src'))); }
       return false;
     }
     // Fichier « sûr » : vidéo, son, document intégré, ou lien dont l'adresse ou la balise dit clairement que c'est un fichier.
@@ -221,12 +208,9 @@ private const val DOWNLOAD_BUTTONS_SCRIPT: String = """
     // quand ils sont à l'écran, mais n'appellent pas le bouton flottant de l'application quand on est loin d'eux.
     function isStrong(el) {
       var tag = el.tagName;
-      if (tag === 'IMG') { return false; }
       if (tag !== 'A') { return true; }
-      if (el.hasAttribute('download')) { return true; }
-      var type = el.getAttribute('type') || '';
-      if (/^(video|audio)\//i.test(type) || /^application\/(pdf|zip|octet-stream|x-|vnd\.|msword|epub)/i.test(type)) { return true; }
-      return EXT.test(parts(abs(el.getAttribute('href') || '')).path);
+      var type = String(el.getAttribute('type') || '').toLowerCase();
+      return /^(video|audio)\//i.test(type) || EXT.test(parts(abs(el.getAttribute('href') || '')).path);
     }
     // Assez grand pour être un vrai contenu (pas une icône, un pixel de suivi ou un lien invisible).
     function sizeOk(el, rect) {
