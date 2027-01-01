@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - les cookies de la page ne sont envoyés qu'au même site (jamais à un autre domaine, même après une redirection) ;
  * - au plus quatre vérifications en parallèle et six secondes en tout : une version qui ne répond pas à temps reste
  *   proposée, avec une taille inconnue ;
+
+ * - un serveur qui refuse la vérification (401, 403, 405…) n'écarte pas la version : elle reste proposée, taille inconnue ;
  * - une adresse qui répond « introuvable » ou qui renvoie une page Web (et non un fichier) est écartée.
  */
 object DownloadAnalyzer {
@@ -131,7 +133,10 @@ object DownloadAnalyzer {
                 404, 410 -> return Probe.Rejected
                 // Certains serveurs refusent HEAD : une seconde tentative demande les premiers octets seulement.
                 405, 501, 400, 403, 401 -> {
-                    if (useRange) return Probe.Rejected
+                    // Certains serveurs refusent toute vérification à part (adresse signée, un seul accès) mais livrent le
+                    // fichier au vrai téléchargement : la version reste proposée, taille inconnue. Si le téléchargement
+                    // échoue, il l'indiquera (« Échec du téléchargement »).
+                    if (useRange) return Probe.Found(unchecked(source, current))
                     useRange = true
                 }
                 else -> return Probe.Found(unchecked(source, current))
