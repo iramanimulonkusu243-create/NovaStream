@@ -261,6 +261,11 @@ private fun NovaNav(container: AppContainer) {
     val destination = backStackEntry?.destination
     val showBottomBar = Tab.entries.any { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
     val currentRoute = destination?.route
+    // Seule la recherche ouverte depuis la barre de l'accueil peut utiliser le quota fallback.
+    var searchFromHome by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != Routes.SEARCH) searchFromHome = false
+    }
 
     // Barres système masquées en plein écran, et sur l'écran de lecture quand le téléphone est tenu en paysage.
     ImmersiveEffect(fullscreen.active || (destination?.route == Routes.WATCH && landscape))
@@ -383,7 +388,10 @@ private fun NovaNav(container: AppContainer) {
                 feedViewModel.selectCategory(FeedCategory.TRENDING)
                 openTab(Tab.HOME)
             }
-            MenuEntry.SEARCH -> navigateTo(Routes.SEARCH)
+            MenuEntry.SEARCH -> {
+                searchFromHome = false
+                navigateTo(Routes.SEARCH)
+            }
             MenuEntry.FAVORITES -> navigateTo(Routes.FAVORITES)
             MenuEntry.SAVED -> openLibrary(DOWNLOADS_TAB_LIBRARY)
             MenuEntry.HISTORY -> navigateTo(Routes.HISTORY)
@@ -447,7 +455,10 @@ private fun NovaNav(container: AppContainer) {
                             onOpenSite = openSite,
                             onOpenSites = { navigateTo(Routes.SITES) },
                             onOpenShorts = { openTab(Tab.SHORTS) },
-                            onOpenSearch = { navigateTo(Routes.SEARCH) },
+                            onOpenSearch = {
+                                searchFromHome = true
+                                navigateTo(Routes.SEARCH)
+                            },
                             // Même écran que « Mes dossiers » ; « En cours » s'il y a des téléchargements.
                             onOpenDownloads = { openLibrary(DOWNLOADS_TAB_AUTO) },
                             onOpenWhatsApp = { navigateTo(Routes.WHATSAPP) },
@@ -463,17 +474,22 @@ private fun NovaNav(container: AppContainer) {
                             trending = feedState.trending,
                             initialQuery = feedState.query,
                             onSearch = { query ->
-                                feedViewModel.submitQuery(query)
+                                feedViewModel.submitQuery(query, allowHomeQuotaFallback = searchFromHome)
+                                searchFromHome = false
                                 navController.popBackStack()
                             },
                             onOpenAddress = { value ->
+                                searchFromHome = false
                                 val url = resolveWebAddress(value)
                                 navController.popBackStack()
                                 openSite(displayHost(url), url)
                             },
                             onRemoveHistory = container.searchHistory::remove,
                             onClearHistory = container.searchHistory::clear,
-                            onBack = { navController.popBackStack() }
+                            onBack = {
+                                searchFromHome = false
+                                navController.popBackStack()
+                            }
                         )
                     }
                     composable(Routes.PLAYLIST) {
@@ -629,7 +645,10 @@ private fun NovaNav(container: AppContainer) {
                         HowToUseScreen(
                             onOpenMenu = openMenu,
                             onOpenHome = { openTab(Tab.HOME) },
-                            onOpenSearch = { navigateTo(Routes.SEARCH) },
+                            onOpenSearch = {
+                                searchFromHome = false
+                                navigateTo(Routes.SEARCH)
+                            },
                             onOpenShorts = { openTab(Tab.SHORTS) },
                             onOpenFiles = { openLibrary(DOWNLOADS_TAB_AUTO) },
                             onOpenStatus = { navigateTo(Routes.WHATSAPP) },
