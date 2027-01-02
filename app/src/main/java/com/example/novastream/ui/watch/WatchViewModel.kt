@@ -95,6 +95,36 @@ class WatchViewModel(private val repository: YouTubeRepository) : ViewModel() {
     }
 
     /**
+     * Lance la prochaine vidéo non regardée de la même chaîne.
+     * Si elle n'est pas déjà connue, récupère la playlist des mises en ligne.
+     */
+    fun playNextFromSameChannel(onOpened: (YouTubeVideo) -> Unit) {
+        val current = video ?: return
+        val channelId = current.channelId
+        if (channelId.isBlank()) return
+        val nextKnown = candidates().firstOrNull {
+            it.id != current.id && it.id !in watched && it.channelId == channelId
+        }
+        if (nextKnown != null) {
+            show(nextKnown)
+            onOpened(nextKnown)
+            return
+        }
+        viewModelScope.launch {
+            val uploads = uploadsPlaylistId(channelId) ?: return@launch
+            val page = repository.playlist(uploads)
+            val next = page.videos.firstOrNull {
+                it.id != current.id && it.id !in watched && it.channelId == channelId
+            } ?: return@launch
+            remember(page.videos)
+            if (video?.id == current.id) {
+                show(next)
+                onOpened(next)
+            }
+        }
+    }
+
+    /**
      * Ouvre une vidéo dont on ne connaît que l'identifiant (lien « Autres vidéos » du lecteur YouTube). Si elle fait partie
      * des vidéos déjà reçues, on l'utilise ; sinon on l'ouvre tout de suite (le lecteur n'a besoin de rien d'autre) et on
      * va chercher son titre, sa chaîne… pour les suggestions. [onResolved] reçoit la vidéo avec ses détails dès qu'on les a.

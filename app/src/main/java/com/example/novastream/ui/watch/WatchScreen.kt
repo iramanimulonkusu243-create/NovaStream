@@ -105,6 +105,7 @@ fun WatchScreen(
     onToggleSaved: (YouTubeVideo) -> Unit,
     onOpenSuggestion: (YouTubeVideo) -> Unit,
     onOpenVideoById: (String) -> Unit,
+    onAutoNext: () -> Unit,
     onOpenPage: (String) -> Unit,
     onOpenOnYouTube: (String) -> Unit,
     onShare: (YouTubeVideo) -> Unit,
@@ -123,6 +124,7 @@ fun WatchScreen(
     // Les rappels du lecteur sont créés une seule fois : ils lisent toujours la vidéo et les actions les plus récentes.
     val latestVideoId by rememberUpdatedState(video.id)
     val latestOpenVideoById by rememberUpdatedState(onOpenVideoById)
+    val latestAutoNext by rememberUpdatedState(onAutoNext)
     val latestOpenPage by rememberUpdatedState(onOpenPage)
 
     var attempt by remember { mutableIntStateOf(0) }
@@ -223,6 +225,13 @@ fun WatchScreen(
                                                 player = youTubePlayer
                                                 // Au cas où le WebView n'existait pas encore à la création de la vue.
                                                 keepLinksInApp()
+                                            }
+
+                                            override fun onStateChange(
+                                                youTubePlayer: YouTubePlayer,
+                                                state: PlayerConstants.PlayerState
+                                            ) {
+                                                if (state == PlayerConstants.PlayerState.ENDED) latestAutoNext()
                                             }
 
                                             override fun onError(
