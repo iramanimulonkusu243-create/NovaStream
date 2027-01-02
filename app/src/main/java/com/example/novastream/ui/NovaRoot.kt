@@ -243,6 +243,8 @@ private fun NovaNav(container: AppContainer) {
     // Onglet ouvert dans « Mes dossiers » : tenu ici, pour que « Enregistrés » et « Téléchargements » du menu latéral
     // ouvrent chacun le leur. Catégorie de l'accueil : « Découvrir » du menu = Tendances.
     var libraryTab by rememberSaveable { mutableIntStateOf(DOWNLOADS_TAB_AUTO) }
+    // La recherche depuis la barre de l'accueil utilise Google ; la rubrique Recherche du menu reste dédiée à YouTube.
+    var searchFromHome by rememberSaveable { mutableStateOf(false) }
     val feedCategory by remember(feedViewModel) {
         feedViewModel.state.map { it.category }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = FeedCategory.FOR_YOU)
@@ -383,7 +385,10 @@ private fun NovaNav(container: AppContainer) {
                 feedViewModel.selectCategory(FeedCategory.TRENDING)
                 openTab(Tab.HOME)
             }
-            MenuEntry.SEARCH -> navigateTo(Routes.SEARCH)
+            MenuEntry.SEARCH -> {
+                searchFromHome = false
+                navigateTo(Routes.SEARCH)
+            }
             MenuEntry.FAVORITES -> navigateTo(Routes.FAVORITES)
             MenuEntry.SAVED -> openLibrary(DOWNLOADS_TAB_LIBRARY)
             MenuEntry.HISTORY -> navigateTo(Routes.HISTORY)
@@ -447,7 +452,10 @@ private fun NovaNav(container: AppContainer) {
                             onOpenSite = openSite,
                             onOpenSites = { navigateTo(Routes.SITES) },
                             onOpenShorts = { openTab(Tab.SHORTS) },
-                            onOpenSearch = { navigateTo(Routes.SEARCH) },
+                            onOpenSearch = {
+                                searchFromHome = true
+                                navigateTo(Routes.SEARCH)
+                            },
                             // Même écran que « Mes dossiers » ; « En cours » s'il y a des téléchargements.
                             onOpenDownloads = { openLibrary(DOWNLOADS_TAB_AUTO) },
                             onOpenWhatsApp = { navigateTo(Routes.WHATSAPP) },
@@ -462,8 +470,15 @@ private fun NovaNav(container: AppContainer) {
                             trending = feedState.trending,
                             initialQuery = feedState.query,
                             onSearch = { query ->
-                                feedViewModel.submitQuery(query)
-                                navController.popBackStack()
+                                if (searchFromHome) {
+                                    val url = resolveWebAddress(query)
+                                    searchFromHome = false
+                                    navController.popBackStack()
+                                    openSite(displayHost(url), url)
+                                } else {
+                                    feedViewModel.submitQuery(query)
+                                    navController.popBackStack()
+                                }
                             },
                             onOpenAddress = { value ->
                                 val url = resolveWebAddress(value)
