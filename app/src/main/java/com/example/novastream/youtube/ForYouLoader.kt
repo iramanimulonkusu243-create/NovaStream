@@ -22,7 +22,11 @@ class ForYouLoader(
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     /** [trending] : les tendances seules (leurs chaînes nourrissent « Tendances du moment » sur l'écran de recherche). */
-    class Result(val feed: YouTubeFeedResult, val trending: List<YouTubeVideo>)
+    class Result(
+        val feed: YouTubeFeedResult,
+        val trending: List<YouTubeVideo>,
+        val apiSucceeded: Boolean
+    )
 
     suspend fun load(forceRefresh: Boolean): Result = coroutineScope {
         val now = clock()
@@ -33,7 +37,10 @@ class ForYouLoader(
         }
         val trending = trendingJob.await()
         // Une catégorie qui échoue n'empêche pas les autres : on garde ce qui est arrivé.
-        val byCategory = categoryJobs.awaitAll().filter { it.error == null }.map { it.videos }
+        val categoryResults = categoryJobs.awaitAll()
+        val byCategory = categoryResults.filter { it.error == null }.map { it.videos }
+        val quotaError = forYouQuotaError(trending.error, categoryResults.map { it.error })
+        val apiSucceeded = forYouApiSucceeded(trending.error, categoryResults.map { it.error })
         val fromSearches = searchResults(now)
 
         val blended = blendForYou(
@@ -45,10 +52,14 @@ class ForYouLoader(
             nowMillis = now
         )
         if (blended.isEmpty()) {
-            Result(YouTubeFeedResult(emptyList(), null, trending.error ?: FeedError.EMPTY), emptyList())
+            Result(
+                YouTubeFeedResult(emptyList(), null, quotaError ?: trending.error ?: FeedError.EMPTY),
+                emptyList(),
+                apiSucceeded
+            )
         } else {
             // La suite du fil (défilement) reprend la liste des tendances, page après page.
-            Result(YouTubeFeedResult(blended, trending.nextPageToken), trending.videos)
+            Result(YouTubeFeedResult(blended, trending.nextPageToken, quotaError), trending.videos, apiSucceeded)
         }
     }
 
@@ -69,3 +80,9 @@ class ForYouLoader(
         const val VIDEOS_PER_QUERY = 8
     }
 }
+
+internal fun forYouQuotaError(trendingError: FeedError?, categoryErrors: List<FeedError?>): FeedError? =
+    if (trendingError == FeedError.QUOTA || categoryErrors.any { it == FeedError.QUOTA }) FeedError.QUOTA else null
+
+internal fun forYouApiSucceeded(trendingError: FeedError?, categoryErrors: List<FeedError?>): Boolean =
+    trendingError == null || categoryErrors.any { it == null }

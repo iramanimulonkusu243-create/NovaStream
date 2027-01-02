@@ -231,6 +231,13 @@ class YouTubeJsonTest {
     }
 
     @Test
+    fun un403SansCodeDeQuotaOuUneErreurDAuthentificationNeSontPasUnQuota() {
+        assertEquals(FeedError.SERVICE, classifyError(403, """{"code":"upstream_error","error":"Forbidden"}"""))
+        assertEquals(FeedError.SERVICE, classifyError(401, """{"code":"unauthorized"}"""))
+        assertEquals(FeedError.SERVICE, classifyError(400, """{"code":"bad_request"}"""))
+    }
+
+    @Test
     fun tropDeDemandesEstReconnu() {
         assertEquals(FeedError.RATE_LIMITED, classifyError(429, """{"code":"rate_limited"}"""))
         assertEquals(FeedError.RATE_LIMITED, classifyError(429, ""))
