@@ -589,4 +589,5 @@
     <string name="privacy_contact_title">Contact</string>
     <string name="privacy_contact_body">Pour toute question ou demande de suppression de données : %1$s</string>
     <string name="download_meta_unsure">NovaStream n’est pas sûr de reconnaître cette vidéo. Ouvre-la seule, laisse-la jouer quelques secondes, puis réessaie.</string>
+    <string name="download_copy_report">Copier le diagnostic</string>
 </resources>

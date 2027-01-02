@@ -64,6 +64,14 @@ object HlsJobs {
         data object Unreachable : Preparation
     }
 
+    /** Cause du dernier échec (type et message, sans adresse), pour le diagnostic. */
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    private fun describe(failure: Exception): String =
+        (failure.javaClass.simpleName + " : " + failure.message.orEmpty().replace(Regex("""https?://\S+"""), "[adresse]")).take(200)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = ConcurrentHashMap<Long, Job>()
 
@@ -198,6 +206,7 @@ object HlsJobs {
             throw cancelled
         } catch (failure: Exception) {
             output?.abort()
+            lastError = describe(failure)
             store.put(HlsJobRecord(id, name, DownloadState.FAILED, 0L, -1L, "video/mp4", System.currentTimeMillis(), null))
         } finally {
             video.delete()
@@ -266,6 +275,7 @@ object HlsJobs {
             throw cancelled
         } catch (failure: Exception) {
             output?.abort()
+            lastError = describe(failure)
             store.put(HlsJobRecord(id, name, DownloadState.FAILED, 0L, -1L, mime, System.currentTimeMillis(), null))
         }
     }

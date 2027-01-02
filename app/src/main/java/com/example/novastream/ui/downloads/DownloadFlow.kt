@@ -9,6 +9,9 @@ import com.example.novastream.R
 import com.example.novastream.download.AnalyzedFile
 import com.example.novastream.download.DownloadAnalyzer
 import com.example.novastream.download.DownloadRequest
+import com.example.novastream.download.HlsJobs
+import com.example.novastream.download.MediaTrackInfo
+import com.example.novastream.download.downloadReport
 import com.example.novastream.download.FileKind
 import com.example.novastream.download.MetaChoice
 import com.example.novastream.download.MetaProbe
@@ -51,6 +54,12 @@ class DownloadFlow(
     var userAgent: String = ""
         private set
 
+    /** Texte du diagnostic de la dernière demande (bouton « Copier le diagnostic »). */
+    var report: String = ""
+        private set
+
+    private var lastTracks: List<MediaTrackInfo> = emptyList()
+
     private var job: Job? = null
 
     fun show(parse: RequestParse, userAgent: String) {
@@ -59,10 +68,18 @@ class DownloadFlow(
                 job?.cancel()
                 this.userAgent = userAgent
                 val request = parse.request
+                lastTracks = emptyList()
+                report = buildReport(request, "analyse en cours")
                 state = DownloadSheetState.Analyzing(request)
                 job = scope.launch {
                     val meta = isMetaPage(request.pageUrl) && request.sources.any { it.kind == FileKind.VIDEO }
                     val files = if (meta) metaFiles(request, userAgent) else DownloadAnalyzer.analyze(request, userAgent, cookieFor)
+                    report = buildReport(request, when {
+                        files.isNotEmpty() -> files.size.toString() + " version(s) proposée(s)" +
+                            if (files.any { it.audioUrl != null }) ", image et son à réunir" else ""
+                        meta -> "vidéo non reconnue avec certitude"
+                        else -> "aucun fichier"
+                    })
                     state = if (files.isEmpty() && meta) {
                         DownloadSheetState.Message(R.string.download_meta_unsure)
                     } else if (files.isEmpty()) {
@@ -74,6 +91,7 @@ class DownloadFlow(
             }
             is RequestParse.Unsupported -> {
                 job?.cancel()
+                report = downloadReport("", 0L, emptyList(), emptyList(), "refusé : " + parse.reason.name, HlsJobs.lastError)
                 state = DownloadSheetState.Message(messageFor(parse.reason))
             }
             // Message illisible : rien n'est montré (une page peut envoyer n'importe quoi).
@@ -84,6 +102,7 @@ class DownloadFlow(
     // Facebook et Instagram : la vidéo touchée est reconnue à sa durée ; image et son séparés seront réunis.
     private suspend fun metaFiles(request: DownloadRequest, userAgent: String): List<AnalyzedFile> {
         val tracks = MetaProbe.inspect(request.sources.map { it.url }, request.pageUrl, userAgent)
+        lastTracks = tracks
         val choice = chooseMetaVideo(tracks, request.durationSeconds)
         val (video, audio) = when (choice) {
             is MetaChoice.Complete -> choice.file to null
@@ -105,6 +124,10 @@ class DownloadFlow(
             )
         )
     }
+
+    private fun buildReport(request: DownloadRequest, result: String): String = downloadReport(
+        request.pageUrl, request.durationSeconds, request.sources.map { it.url }, lastTracks, result, HlsJobs.lastError
+    )
 
     fun dismiss() {
         job?.cancel()
