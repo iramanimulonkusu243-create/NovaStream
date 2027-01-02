@@ -92,4 +92,14 @@ class SeenMediaTest {
         )
         assertEquals(RequestParse.Invalid, parseDownloadRequestWithSeen("pas du json", page, listOf("https://cdn.exemple.org/a.mp4")))
     }
+
+    @Test
+    fun les_morceaux_deviennent_une_seule_adresse_de_fichier_entier() {
+        val seen = SeenMedia()
+        seen.record("https://video.exemple.org/v.mp4?oh=abc&bytestart=0&byteend=999&oe=12")
+        seen.record("https://video.exemple.org/v.mp4?oh=abc&bytestart=1000&byteend=1999&oe=12")
+        assertEquals(listOf("https://video.exemple.org/v.mp4?oh=abc&oe=12"), seen.snapshot())
+        assertEquals("https://a.org/v.mp4", withoutByteRange("https://a.org/v.mp4?bytestart=0&byteend=9"))
+        assertEquals("https://a.org/v.mp4?x=1", withoutByteRange("https://a.org/v.mp4?x=1"))
+    }
 }
