@@ -51,6 +51,38 @@ class HomeQuotaFallbackTest {
     }
 
     @Test
+    fun seuleLaRechercheLanceeDepuisAccueilPeutBasculer() {
+        assertEquals(
+            HomeQuotaSurface.SEARCH,
+            homeQuotaSurface(
+                searching = true,
+                isForYouCategory = true,
+                homeSearchFallbackEnabled = true
+            )
+        )
+        assertEquals(
+            HomeQuotaSurface.OTHER,
+            homeQuotaSurface(
+                searching = true,
+                isForYouCategory = true,
+                homeSearchFallbackEnabled = false
+            )
+        )
+        assertEquals(
+            HomeQuotaSurface.FOR_YOU,
+            homeQuotaSurface(
+                searching = false,
+                isForYouCategory = true,
+                homeSearchFallbackEnabled = false
+            )
+        )
+        assertEquals(
+            HomeQuotaDecision.KeepNative,
+            HomeQuotaFallback().onResult(FeedError.QUOTA, HomeQuotaSurface.OTHER)
+        )
+    }
+
+    @Test
     fun seulesLesTroisSurfacesPrevuesOntUneDestinationYouTube() {
         assertEquals(
             "https://www.youtube.com/feed/explore",
