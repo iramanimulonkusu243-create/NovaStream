@@ -45,8 +45,8 @@ object HlsNetwork {
                 connection.setRequestProperty("Accept-Encoding", "identity")
                 if (userAgent.isNotBlank()) connection.setRequestProperty("User-Agent", clean(userAgent))
                 if (pageUrl.isNotBlank()) connection.setRequestProperty("Referer", clean(pageUrl))
-                if (isSameSite(pageUrl, current)) {
-                    cookieFor(current)?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Cookie", clean(it)) }
+                downloadCookieUrl(pageUrl, current)?.let { cookieAddress ->
+                    cookieFor(cookieAddress)?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Cookie", clean(it)) }
                 }
                 val code = connection.responseCode
                 when (code) {
