@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Découvrez NovaStream, l'application Android pour découvrir des vidéos, naviguer sur le Web et organiser vos médias. Téléchargez la version officielle.">
+  <title>NovaStream — Découvrez. Explorez. Organisez.</title>
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/iramanimulonkusu243-create/NovaStream/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png">
+  <style>
+    :root{--ink:#172033;--muted:#667085;--line:#e8edf3;--blue:#2764e7;--blue2:#174ac1;--pale:#f4f7ff;--green:#16845b;--white:#fff;--shadow:0 18px 55px rgba(25,48,91,.10)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;line-height:1.6}a{color:inherit;text-decoration:none}button{font:inherit}
+    .wrap{width:min(1160px,calc(100% - 40px));margin:auto}.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:rgba(255,255,255,.94);position:sticky;top:0;z-index:20;backdrop-filter:blur(14px)}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:21px;letter-spacing:-.6px}.brand img{width:42px;height:42px;border-radius:12px}.nav{display:flex;align-items:center;gap:30px;color:#475467;font-size:14px;font-weight:600}.nav a:hover{color:var(--blue)}.nav-cta,.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--blue);color:#fff;padding:13px 20px;border-radius:12px;font-weight:750;box-shadow:0 8px 20px rgba(39,100,231,.2);transition:.2s}.nav-cta{padding:10px 16px}.btn:hover,.nav-cta:hover{background:var(--blue2);transform:translateY(-1px)}.btn.secondary{background:#fff;color:var(--ink);border:1px solid #dce3ed;box-shadow:none}.btn.disabled{opacity:.48;pointer-events:none}
+    .hero{background:radial-gradient(ellipse at 78% 34%,#e8efff 0,rgba(232,239,255,0) 42%),linear-gradient(180deg,#fff 0,#fbfcff 100%);padding:76px 0 82px;overflow:hidden}.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:50px}.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--blue);background:#edf3ff;border:1px solid #dce7ff;padding:7px 12px;border-radius:30px;font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}.dot{width:7px;height:7px;background:#20a66b;border-radius:50%}h1{font-size:clamp(42px,5.3vw,66px);line-height:1.06;letter-spacing:-2.7px;margin:22px 0 18px;max-width:660px}h1 span{color:var(--blue)}.lead{font-size:18px;color:var(--muted);max-width:570px;margin:0 0 28px}.actions{display:flex;gap:12px;flex-wrap:wrap}.micro{font-size:12px;color:#7b8494;margin-top:15px}.phone-stage{min-height:440px;display:grid;place-items:center;position:relative}.orb{position:absolute;width:370px;height:370px;border-radius:50%;background:linear-gradient(145deg,#dce8ff,#f2f6ff);filter:blur(1px)}.phone{position:relative;width:245px;height:430px;border:9px solid #202b3d;border-radius:35px;background:#101827;box-shadow:0 28px 70px rgba(20,39,78,.26);padding:8px;transform:rotate(5deg)}.screen{height:100%;border-radius:23px;background:#f8faff;overflow:hidden;padding:16px 12px;color:#182338}.notch{width:76px;height:15px;background:#202b3d;border-radius:0 0 12px 12px;margin:-8px auto 13px}.apphead{display:flex;align-items:center;gap:7px;font-weight:850;font-size:14px}.apphead img{width:25px;height:25px;border-radius:7px}.search{margin:15px 0;background:#e9eef7;padding:9px 11px;border-radius:9px;color:#7c8799;font-size:10px}.chips{display:flex;gap:5px;overflow:hidden}.chips i{font-style:normal;background:#e8efff;color:#3157a5;border-radius:20px;padding:5px 8px;font-size:8px;white-space:nowrap}.thumb{height:105px;border-radius:12px;background:linear-gradient(135deg,#f6b76b,#e66d5d 55%,#574f99);margin:14px 0 8px;position:relative;overflow:hidden}.thumb:after{content:"▶";position:absolute;left:calc(50% - 17px);top:calc(50% - 17px);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffffdf;color:#3159a9;font-size:13px}.line{height:7px;border-radius:5px;background:#dce3ee;margin:7px 0;width:80%}.line.short{width:48%}.tile-row{display:flex;gap:7px;margin-top:13px}.tile{height:53px;flex:1;border-radius:9px;background:#e9effa;display:grid;place-items:center;color:#4066ad;font-size:17px}.phone-caption{position:absolute;right:0;bottom:38px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);padding:13px 16px;border-radius:14px;font-size:12px;font-weight:750}
+    .trust{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0}.trust-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;text-align:center}.trust strong{display:block;font-size:14px}.trust span{font-size:12px;color:var(--muted)}
+    section{padding:82px 0}.section-head{text-align:center;max-width:700px;margin:0 auto 42px}.kicker{color:var(--blue);font-size:12px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.section-head h2{font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-1.3px;margin:10px 0 12px}.section-head p{color:var(--muted);margin:0}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.feature{padding:25px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 5px 22px rgba(28,48,80,.035)}.feature-icon{width:46px;height:46px;border-radius:13px;background:#edf3ff;color:var(--blue);display:grid;place-items:center;font-size:22px}.feature h3{font-size:17px;margin:17px 0 7px}.feature p{font-size:14px;color:var(--muted);margin:0}
+    .soft{background:#f7f9fd}.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:center}.checklist{display:grid;gap:16px}.check{display:flex;gap:13px;align-items:flex-start}.check b{display:block;font-size:15px}.check p{margin:3px 0 0;color:var(--muted);font-size:13px}.checkmark{width:26px;height:26px;flex:none;border-radius:50%;background:#e5f6ee;color:var(--green);display:grid;place-items:center;font-weight:900}.info-panel{padding:30px;border:1px solid #e5eaf2;border-radius:22px;background:#fff;box-shadow:var(--shadow)}.info-panel h3{margin:0 0 8px;font-size:21px}.info-panel>p{margin:0 0 20px;color:var(--muted);font-size:14px}.version-box{border:1px solid var(--line);border-radius:15px;padding:18px}.version-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.status{font-size:11px;font-weight:800;color:var(--green);background:#e8f7ef;border-radius:30px;padding:5px 9px}.version-number{font-size:24px;font-weight:850;letter-spacing:-.7px}.version-meta{font-size:12px;color:var(--muted);margin:4px 0 15px}.download-wide{width:100%;border:0;cursor:pointer}.release-note{font-size:12px;color:var(--muted);margin:12px 0 0}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.step{padding:24px;border-radius:17px;background:#fff;border:1px solid var(--line)}.step-no{font-size:12px;color:var(--blue);font-weight:900}.step h3{font-size:16px;margin:8px 0}.step p{font-size:13px;color:var(--muted);margin:0}
+    .faq{max-width:800px;margin:auto}.faq details{border-bottom:1px solid var(--line);padding:19px 0}.faq summary{cursor:pointer;font-weight:750;list-style:none;display:flex;justify-content:space-between;gap:18px}.faq summary:after{content:"+";font-size:20px;color:var(--blue)}.faq details[open] summary:after{content:"−"}.faq details p{color:var(--muted);font-size:14px;margin:12px 0 0}
+    .final-cta{background:linear-gradient(120deg,#1e56cb,#3478f1);color:#fff;border-radius:24px;padding:48px;text-align:center}.final-cta h2{font-size:clamp(28px,4vw,40px);line-height:1.15;margin:0 0 12px}.final-cta p{color:#e2eaff;margin:0 auto 23px;max-width:570px}.final-cta .btn{background:#fff;color:#1d55c5;box-shadow:none}.footer{padding:38px 0 28px;border-top:1px solid var(--line);margin-top:80px}.footer-row{display:flex;justify-content:space-between;gap:20px;align-items:center}.footer p{font-size:12px;color:var(--muted);margin:12px 0 0}.footer-links{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#596579}
+    @media(max-width:800px){.nav a:not(.nav-cta){display:none}.hero{padding:52px 0 50px}.hero-grid{grid-template-columns:1fr;gap:18px}.hero-copy{text-align:center}.hero-copy .lead{margin-left:auto;margin-right:auto}.actions{justify-content:center}.phone-stage{min-height:400px}.phone-caption{right:2%;bottom:22px}.features{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr;gap:28px}.steps{grid-template-columns:1fr}.trust-grid{grid-template-columns:1fr;gap:12px}.final-cta{padding:35px 22px}}
+    @media(max-width:520px){.wrap{width:min(100% - 30px,1160px)}.topbar{height:66px}.brand{font-size:18px}.brand img{width:37px;height:37px}.nav-cta{font-size:12px;padding:9px 11px}.hero{padding-top:42px}h1{font-size:43px;letter-spacing:-1.9px}.lead{font-size:15px}.phone-stage{min-height:365px}.phone{transform:scale(.86) rotate(4deg)}.orb{width:300px;height:300px}.phone-caption{font-size:10px;padding:10px 12px}section{padding:62px 0}.features{grid-template-columns:1fr}.feature{padding:21px}.footer-row{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap" style="display:flex;align-items:center;justify-content:space-between">
+    <a class="brand" href="#top" aria-label="NovaStream accueil"><img src="https://raw.githubusercontent.com/iramanimulonkusu243-create/NovaStream/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Logo NovaStream">NovaStream</a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#fonctionnalites">Fonctionnalités</a><a href="#installation">Installation</a><a href="#faq">FAQ</a>
+      <a class="nav-cta" href="#telecharger">Télécharger <span aria-hidden="true">↓</span></a>
+    </nav>
+  </div>
+</header>
+<main id="top">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span> Votre expérience vidéo, réunie</div>
+        <h1>Découvrez plus.<br><span>Explorez librement.</span></h1>
+        <p class="lead">NovaStream réunit la découverte de vidéos, la navigation Web et l'organisation de vos médias dans une seule application Android.</p>
+        <div class="actions"><a class="btn" href="#telecharger">↓ Télécharger NovaStream</a><a class="btn secondary" href="#fonctionnalites">Découvrir l'application</a></div>
+        <p class="micro">Application Android · Téléchargement officiel · Version publiée affichée automatiquement</p>
+      </div>
+      <div class="phone-stage" aria-label="Aperçu illustratif de l'interface NovaStream">
+        <div class="orb"></div><div class="phone"><div class="screen"><div class="notch"></div><div class="apphead"><img src="https://raw.githubusercontent.com/iramanimulonkusu243-create/NovaStream/main/app/src/main/res/mipmap-xhdpi/ic_launcher.png" alt=""> NovaStream</div><div class="search">⌕　Rechercher des vidéos ou saisir une adresse</div><div class="chips"><i>Pour vous</i><i>Tendances</i><i>Musique</i></div><div class="thumb"></div><div style="font-size:10px;font-weight:800">À découvrir aujourd'hui</div><div class="line"></div><div class="line short"></div><div class="tile-row"><div class="tile">⌕</div><div class="tile">▶</div><div class="tile">◎</div></div><div class="line" style="margin-top:15px"></div><div class="line short"></div></div></div><div class="phone-caption">Une seule application. Plusieurs possibilités.</div>
+      </div>
+    </div>
+  </div>
+  <div class="trust"><div class="wrap trust-grid"><div><strong>Simple à installer</strong><span>Un fichier APK pour Android</span></div><div><strong>Découverte et navigation</strong><span>Vos contenus et le Web au même endroit</span></div><div><strong>Mises à jour officielles</strong><span>Les versions publiées au même endroit</span></div></div></div>
+  <section id="fonctionnalites">
+    <div class="wrap"><div class="section-head"><div class="kicker">Explorez NovaStream</div><h2>Tout commence avec ce que vous aimez découvrir.</h2><p>Une expérience pensée pour retrouver vos contenus, explorer des sites et garder vos médias organisés.</p></div>
+      <div class="features">
+        <article class="feature"><div class="feature-icon">▶</div><h3>Découverte vidéo</h3><p>Explorez des vidéos et des contenus YouTube dans l'expérience intégrée de NovaStream.</p></article>
+        <article class="feature"><div class="feature-icon">⌕</div><h3>Recherche intelligente</h3><p>Recherchez des vidéos ou saisissez directement une adresse Web dans la barre de recherche.</p></article>
+        <article class="feature"><div class="feature-icon">▣</div><h3>Navigateur intégré</h3><p>Ouvrez vos sites Web dans l'application et naviguez sans multiplier les fenêtres.</p></article>
+        <article class="feature"><div class="feature-icon">▤</div><h3>Vos dossiers</h3><p>Retrouvez les téléchargements autorisés, vos vidéos et votre bibliothèque au même endroit.</p></article>
+        <article class="feature"><div class="feature-icon">◉</div><h3>Vidéos courtes</h3><p>Accédez à l'expérience Shorts depuis l'onglet dédié de NovaStream.</p></article>
+        <article class="feature"><div class="feature-icon">↧</div><h3>Gestion des médias</h3><p>Suivez vos téléchargements et organisez les médias pris en charge par l'application.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="soft">
+    <div class="wrap split">
+      <div><div class="kicker">Téléchargement et mise à jour</div><h2 style="font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-1.2px;margin:10px 0 14px">Toujours la bonne version, depuis la source officielle.</h2><p style="color:var(--muted)">Cette page récupère les informations des versions publiées sur le dépôt officiel NovaStream. Quand une nouvelle version APK sera publiée, son téléchargement apparaîtra ici automatiquement.</p>
+        <div class="checklist" style="margin-top:24px">
+          <div class="check"><span class="checkmark">✓</span><div><b>Vous installez NovaStream pour la première fois</b><p>Téléchargez le fichier APK officiel puis suivez les étapes Android.</p></div></div>
+          <div class="check"><span class="checkmark">✓</span><div><b>NovaStream est déjà installé</b><p>Téléchargez la nouvelle version et lancez l'installation. Android proposera la mise à jour si la signature est compatible.</p></div></div>
+          <div class="check"><span class="checkmark">✓</span><div><b>Informations transparentes</b><p>La version, la date et les notes de publication proviennent de GitHub Releases.</p></div></div>
+        </div>
+      </div>
+      <div class="info-panel" id="telecharger">
+        <h3>NovaStream pour Android</h3><p>Version officielle disponible sur le dépôt NovaStream.</p>
+        <div class="version-box">
+          <div class="version-top"><span style="font-weight:800;font-size:13px">Dernière version stable</span><span class="status" id="release-status">Vérification…</span></div>
+          <div class="version-number" id="version">Recherche de la version…</div>
+          <div class="version-meta" id="release-meta">Connexion aux publications officielles…</div>
+          <a class="btn download-wide disabled" id="download-button" href="#" aria-disabled="true">↓ Télécharger le fichier APK</a>
+          <p class="release-note" id="release-note" aria-live="polite">Le bouton sera activé lorsqu'un APK officiel sera publié.</p>
+        </div>
+        <p style="font-size:11px;color:#8791a2;margin:14px 0 0">Configuration minimale indiquée par l'application : Android 7.0 (API 24) ou version ultérieure. La disponibilité du fichier dépend d'une publication officielle.</p>
+      </div>
+    </div>
+  </section>
+  <section id="installation">
+    <div class="wrap"><div class="section-head"><div class="kicker">Commencer en quelques étapes</div><h2>Installer ou mettre à jour NovaStream.</h2><p>Android contrôle l'installation du fichier APK et vous guide jusqu'à la fin.</p></div>
+      <div class="steps">
+        <article class="step"><div class="step-no">ÉTAPE 01</div><h3>Téléchargez l'APK</h3><p>Appuyez sur le bouton de téléchargement de la dernière version publiée sur cette page.</p></article>
+        <article class="step"><div class="step-no">ÉTAPE 02</div><h3>Ouvrez le fichier</h3><p>Dans les notifications ou le dossier Téléchargements, ouvrez le fichier NovaStream.apk.</p></article>
+        <article class="step"><div class="step-no">ÉTAPE 03</div><h3>Installez ou mettez à jour</h3><p>Confirmez l'installation proposée par Android. Pour une mise à jour, ne désinstallez pas l'ancienne version.</p></article>
+      </div>
+    </div>
+  </section>
+  <section id="faq" class="soft">
+    <div class="wrap"><div class="section-head"><div class="kicker">Besoin d'aide ?</div><h2>Questions fréquentes</h2><p>Quelques réponses utiles avant l'installation.</p></div>
+      <div class="faq">
+        <details><summary>Est-ce que NovaStream est gratuit ?</summary><p>Le téléchargement de l'application depuis cette page est gratuit. Les éventuelles conditions des services tiers utilisés dans l'application restent applicables.</p></details>
+        <details><summary>Comment mettre NovaStream à jour ?</summary><p>Téléchargez le nouvel APK publié ici puis ouvrez-le sur votre téléphone. Android peut installer la mise à jour par-dessus l'application existante si le package et la signature sont compatibles.</p></details>
+        <details><summary>Pourquoi Android affiche-t-il un avertissement ?</summary><p>Android peut demander l'autorisation d'installer des applications provenant du navigateur utilisé. N'autorisez cette installation que si vous avez téléchargé l'APK depuis la source officielle NovaStream.</p></details>
+        <details><summary>Pourquoi le bouton de téléchargement n'est-il pas encore actif ?</summary><p>Le site affiche uniquement les APK attachés à une publication stable officielle. Si aucune publication contenant un APK n'est disponible, le bouton reste désactivé pour éviter de proposer un fichier non vérifié.</p></details>
+        <details><summary>NovaStream permet-il de télécharger toutes les vidéos du Web ?</summary><p>Non. Les possibilités de téléchargement dépendent du site, du type de média, des autorisations applicables et des règles des plateformes. Les vidéos YouTube ne sont pas proposées au téléchargement par NovaStream.</p></details>
+      </div>
+    </div>
+  </section>
+  <section><div class="wrap"><div class="final-cta"><h2>Prêt à découvrir NovaStream ?</h2><p>Retrouvez la dernière version officielle et profitez de la découverte vidéo et de la navigation réunies dans une seule application.</p><a class="btn" href="#telecharger">Voir le téléchargement ↓</a></div></div></section>
+</main>
+<footer class="footer"><div class="wrap"><div class="footer-row"><a class="brand" href="#top"><img src="https://raw.githubusercontent.com/iramanimulonkusu243-create/NovaStream/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="">NovaStream</a><div class="footer-links"><a href="https://github.com/iramanimulonkusu243-create/NovaStream">Dépôt officiel</a><a href="https://github.com/iramanimulonkusu243-create/NovaStream/releases">Versions</a><a href="https://github.com/iramanimulonkusu243-create/NovaStream/issues">Assistance</a></div></div><p>© <span id="year"></span> NovaStream. Site officiel de téléchargement. Android est une marque de Google LLC. YouTube est une marque de Google LLC.</p></div></footer>
+<script>
+  const RELEASES_URL = "https://api.github.com/repos/iramanimulonkusu243-create/NovaStream/releases?per_page=10";
+  const $ = (id) => document.getElementById(id);
+  $("year").textContent = new Date().getFullYear();
+  function formatDate(value) {
+    try { return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(value)); }
+    catch (_) { return ""; }
+  }
+  async function loadRelease() {
+    const status = $("release-status"), version = $("version"), meta = $("release-meta");
+    const button = $("download-button"), note = $("release-note");
+    try {
+      const response = await fetch(RELEASES_URL, { headers: { Accept: "application/vnd.github+json" } });
+      if (!response.ok) throw new Error("Publication indisponible");
+      const releases = await response.json();
+      const release = releases.find(item => !item.draft && !item.prerelease && (item.assets || []).some(asset => asset.name.toLowerCase().endsWith(".apk")));
+      if (!release) {
+        status.textContent = "En préparation";
+        status.style.color = "#946200"; status.style.background = "#fff4d6";
+        version.textContent = "Prochaine publication";
+        meta.textContent = "Aucun APK stable n'est encore attaché à une version officielle.";
+        note.textContent = "Le téléchargement sera activé automatiquement dès la publication d'un APK stable.";
+        return;
+      }
+      const apk = release.assets.find(asset => asset.name.toLowerCase().endsWith(".apk"));
+      status.textContent = "Disponible";
+      version.textContent = release.tag_name || release.name || "Dernière version";
+      meta.textContent = "Publié le " + formatDate(release.published_at || release.created_at) + " · " + apk.name;
+      button.href = apk.browser_download_url;
+      button.setAttribute("download", apk.name);
+      button.classList.remove("disabled");
+      button.removeAttribute("aria-disabled");
+      note.textContent = "Fichier APK officiel · " + (apk.size ? (apk.size / 1048576).toFixed(1) + " Mo" : "Taille non communiquée") + " · " + (apk.download_count ?? 0) + " téléchargements";
+      if (release.body) {
+        const details = document.createElement("details");
+        details.style.marginTop = "14px";
+        const summary = document.createElement("summary");
+        summary.textContent = "Voir les nouveautés de cette version";
+        summary.style.cursor = "pointer";
+        const body = document.createElement("p");
+        body.textContent = release.body.slice(0, 1800);
+        body.style.cssText = "white-space:pre-wrap;color:#667085;font-size:12px";
+        details.append(summary, body);
+        $("release-note").after(details);
+      }
+    } catch (error) {
+      status.textContent = "Indisponible";
+      status.style.color = "#9b2c2c"; status.style.background = "#fff0f0";
+      version.textContent = "Vérification impossible";
+      meta.textContent = "Impossible de récupérer les publications GitHub pour le moment.";
+      note.textContent = "Réessayez plus tard ou consultez le dépôt officiel NovaStream.";
+    }
+  }
+  loadRelease();
+</script>
+</body>
+</html>
