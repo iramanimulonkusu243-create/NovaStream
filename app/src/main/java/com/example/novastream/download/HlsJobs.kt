@@ -40,6 +40,7 @@ object HlsJobs {
     private const val PARALLEL_SEGMENTS = 4
     private const val MAX_SEGMENT_BYTES = 64 * 1024 * 1024
     private const val SEGMENT_ATTEMPTS = 3
+    private const val MAX_RESUMES = 5
     private const val SEGMENT_TIMEOUT_MS = 20_000
     private const val PLAYLIST_TIMEOUT_MS = 10_000
 
@@ -161,36 +162,24 @@ object HlsJobs {
         var output: Output? = null
         try {
             store.put(HlsJobRecord(id, name, DownloadState.RUNNING, 0L, -1L, "video/mp4", System.currentTimeMillis(), null))
+            // Taille totale demandée d'avance pour afficher un pourcentage (-1 : inconnue).
+            val sizes = listOf(params.playlistUrl, audioUrl).map { sizeOf(it, params) }
+            val total = if (sizes.all { it > 0L }) sizes.sum() else -1L
             var bytes = 0L
+            var shownAt = 0L
             for ((address, file) in listOf(params.playlistUrl to video, audioUrl to audio)) {
-                val opened = HlsNetwork.open(address, params.pageUrl, params.userAgent, params.cookieFor, SEGMENT_TIMEOUT_MS)
-                try {
-                    val expected = opened.connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
-                    var received = 0L
-                    var shownAt = 0L
-                    opened.connection.inputStream.use { input ->
-                        file.outputStream().use { out ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                                out.write(buffer, 0, read)
-                                received += read
-                                bytes += read
-                                val now = System.currentTimeMillis()
-                                if (now - shownAt >= 400L) {
-                                    shownAt = now
-                                    store.progress(id, bytes, -1L)
-                                }
-                            }
-                        }
+                val before = bytes
+                fetchToFile(address, file, params) { received ->
+                    bytes = before + received
+                    val now = System.currentTimeMillis()
+                    if (now - shownAt >= 400L) {
+                        shownAt = now
+                        store.progress(id, bytes, total)
                     }
-                    if (expected >= 0 && received != expected) throw IOException("fichier incomplet")
-                } finally {
-                    opened.connection.disconnect()
                 }
             }
+            // Assemblage : la barre repasse en mode « en cours » sans pourcentage.
+            store.progress(id, bytes, -1L)
             TrackMerger.merge(video, audio, joined)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val opened = openOutput(context, params.folder, name, "video/mp4")
@@ -212,6 +201,65 @@ object HlsJobs {
             video.delete()
             audio.delete()
             joined.delete()
+        }
+    }
+
+    private fun sizeOf(address: String, params: Params): Long = try {
+        val opened = HlsNetwork.open(address, params.pageUrl, params.userAgent, params.cookieFor, SEGMENT_TIMEOUT_MS)
+        try {
+            opened.connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+        } finally {
+            opened.connection.disconnect()
+        }
+    } catch (failure: IOException) {
+        -1L
+    }
+
+    /** Télécharge un fichier entier ; après une coupure, reprend là où il s'était arrêté. */
+    private suspend fun fetchToFile(address: String, file: File, params: Params, onProgress: (Long) -> Unit) {
+        var received = 0L
+        var failures = 0
+        while (true) {
+            val before = received
+            try {
+                val opened = HlsNetwork.open(
+                    address, params.pageUrl, params.userAgent, params.cookieFor, SEGMENT_TIMEOUT_MS, received
+                )
+                try {
+                    val connection = opened.connection
+                    val resumed = connection.responseCode == 206
+                    if (resumed && connection.getHeaderField("Content-Range")?.startsWith("bytes $received-") != true) {
+                        received = 0L
+                        throw IOException("reprise refusée")
+                    }
+                    if (!resumed) received = 0L
+                    val length = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                    val expected = if (length < 0L) -1L else received + length
+                    connection.inputStream.use { input ->
+                        FileOutputStream(file, received > 0L).use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                out.write(buffer, 0, read)
+                                received += read
+                                onProgress(received)
+                            }
+                        }
+                    }
+                    if (expected < 0L || received >= expected) return
+                    throw IOException("fichier incomplet")
+                } finally {
+                    opened.connection.disconnect()
+                }
+            } catch (failure: IOException) {
+                if (failure is HlsNetwork.HttpStatusException && !failure.isRetryable) throw failure
+                // Une tentative qui a avancé ne compte pas comme un échec de suite.
+                if (received > before) failures = 0
+                if (++failures > MAX_RESUMES) throw failure
+                delay(2_000L * failures)
+            }
         }
     }
 
