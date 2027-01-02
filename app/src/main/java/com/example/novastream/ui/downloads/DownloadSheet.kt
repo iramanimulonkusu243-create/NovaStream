@@ -67,7 +67,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -125,14 +127,14 @@ fun DownloadSheet(flow: DownloadFlow, onOpenDownloads: () -> Unit) {
             if (request != null) {
                 DownloadBody(flow, request, (state as? DownloadSheetState.Ready)?.files, onOpenDownloads)
             } else if (state is DownloadSheetState.Message) {
-                MessageBody(state.text, onClose = flow::dismiss)
+                MessageBody(state.text, report = flow.report, onClose = flow::dismiss)
             }
         }
     }
 }
 
 @Composable
-private fun MessageBody(@StringRes text: Int, onClose: () -> Unit) {
+private fun MessageBody(@StringRes text: Int, report: String, onClose: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -151,8 +153,17 @@ private fun MessageBody(@StringRes text: Int, onClose: () -> Unit) {
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
+        CopyReportButton(report)
         OutlinedButton(onClick = onClose) { Text(stringResource(R.string.action_close)) }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun CopyReportButton(report: String) {
+    val clipboard = LocalClipboardManager.current
+    TextButton(onClick = { clipboard.setText(AnnotatedString(report)) }) {
+        Text(stringResource(R.string.download_copy_report))
     }
 }
 
@@ -220,9 +231,40 @@ private fun DownloadBody(
         }
     }
 
+    fun enqueueMerge(file: AnalyzedFile, audioUrl: String, name: String) {
+        val params = HlsJobs.Params(
+            playlistUrl = file.url,
+            pageUrl = request.pageUrl,
+            userAgent = flow.userAgent,
+            fileName = name,
+            folder = folder,
+            cookieFor = { address -> CookieManager.getInstance().getCookie(address) }
+        )
+        val id = HlsJobs.enqueueMerge(context, params, audioUrl)
+        store.setFolder(file.kind, folder)
+        store.put(
+            DownloadMeta(
+                id = id,
+                title = title.trim().ifBlank { request.title },
+                kind = file.kind,
+                quality = file.quality,
+                posterUrl = request.posterUrl.orEmpty(),
+                pageUrl = request.pageUrl,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        flow.dismiss()
+        onOpenDownloads()
+    }
+
     fun enqueueNow(file: AnalyzedFile) {
         val list = files ?: return
         val name = downloadFileName(title, file.quality, file.extension, shouldAddQualityToName(list, file))
+        val audioUrl = file.audioUrl
+        if (audioUrl != null) {
+            enqueueMerge(file, audioUrl, name)
+            return
+        }
         if (isHlsPlaylist(file.mimeType, file.url)) {
             enqueueStream(file, name)
             return
@@ -330,6 +372,8 @@ private fun DownloadBody(
                 TextButton(onClick = { pickingFolder = true }) { Text(stringResource(R.string.download_sheet_change)) }
             }
         }
+
+        CopyReportButton(flow.report)
 
         HorizontalDivider(Modifier.padding(top = 4.dp))
 

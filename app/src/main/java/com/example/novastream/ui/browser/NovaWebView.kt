@@ -192,7 +192,7 @@ fun NovaWebView(
                         settings.userAgentString = browserUserAgent(defaultUserAgent, url)
                     }
                     updateUserAgent(startUrl)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, isFacebookHost(startUrl))
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     val downloadScript = downloadHooks?.let { downloadButtonsScript(it.buttonLabel) }
                     val bridge = if (downloadScript == null) null else DownloadBridge(
                         onMessage = { json -> downloadHooks?.onRequest?.invoke(json, web.url) },
@@ -223,7 +223,7 @@ fun NovaWebView(
                         val req = request ?: return true
                         if (req.isForMainFrame) {
                             updateUserAgent(req.url.toString())
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(req.url.toString()))
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
                         }
                         val decision = decideNavigation(req.url.toString())
                         // Sous-cadres (iframes) : on ne bloque que ce qui est interdit, on ne redirige jamais la page.
@@ -256,7 +256,7 @@ fun NovaWebView(
                         downloadHooks?.onPageStart?.invoke()
                         if (url != null) {
                             updateUserAgent(url)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, isFacebookHost(url))
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
                         }
                         state.loading = true
                         state.error = null
@@ -338,7 +338,7 @@ fun NovaWebView(
                             settings.userAgentString = browserUserAgent(defaultUserAgent, source.url)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
                         }
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, isFacebookHost(source.url))
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
                         popup.webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                 state.loading = true
@@ -361,9 +361,8 @@ fun NovaWebView(
                                 if (!req.isForMainFrame) {
                                     return decideNavigation(req.url.toString()) != NavigationDecision.Load
                                 }
-                                val facebookPage = isFacebookHost(req.url.toString())
                                 view?.settings?.userAgentString = browserUserAgent(defaultUserAgent, req.url.toString())
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, facebookPage)
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
                                 return when (val decision = decideNavigation(req.url.toString())) {
                                     NavigationDecision.Load -> false
                                     is NavigationDecision.Upgrade -> {

@@ -17,7 +17,9 @@ data class AnalyzedFile(
     /** Qualité affichée (« 720P HD », « 1200 px »), vide si elle n'a pas de sens. */
     val quality: String,
     /** Vrai si le serveur a répondu (sinon la taille est inconnue mais le téléchargement reste possible). */
-    val checked: Boolean
+    val checked: Boolean,
+    /** Son dans un fichier séparé, à réunir avec l'image (Facebook, Instagram). */
+    val audioUrl: String? = null
 )
 
 /** Position d'une famille de fichiers dans la feuille : Musique, Vidéos, Images, puis le reste. */

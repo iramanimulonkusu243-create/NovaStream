@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 // Fonctions pures (sans dépendance Android autre que org.json) : elles sont couvertes par des tests unitaires.
 
-private const val MAX_SEEN = 12
+private const val MAX_SEEN = 40
 private val SEEN_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "m3u8")
 
 /**
@@ -23,6 +23,24 @@ fun isSeenMediaUrl(url: String?): Boolean {
 }
 
 /**
+ * Certains lecteurs (Facebook notamment) demandent un fichier par morceaux, avec les paramètres `bytestart` et `byteend`
+ * dans l'adresse. Enregistrer un seul morceau donne un fichier illisible : ces deux paramètres sont retirés pour demander
+ * le fichier entier. Les autres paramètres (jeton, signature) restent tels quels.
+ */
+fun withoutByteRange(url: String): String {
+    val question = url.indexOf('?')
+    if (question < 0) return url
+    val all = url.substring(question + 1).split('&')
+    val kept = all.filterNot {
+        val name = it.substringBefore('=').lowercase(Locale.ROOT)
+        name == "bytestart" || name == "byteend"
+    }
+    if (kept.size == all.size) return url
+    val base = url.substring(0, question)
+    return if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")
+}
+
+/**
  * Mémoire des fichiers médias que la page en cours a demandés (les plus récents d'abord, au plus [MAX_SEEN]). Utile quand le
  * lecteur de la page cache l'adresse de sa vidéo (adresse interne blob:, ou fichier choisi par un script) : le fichier
  * demandé au réseau reste connu du navigateur. Rien n'est téléchargé ni modifié : c'est seulement une liste d'adresses.
@@ -34,7 +52,7 @@ class SeenMedia {
     @Synchronized
     fun record(url: String?) {
         if (!isSeenMediaUrl(url)) return
-        val clean = url!!.trim()
+        val clean = withoutByteRange(url!!.trim())
         urls.remove(clean)
         urls.add(0, clean)
         while (urls.size > MAX_SEEN) urls.removeAt(urls.size - 1)

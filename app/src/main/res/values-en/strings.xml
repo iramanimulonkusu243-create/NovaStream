@@ -586,4 +586,6 @@
     <string name="privacy_changes_body">If this policy changes, the app will ask you to accept it again.</string>
     <string name="privacy_contact_title">Contact</string>
     <string name="privacy_contact_body">For any question or data deletion request: %1$s</string>
+    <string name="download_meta_unsure">NovaStream can’t be sure which video this is. Open it on its own, let it play for a few seconds, then try again.</string>
+    <string name="download_copy_report">Copy diagnostics</string>
 </resources>
