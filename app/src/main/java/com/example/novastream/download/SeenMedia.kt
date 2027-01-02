@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 // Fonctions pures (sans dépendance Android autre que org.json) : elles sont couvertes par des tests unitaires.
 
-private const val MAX_SEEN = 12
+private const val MAX_SEEN = 40
 private val SEEN_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "m3u8")
 
 /**

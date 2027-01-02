@@ -220,9 +220,40 @@ private fun DownloadBody(
         }
     }
 
+    fun enqueueMerge(file: AnalyzedFile, audioUrl: String, name: String) {
+        val params = HlsJobs.Params(
+            playlistUrl = file.url,
+            pageUrl = request.pageUrl,
+            userAgent = flow.userAgent,
+            fileName = name,
+            folder = folder,
+            cookieFor = { address -> CookieManager.getInstance().getCookie(address) }
+        )
+        val id = HlsJobs.enqueueMerge(context, params, audioUrl)
+        store.setFolder(file.kind, folder)
+        store.put(
+            DownloadMeta(
+                id = id,
+                title = title.trim().ifBlank { request.title },
+                kind = file.kind,
+                quality = file.quality,
+                posterUrl = request.posterUrl.orEmpty(),
+                pageUrl = request.pageUrl,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        flow.dismiss()
+        onOpenDownloads()
+    }
+
     fun enqueueNow(file: AnalyzedFile) {
         val list = files ?: return
         val name = downloadFileName(title, file.quality, file.extension, shouldAddQualityToName(list, file))
+        val audioUrl = file.audioUrl
+        if (audioUrl != null) {
+            enqueueMerge(file, audioUrl, name)
+            return
+        }
         if (isHlsPlaylist(file.mimeType, file.url)) {
             enqueueStream(file, name)
             return

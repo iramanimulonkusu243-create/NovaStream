@@ -37,9 +37,9 @@ class SeenMediaTest {
         seen.record("https://cdn.exemple.org/a.mp4")
         seen.record("https://cdn.exemple.org/manifest.mpd")
         assertEquals(listOf("https://cdn.exemple.org/a.mp4", "https://cdn.exemple.org/b.mp4"), seen.snapshot())
-        for (i in 1..30) seen.record("https://cdn.exemple.org/v$i.mp4")
-        assertEquals(12, seen.snapshot().size)
-        assertEquals("https://cdn.exemple.org/v30.mp4", seen.snapshot().first())
+        for (i in 1..60) seen.record("https://cdn.exemple.org/v$i.mp4")
+        assertEquals(40, seen.snapshot().size)
+        assertEquals("https://cdn.exemple.org/v60.mp4", seen.snapshot().first())
         seen.clear()
         assertTrue(seen.snapshot().isEmpty())
     }

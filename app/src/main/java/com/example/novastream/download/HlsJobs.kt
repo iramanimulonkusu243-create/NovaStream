@@ -124,6 +124,88 @@ object HlsJobs {
         return id
     }
 
+    /** Télécharge l'image et le son séparés, puis les réunit en un MP4. Suivi comme les flux HLS. */
+    fun enqueueMerge(context: Context, params: Params, audioUrl: String): Long {
+        val app = context.applicationContext
+        val store = store(app)
+        val id = store.nextId()
+        val name = withHlsExtension(params.fileName, "mp4")
+        store.put(HlsJobRecord(id, name, DownloadState.PENDING, 0L, -1L, "video/mp4", System.currentTimeMillis(), null))
+        try {
+            ContextCompat.startForegroundService(app, Intent(app, HlsDownloadService::class.java))
+        } catch (refused: RuntimeException) {
+            // Sans service : le téléchargement est quand même lancé.
+        }
+        running[id] = scope.launch {
+            try {
+                merge(app, store, id, name, params, audioUrl)
+            } finally {
+                running.remove(id)
+            }
+        }
+        return id
+    }
+
+    private suspend fun merge(context: Context, store: HlsJobStore, id: Long, name: String, params: Params, audioUrl: String) {
+        val video = File(context.cacheDir, "merge-$id.video")
+        val audio = File(context.cacheDir, "merge-$id.audio")
+        val joined = File(context.cacheDir, "merge-$id.mp4")
+        var output: Output? = null
+        try {
+            store.put(HlsJobRecord(id, name, DownloadState.RUNNING, 0L, -1L, "video/mp4", System.currentTimeMillis(), null))
+            var bytes = 0L
+            for ((address, file) in listOf(params.playlistUrl to video, audioUrl to audio)) {
+                val opened = HlsNetwork.open(address, params.pageUrl, params.userAgent, params.cookieFor, SEGMENT_TIMEOUT_MS)
+                try {
+                    val expected = opened.connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                    var received = 0L
+                    var shownAt = 0L
+                    opened.connection.inputStream.use { input ->
+                        file.outputStream().use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                out.write(buffer, 0, read)
+                                received += read
+                                bytes += read
+                                val now = System.currentTimeMillis()
+                                if (now - shownAt >= 400L) {
+                                    shownAt = now
+                                    store.progress(id, bytes, -1L)
+                                }
+                            }
+                        }
+                    }
+                    if (expected >= 0 && received != expected) throw IOException("fichier incomplet")
+                } finally {
+                    opened.connection.disconnect()
+                }
+            }
+            TrackMerger.merge(video, audio, joined)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val opened = openOutput(context, params.folder, name, "video/mp4")
+            output = opened
+            joined.inputStream().use { it.copyTo(opened.stream) }
+            opened.stream.close()
+            val localUri = opened.finish()
+            output = null
+            val size = joined.length()
+            store.put(HlsJobRecord(id, name, DownloadState.COMPLETED, size, size, "video/mp4", System.currentTimeMillis(), localUri))
+        } catch (cancelled: CancellationException) {
+            output?.abort()
+            throw cancelled
+        } catch (failure: Exception) {
+            output?.abort()
+            store.put(HlsJobRecord(id, name, DownloadState.FAILED, 0L, -1L, "video/mp4", System.currentTimeMillis(), null))
+        } finally {
+            video.delete()
+            audio.delete()
+            joined.delete()
+        }
+    }
+
     /** Annule un téléchargement en cours, ou supprime le fichier d'un téléchargement terminé. */
     fun remove(context: Context, id: Long) {
         val app = context.applicationContext

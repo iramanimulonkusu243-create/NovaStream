@@ -9,6 +9,12 @@ import com.example.novastream.R
 import com.example.novastream.download.AnalyzedFile
 import com.example.novastream.download.DownloadAnalyzer
 import com.example.novastream.download.DownloadRequest
+import com.example.novastream.download.FileKind
+import com.example.novastream.download.MetaChoice
+import com.example.novastream.download.MetaProbe
+import com.example.novastream.download.chooseMetaVideo
+import com.example.novastream.download.displayQuality
+import com.example.novastream.download.isMetaPage
 import com.example.novastream.download.RequestParse
 import com.example.novastream.download.UnsupportedReason
 import kotlinx.coroutines.CoroutineScope
@@ -55,8 +61,11 @@ class DownloadFlow(
                 val request = parse.request
                 state = DownloadSheetState.Analyzing(request)
                 job = scope.launch {
-                    val files = DownloadAnalyzer.analyze(request, userAgent, cookieFor)
-                    state = if (files.isEmpty()) {
+                    val meta = isMetaPage(request.pageUrl) && request.sources.any { it.kind == FileKind.VIDEO }
+                    val files = if (meta) metaFiles(request, userAgent) else DownloadAnalyzer.analyze(request, userAgent, cookieFor)
+                    state = if (files.isEmpty() && meta) {
+                        DownloadSheetState.Message(R.string.download_meta_unsure)
+                    } else if (files.isEmpty()) {
                         DownloadSheetState.Message(R.string.download_none_found)
                     } else {
                         DownloadSheetState.Ready(request, files)
@@ -70,6 +79,31 @@ class DownloadFlow(
             // Message illisible : rien n'est montré (une page peut envoyer n'importe quoi).
             RequestParse.Invalid -> Unit
         }
+    }
+
+    // Facebook et Instagram : la vidéo touchée est reconnue à sa durée ; image et son séparés seront réunis.
+    private suspend fun metaFiles(request: DownloadRequest, userAgent: String): List<AnalyzedFile> {
+        val tracks = MetaProbe.inspect(request.sources.map { it.url }, request.pageUrl, userAgent)
+        val choice = chooseMetaVideo(tracks, request.durationSeconds)
+        val (video, audio) = when (choice) {
+            is MetaChoice.Complete -> choice.file to null
+            is MetaChoice.Pair -> choice.video to choice.audio.url
+            MetaChoice.Unsure -> return emptyList()
+        }
+        val source = request.sources.first { it.url == video.url }
+        return listOf(
+            AnalyzedFile(
+                source = source,
+                url = video.url,
+                sizeBytes = -1L,
+                mimeType = "video/mp4",
+                kind = FileKind.VIDEO,
+                extension = "mp4",
+                quality = displayQuality(FileKind.VIDEO, if (video.height > 0) "${video.height}p" else "", video.url),
+                checked = true,
+                audioUrl = audio
+            )
+        )
     }
 
     fun dismiss() {
