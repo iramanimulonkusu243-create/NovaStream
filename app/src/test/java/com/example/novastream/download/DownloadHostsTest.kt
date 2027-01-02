@@ -92,6 +92,28 @@ class DownloadHostsTest {
     }
 
     @Test
+    fun facebookEtSesSousDomainesSontReconnuMaisPasLesDomainesQuiLImitent() {
+        listOf("facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch")
+            .forEach { assertTrue(it, isFacebookHost(it)) }
+        listOf("notfacebook.com", "facebook.com.evil.org", "evilfacebook.com", "example.com", "")
+            .forEach { assertFalse(it, isFacebookHost(it)) }
+        assertFalse(isFacebookHost(null))
+    }
+
+    @Test
+    fun leTelechargementEstDesactiveUniquementSurFacebookEtYoutube() {
+        listOf(
+            "https://facebook.com/watch/",
+            "https://www.facebook.com/video.php",
+            "https://m.facebook.com/reel/123",
+            "https://fb.watch/abc"
+        ).forEach { assertFalse(it, canOfferDownloads(it)) }
+        assertTrue(canOfferDownloads("https://instagram.com/reel/123"))
+        assertTrue(canOfferDownloads("https://example.com/video.mp4"))
+        assertFalse(canOfferDownloads("https://youtube.com/watch?v=abc"))
+    }
+
+    @Test
     fun httpDevientHttpsEtLeResteEstRefuse() {
         assertEquals("https://a.com/x", toHttpsUrl("http://a.com/x"))
         assertEquals("https://a.com/x", toHttpsUrl("https://a.com/x"))

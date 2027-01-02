@@ -55,10 +55,20 @@ fun hostOfWebUrl(url: String?): String? {
 /** Caractères qui ne peuvent pas se trouver dans un nom d'hôte : l'adresse est alors refusée. */
 private const val HOST_FORBIDDEN = "<>\"%^|{}`"
 
-/** Vrai pour une adresse http(s) qui n'est pas un site de YouTube : seules celles-là peuvent proposer un téléchargement. */
+/** Domaines officiels de Facebook, y compris le domaine court fb.watch. */
+internal val FACEBOOK_DOMAINS = listOf("facebook.com", "fb.watch")
+
+/** Vrai pour Facebook et ses sous-domaines (www.facebook.com, m.facebook.com, etc.). */
+fun isFacebookHost(host: String?): Boolean {
+    val name = host?.trim()?.trimEnd('.')?.lowercase(Locale.ROOT).orEmpty()
+    if (name.isEmpty()) return false
+    return FACEBOOK_DOMAINS.any { name == it || name.endsWith(".$it") }
+}
+
+/** Vrai pour une adresse http(s) qui n'est ni YouTube ni Facebook : seules celles-là peuvent proposer un téléchargement. */
 fun canOfferDownloads(url: String?): Boolean {
     val host = hostOfWebUrl(url) ?: return false
-    return !isYouTubeHost(host)
+    return !isYouTubeHost(host) && !isFacebookHost(host)
 }
 
 /** L'adresse en https : NovaStream ne charge que du https (http devient https, le reste est refusé : null). */

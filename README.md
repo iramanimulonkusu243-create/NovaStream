@@ -1,6 +1,6 @@
 # NovaStream
 
-NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré** (et **y télécharger** images, vidéos, sons et fichiers, sauf sur YouTube), **regarder les vidéos de son téléphone** et **enregistrer les statuts WhatsApp déjà regardés**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème et la langue **suivent ceux du téléphone par défaut** (clair ou sombre ; français ou anglais) et se changent dans le menu latéral (**Thème**, **Langue**) ou dans **Moi, Paramètres**. Un **menu latéral** (bouton en haut à gauche, ou glissement depuis le bord gauche de l’écran) donne accès à toutes les rubriques (voir plus bas), en français ou en anglais.
+NovaStream est une application Android (Kotlin, Jetpack Compose) pour **découvrir et regarder des vidéos YouTube sans quitter l’application**, **naviguer sur le Web avec un navigateur intégré** (et **y télécharger** images, vidéos, sons et fichiers, sauf sur YouTube et Facebook), **regarder les vidéos de son téléphone** et **enregistrer les statuts WhatsApp déjà regardés**. Elle fonctionne **sans compte** : aucune connexion Google n’est demandée. Le thème et la langue **suivent ceux du téléphone par défaut** (clair ou sombre ; français ou anglais) et se changent dans le menu latéral (**Thème**, **Langue**) ou dans **Moi, Paramètres**. Un **menu latéral** (bouton en haut à gauche, ou glissement depuis le bord gauche de l’écran) donne accès à toutes les rubriques (voir plus bas), en français ou en anglais.
 
 ## L’application
 
@@ -55,13 +55,13 @@ Pourquoi pas la connexion à un compte Google ? **L’API YouTube ne donne à au
 
 ### Télécharger depuis le navigateur intégré
 
-Dans le **navigateur intégré** (jamais sur YouTube), un **bouton rond rouge**, avec une petite animation au toucher, apparaît en bas à droite de chaque image, vidéo, son ou fichier téléchargeable (PDF, archive, document…) que la page expose clairement. Le bouton **ne lance jamais un téléchargement à lui seul** : il ouvre, après quelques instants d’analyse, une **feuille de choix** qui propose :
+Dans le **navigateur intégré** (jamais sur YouTube ni Facebook), un **bouton rond rouge**, avec une petite animation au toucher, apparaît en bas à droite de chaque image, vidéo, son ou fichier téléchargeable (PDF, archive, document…) que la page expose clairement. Le bouton **ne lance jamais un téléchargement à lui seul** : il ouvre, après quelques instants d’analyse, une **feuille de choix** qui propose :
 
 - les **vidéos** de la page, de la plus petite à la plus grande qualité (144P… 1080P HD), avec leur poids quand le site l’indique, les **sons** (128K, 256K, MP3, M4A…), les **images** et les autres **fichiers** ;
 - le **nom** du fichier (bouton **Renommer**) et le **dossier** (**Modifier** : Téléchargements, Films, Musique, Images ou Documents, toujours dans un sous-dossier `NovaStream`), avec l’espace libre ;
 - le gros bouton rouge **TÉLÉCHARGER**, qui lance le téléchargement et ouvre **Mes dossiers**.
 
-Règles : seules les adresses **https** sont proposées (une adresse http est passée en https) ; les fichiers **blob:, data:, les flux HLS/DASH et les contenus protégés** ne s’enregistrent pas (la feuille le dit) ; les cookies d’un site ne sont envoyés qu’à ce site, jamais à un autre ; chaque fichier est vérifié avant d’être proposé (type, poids, redirections suivies, cinq au plus). Les **vidéos YouTube ne sont jamais téléchargeables** : aucun bouton n’y apparaît (règles de l’API YouTube).
+Règles : seules les adresses **https** sont proposées (une adresse http est passée en https) ; les fichiers **blob:, data:, les flux HLS/DASH et les contenus protégés** ne s’enregistrent pas (la feuille le dit) ; les cookies d’un site ne sont envoyés qu’à ce site, jamais à un autre ; chaque fichier est vérifié avant d’être proposé (type, poids, redirections suivies, cinq au plus). Les **vidéos YouTube et les contenus de Facebook ne sont jamais téléchargeables depuis NovaStream** : aucun bouton de téléchargement n’y apparaît. Pour ce test, les téléchargements restent disponibles sur les autres sites.
 
 Limites : NovaStream ne **convertit pas** une vidéo en son (la rubrique Musique ne liste que les fichiers audio que la page expose elle-même) ; « Renommer » change le nom **affiché** dans NovaStream, pas le nom du fichier sur le téléphone ; les vidéos d’un cadre (iframe) d’une autre page ne sont pas détectées.
 
