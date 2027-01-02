@@ -29,7 +29,8 @@ object HlsNetwork {
         pageUrl: String,
         userAgent: String,
         cookieFor: (String) -> String?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        rangeStart: Long = 0L
     ): Opened {
         var current = toHttpsUrl(address) ?: throw IOException("adresse refusée")
         var redirects = 0
@@ -43,6 +44,7 @@ object HlsNetwork {
                 connection.requestMethod = "GET"
                 connection.setRequestProperty("Accept", "*/*")
                 connection.setRequestProperty("Accept-Encoding", "identity")
+                if (rangeStart > 0L) connection.setRequestProperty("Range", "bytes=$rangeStart-")
                 if (userAgent.isNotBlank()) connection.setRequestProperty("User-Agent", clean(userAgent))
                 if (pageUrl.isNotBlank()) connection.setRequestProperty("Referer", clean(pageUrl))
                 if (isSameSite(pageUrl, current)) {

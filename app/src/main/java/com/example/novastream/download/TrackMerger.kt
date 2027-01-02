@@ -27,15 +27,15 @@ object TrackMerger {
             muxer.start()
             val buffer = ByteBuffer.allocate(4 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
-            for ((extractor, track) in tracks) {
-                while (true) {
-                    val size = extractor.readSampleData(buffer, 0)
-                    if (size < 0) break
-                    val sync = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
-                    info.set(0, size, extractor.sampleTime, if (sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                    muxer.writeSampleData(track, buffer, info)
-                    extractor.advance()
-                }
+            // Image et son sont écrits dans l'ordre du temps : le téléphone n'a pas à garder une piste entière en attente.
+            while (true) {
+                val (extractor, track) = tracks.filter { it.first.sampleTime >= 0 }.minByOrNull { it.first.sampleTime } ?: break
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val sync = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                info.set(0, size, extractor.sampleTime, if (sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(track, buffer, info)
+                extractor.advance()
             }
             muxer.stop()
         } finally {
