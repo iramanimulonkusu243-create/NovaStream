@@ -69,6 +69,8 @@ data class FeedUiState(
     val loadingMore: Boolean = false,
     val error: FeedError? = null,
     val moreError: FeedError? = null,
+    /** URL YouTube à ouvrir une seule fois dans le navigateur intégré après un quota confirmé. */
+    val quotaFallbackUrl: String? = null,
     /** Chaînes du moment, pour « Tendances du moment » sur l'écran de recherche. */
     val trending: List<String> = emptyList()
 ) {
@@ -105,7 +107,11 @@ private enum class LoadMode {
     AUTOMATIC
 }
 
-private class Fetched(val result: YouTubeFeedResult, val trendingVideos: List<YouTubeVideo>?)
+private class Fetched(
+    val result: YouTubeFeedResult,
+    val trendingVideos: List<YouTubeVideo>?,
+    val apiSucceeded: Boolean = result.error == null
+)
 
 /**
  * État de l'accueil. Il vit dans un ViewModel : il survit aux rotations et aux changements d'onglet,
@@ -131,6 +137,8 @@ class FeedViewModel(
     private var generation = 0
 
     private var lastAutoAttempt = 0L
+
+    private val quotaFallback = HomeQuotaFallback()
 
     /** Recherche dont les résultats n'ont pas encore servi à apprendre les centres d'intérêt (une seule fois par recherche). */
     private var searchToRecord: String? = null
@@ -190,6 +198,13 @@ class FeedViewModel(
 
     fun retry() = load(LoadMode.NORMAL)
 
+    /** Consomme l'événement de basculement : revenir de la WebView ne relance pas automatiquement la navigation. */
+    fun consumeQuotaFallback(): String? {
+        val url = _state.value.quotaFallbackUrl ?: return null
+        _state.update { if (it.quotaFallbackUrl == url) it.copy(quotaFallbackUrl = null) else it }
+        return url
+    }
+
     /**
      * Renouvelle le fil s'il a plus d'une heure. Appelée quand l'app revient au premier plan et, toutes les minutes,
      * tant que l'accueil est affiché. Sans effet pendant une recherche ou un chargement ; après un échec, au plus
@@ -228,7 +243,7 @@ class FeedViewModel(
         )
         request.category == FeedCategory.FOR_YOU -> {
             val loaded = forYou.load(forceRefresh)
-            Fetched(loaded.feed, loaded.trending)
+            Fetched(loaded.feed, loaded.trending, loaded.apiSucceeded)
         }
         else -> {
             val result = repository.load("", request.category.youtubeCategoryId, null, forceRefresh)
@@ -274,6 +289,33 @@ class FeedViewModel(
             }
             val fetched = fetch(request, forceRefresh = mode == LoadMode.MANUAL)
             val result = fetched.result
+            val decision = if (result.error != FeedError.QUOTA && fetched.apiSucceeded) {
+                quotaFallback.onResult(null, quotaSurface(request), request.query)
+            } else {
+                quotaFallback.onResult(result.error, quotaSurface(request), request.query)
+            }
+            when (decision) {
+                is HomeQuotaDecision.SwitchToWeb -> {
+                    _state.update {
+                        it.copy(
+                            quotaFallbackUrl = decision.url,
+                            loading = false,
+                            refreshing = false,
+                            loadingMore = false,
+                            error = null,
+                            moreError = null
+                        )
+                    }
+                    return@launch
+                }
+                HomeQuotaDecision.SuppressedUntilSuccess -> {
+                    _state.update {
+                        it.copy(loading = false, refreshing = false, loadingMore = false, error = null, moreError = null)
+                    }
+                    return@launch
+                }
+                HomeQuotaDecision.KeepNative -> Unit
+            }
             if (result.error == null && result.items.isNotEmpty()) {
                 val savedAt = clock()
                 withContext(Dispatchers.IO) {
@@ -344,6 +386,24 @@ class FeedViewModel(
                 else -> repository.load("", current.category.youtubeCategoryId, token)
             }
             if (startedIn != generation) return@launch
+            when (val decision = quotaFallback.onResult(result.error, quotaSurface(current), current.query)) {
+                is HomeQuotaDecision.SwitchToWeb -> {
+                    _state.update {
+                        it.copy(
+                            quotaFallbackUrl = decision.url,
+                            loadingMore = false,
+                            error = null,
+                            moreError = null
+                        )
+                    }
+                    return@launch
+                }
+                HomeQuotaDecision.SuppressedUntilSuccess -> {
+                    _state.update { it.copy(loadingMore = false, moreError = null) }
+                    return@launch
+                }
+                HomeQuotaDecision.KeepNative -> Unit
+            }
             _state.update { latest ->
                 when {
                     result.error != null -> latest.copy(loadingMore = false, moreError = result.error)
@@ -355,6 +415,12 @@ class FeedViewModel(
                 }
             }
         }
+    }
+
+    private fun quotaSurface(request: FeedUiState): HomeQuotaSurface = when {
+        request.searching -> HomeQuotaSurface.SEARCH
+        request.category == FeedCategory.FOR_YOU -> HomeQuotaSurface.FOR_YOU
+        else -> HomeQuotaSurface.OTHER
     }
 
     private companion object {

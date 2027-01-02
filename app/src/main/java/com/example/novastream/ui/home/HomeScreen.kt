@@ -122,11 +122,16 @@ fun HomeScreen(
     onOpenDownloads: () -> Unit,
     onOpenWhatsApp: () -> Unit,
     onOpenMenu: () -> Unit,
+    onOpenQuotaFallback: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val videos = remember(state.items) { state.items.filterIsInstance<YouTubeVideo>() }
+
+    LaunchedEffect(state.quotaFallbackUrl) {
+        viewModel.consumeQuotaFallback()?.let(onOpenQuotaFallback)
+    }
 
     // Le retour (bouton ou geste) quitte d'abord les résultats de recherche avant de quitter l'accueil.
     BackHandler(enabled = state.searching) { viewModel.clearQuery() }

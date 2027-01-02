@@ -451,7 +451,8 @@ private fun NovaNav(container: AppContainer) {
                             // Même écran que « Mes dossiers » ; « En cours » s'il y a des téléchargements.
                             onOpenDownloads = { openLibrary(DOWNLOADS_TAB_AUTO) },
                             onOpenWhatsApp = { navigateTo(Routes.WHATSAPP) },
-                            onOpenMenu = openMenu
+                            onOpenMenu = openMenu,
+                            onOpenQuotaFallback = openBrowser
                         )
                     }
                     composable(Routes.SEARCH) {
