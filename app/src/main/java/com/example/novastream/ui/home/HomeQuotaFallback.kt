@@ -17,6 +17,21 @@ sealed interface HomeQuotaDecision {
     data object KeepNative : HomeQuotaDecision
 }
 
+/**
+ * Resolves the page that is allowed to switch to YouTube's website.
+ * Searches launched from History or other entry points remain native.
+ */
+fun homeQuotaSurface(
+    searching: Boolean,
+    isForYouCategory: Boolean,
+    homeSearchFallbackEnabled: Boolean
+): HomeQuotaSurface = when {
+    searching && homeSearchFallbackEnabled -> HomeQuotaSurface.SEARCH
+    searching -> HomeQuotaSurface.OTHER
+    isForYouCategory -> HomeQuotaSurface.FOR_YOU
+    else -> HomeQuotaSurface.OTHER
+}
+
 /** Provides one web fallback after a confirmed quota response, then rearms only after an API success. */
 class HomeQuotaFallback {
     private var waitingForSuccess = false

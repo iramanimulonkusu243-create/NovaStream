@@ -53,6 +53,8 @@ enum class FeedCategory(val id: String, val youtubeCategoryId: String?, @StringR
 data class FeedUiState(
     /** Recherche en cours (vide = fil de l'accueil). */
     val query: String = "",
+    /** Vrai uniquement pour une recherche lancée depuis la barre de recherche de l'accueil. */
+    val homeSearchQuotaFallbackEnabled: Boolean = false,
     val category: FeedCategory = FeedCategory.FOR_YOU,
     /** Pendant une recherche : tout (vidéos et listes de lecture) ou listes de lecture seules. */
     val scope: SearchScope = SearchScope.ALL,
@@ -174,15 +176,25 @@ class FeedViewModel(
         load(LoadMode.NORMAL)
     }
 
-    /** Lance une recherche (appelée par l'écran de recherche, après « Entrer »). */
-    fun submitQuery(query: String) {
+    /** Lance une recherche. Le quota fallback est réservé à la recherche ouverte depuis l'accueil. */
+    fun submitQuery(query: String, allowHomeQuotaFallback: Boolean = false) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         history.add(trimmed)
         val current = _state.value
-        if (trimmed == current.query && current.scope == SearchScope.ALL && current.searchCategory == null) return
+        val sameSearch = trimmed == current.query &&
+            current.scope == SearchScope.ALL &&
+            current.searchCategory == null
+        if (sameSearch && current.homeSearchQuotaFallbackEnabled == allowHomeQuotaFallback) return
         searchToRecord = trimmed
-        _state.update { it.copy(query = trimmed, scope = SearchScope.ALL, searchCategory = null) }
+        _state.update {
+            it.copy(
+                query = trimmed,
+                scope = SearchScope.ALL,
+                searchCategory = null,
+                homeSearchQuotaFallbackEnabled = allowHomeQuotaFallback
+            )
+        }
         load(LoadMode.NORMAL)
     }
 
@@ -190,7 +202,14 @@ class FeedViewModel(
     fun clearQuery() {
         if (_state.value.query.isEmpty()) return
         searchToRecord = null
-        _state.update { it.copy(query = "", scope = SearchScope.ALL, searchCategory = null) }
+        _state.update {
+            it.copy(
+                query = "",
+                scope = SearchScope.ALL,
+                searchCategory = null,
+                homeSearchQuotaFallbackEnabled = false
+            )
+        }
         load(LoadMode.NORMAL)
     }
 
@@ -417,11 +436,11 @@ class FeedViewModel(
         }
     }
 
-    private fun quotaSurface(request: FeedUiState): HomeQuotaSurface = when {
-        request.searching -> HomeQuotaSurface.SEARCH
-        request.category == FeedCategory.FOR_YOU -> HomeQuotaSurface.FOR_YOU
-        else -> HomeQuotaSurface.OTHER
-    }
+    private fun quotaSurface(request: FeedUiState): HomeQuotaSurface = homeQuotaSurface(
+        searching = request.searching,
+        isForYouCategory = request.category == FeedCategory.FOR_YOU,
+        homeSearchFallbackEnabled = request.homeSearchQuotaFallbackEnabled
+    )
 
     private companion object {
         /** Après un renouvellement horaire raté, on attend 5 minutes avant de réessayer tout seul. */
